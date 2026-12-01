@@ -67,6 +67,10 @@ export default function PortfolioAdminPage() {
     void loadPortfolio();
   }, []);
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("preview") === "true") setPreview(true);
+  }, []);
+
   const eligibleProjects = useMemo(
     () => (data?.projects ?? []).filter((project) => project.visibility === "public" && !project.id.startsWith("gallery-")),
     [data],

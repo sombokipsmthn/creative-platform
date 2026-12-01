@@ -64,7 +64,7 @@ const navSections: NavSection[] = [
   {
     label: "Publishing",
     items: [
-      { name: "Public portfolio", href: "/p", icon: Sparkles },
+      { name: "Public portfolio", href: "/admin/portfolio", icon: Sparkles },
     ],
   },
   {
@@ -128,12 +128,10 @@ function SidebarContent({
   pathname,
   badgeCounts,
   onNavigate,
-  portfolioHref,
 }: {
   pathname: string;
   badgeCounts: Record<string, number>;
   onNavigate?: () => void;
-  portfolioHref?: string | null;
 }) {
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
@@ -166,21 +164,15 @@ function SidebarContent({
             </p>
             <div className="space-y-1">
               {section.items.map((item) => {
-                const isPublicPortfolio = item.name === "Public portfolio";
-                const resolvedItem = isPublicPortfolio && portfolioHref ? { ...item, href: portfolioHref } : item;
-                const disabled = isPublicPortfolio && !portfolioHref;
-                const isActive = !disabled && (
-                  pathname === resolvedItem.href ||
-                  (resolvedItem.href !== "/admin" && pathname.startsWith(`${resolvedItem.href}/`))
-                );
-                const count = badgeCounts[resolvedItem.href] ?? 0;
+                const isActive = pathname === item.href ||
+                  (item.href !== "/admin" && pathname.startsWith(`${item.href}/`));
+                const count = badgeCounts[item.href] ?? 0;
 
                 return (
                   <NavLink
                     key={item.href}
-                    item={resolvedItem}
+                    item={item}
                     isActive={isActive}
-                    disabled={disabled}
                     badgeCount={count}
                     onClick={onNavigate}
                   />
@@ -214,7 +206,6 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const { content: splitViewContent } = useSplitView();
   const { data: session, isPending: authPending } = authClient.useSession();
   const [badgeCounts, setBadgeCounts] = useState<Record<string, number>>({});
-  const [portfolioHref, setPortfolioHref] = useState<string | null>(null);
   const bootstrapStarted = useRef(false);
 
   // Keep local development bypass support
@@ -275,7 +266,6 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isAuthenticated) {
       setBadgeCounts({});
-      setPortfolioHref(null);
       return;
     }
 
@@ -287,35 +277,14 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
       });
     };
 
-    const refreshPortfolio = () => {
-      fetch("/api/portfolio", { cache: "no-store" })
-        .then((response) => response.ok ? response.json() : null)
-        .then((value) => {
-          if (cancelled) return;
-          if (value?.hasPublishedContent && value.user?.handle) {
-            setPortfolioHref(`/p/${value.user.handle}`);
-          } else {
-            setPortfolioHref(null);
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setPortfolioHref(null);
-        });
-    };
-
     refreshBadgeCounts();
-    refreshPortfolio();
     window.addEventListener('focus', refreshBadgeCounts);
-    window.addEventListener('focus', refreshPortfolio);
     window.addEventListener('pageshow', refreshBadgeCounts);
-    window.addEventListener('pageshow', refreshPortfolio);
 
     return () => {
       cancelled = true;
       window.removeEventListener('focus', refreshBadgeCounts);
-      window.removeEventListener('focus', refreshPortfolio);
       window.removeEventListener('pageshow', refreshBadgeCounts);
-      window.removeEventListener('pageshow', refreshPortfolio);
     };
   }, [isAuthenticated, session?.user?.id]);
 
@@ -323,7 +292,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
     <div className="admin-app-shell flex min-h-dvh bg-background text-foreground selection:bg-primary/20">
       {/* Desktop Fixed Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[260px] flex-col border-r border-sidebar-border bg-sidebar lg:flex border-sidebar-border/80">
-        <SidebarContent pathname={pathname} badgeCounts={badgeCounts} portfolioHref={portfolioHref} />
+        <SidebarContent pathname={pathname} badgeCounts={badgeCounts} />
       </aside>
 
       {/* Command Palette */}
@@ -356,7 +325,6 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
                   pathname={pathname}
                   badgeCounts={badgeCounts}
                   onNavigate={() => setMobileOpen(false)}
-                  portfolioHref={portfolioHref}
                 />
               </SheetContent>
             </Sheet>

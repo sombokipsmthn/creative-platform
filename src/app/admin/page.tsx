@@ -1,5 +1,7 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+import { useQuery } from '@tanstack/react-query';
 import { authClient } from '@/lib/auth-client';
 import Link from 'next/link';
 import { useMemo, useState, useEffect } from 'react';
@@ -9,12 +11,14 @@ import { WarningCircle as AlertCircle, ArrowUpRight, CheckCircle as CheckCircle2
 import { useCreator } from '@/context/CreatorContext';
 import { Button } from '@/components/ui/button';
 import { formatCurrency } from '@/lib/utils';
-import CreatorOnboardingModal from '@/components/CreatorOnboardingModal';
-import DashboardTour from '@/components/DashboardTour';
 import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 import { Separator } from '@/components/ui/separator';
 import StatusBadge from '@/components/admin/StatusBadge';
-import { RevenueTrendChart, type TrendDataPoint } from '@/components/ui/chart';
+import type { TrendDataPoint } from '@/components/ui/chart';
+
+const CreatorOnboardingModal = dynamic(() => import('@/components/CreatorOnboardingModal'));
+const DashboardTour = dynamic(() => import('@/components/DashboardTour'));
+const RevenueTrendChart = dynamic(() => import('@/components/ui/chart').then((module) => module.RevenueTrendChart));
 
 // Types
 interface DashboardStats {
@@ -327,6 +331,16 @@ export default function StudioCommandCenterPage() {
   const user = session?.user ?? null;
   const { activeCreator } = useCreator();
   const [range, setRange] = useState<'7d' | '30d' | '90d' | '12m' | 'all'>('30d');
+  const showRevenueTrend = ['30d', '90d', '12m'].includes(range);
+  const revenueTrend = useQuery({
+    queryKey: ['dashboard-revenue-trend', user?.id],
+    enabled: Boolean(user) && showRevenueTrend,
+    queryFn: async ({ signal }): Promise<TrendDataPoint[]> => {
+      const response = await fetch('/api/dashboard/stats?view=trend', { cache: 'no-store', signal });
+      if (!response.ok) throw new Error('Revenue trend is unavailable.');
+      return (await response.json()).revenueTrend;
+    },
+  });
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -348,8 +362,7 @@ export default function StudioCommandCenterPage() {
       setLoading(true);
       setError('');
       try {
-        const includeTrend = ['30d', '90d', '12m'].includes(range);
-        const res = await fetch(`/api/dashboard/stats?range=${range}&trend=${includeTrend}`, { cache: 'no-store' });
+        const res = await fetch(`/api/dashboard/stats?range=${range}`, { cache: 'no-store' });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to load dashboard data.');
         setStats(data);
@@ -505,7 +518,11 @@ export default function StudioCommandCenterPage() {
             <MetricCard label="Quote pipeline" value={formatCurrency(stats.finance.acceptedQuoteValue)} detail={`${stats.quotes.conversionRate}% conversion`} href="/admin/quotes" icon={<CheckCircle2 className="h-4 w-4" />} />
             <MetricCard label="Overdue invoices" value={formatNumber(stats.finance.overdueInvoices)} detail="Past due" href="/admin/invoices?status=overdue" icon={<Clock3 className="h-4 w-4" />} />
           </div></Panel>
-          {['30d', '90d', '12m'].includes(range) && <Panel className="mb-6" eyebrow="Collected revenue" title="Revenue trend · 12 months"><RevenueTrendChart data={stats.revenueTrend ?? []} /></Panel>}
+          {showRevenueTrend && <Panel className="mb-6" eyebrow="Collected revenue" title="Revenue trend · 12 months">{revenueTrend.isPending
+            ? <div role="status" className="h-56 animate-pulse rounded-lg bg-muted"><span className="sr-only">Loading revenue trend</span></div>
+            : revenueTrend.isError
+              ? <Button variant="outline" onClick={() => void revenueTrend.refetch()}>Retry revenue trend</Button>
+              : <RevenueTrendChart data={revenueTrend.data} />}</Panel>}
           <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)] 2xl:gap-6"><Panel eyebrow="Workspace" title="Recent activity"><div className="divide-y divide-border/50">{stats.activity.length ? stats.activity.map(item => <ActivityRow key={item.id} {...item} />) : <div className="py-8 text-center text-sm text-muted-foreground">No activity yet. Create a client, project, or quote to get started.</div>}</div></Panel>
             <Panel eyebrow="Commercial health" title="Quote pipeline"><div className="space-y-4">{([['Draft', Number(stats.quotes.statuses.draft || 0)], ['Sent', Number(stats.quotes.statuses.sent || 0)], ['Accepted', Number(stats.quotes.statuses.accepted || 0)], ['Rejected', Number(stats.quotes.statuses.rejected || 0)], ['Invoiced', Number(stats.quotes.statuses.invoiced || 0)]] as Array<[string, number]>).filter(([, value]) => value > 0).map(([label, value]) => <div key={label}><div className="mb-1.5 flex justify-between text-xs"><span className="text-muted-foreground">{label}</span><span className="font-semibold">{formatNumber(value)}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.round(value / Math.max(stats.overview.quotes, 1) * 100))}%` }} /></div></div>)}<Separator /><p className="text-xs text-muted-foreground">Conversion</p><p className="text-2xl font-semibold">{stats.quotes.conversionRate}%</p><p className="text-sm text-muted-foreground">Accepted vs. decided quotes.</p></div></Panel></div>
         </>}

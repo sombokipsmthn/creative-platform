@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useState,
 } from "react";
@@ -36,7 +37,7 @@ type Gallery = {
   title: string;
   slug: string;
   status: string;
-  access_pin?: string | null;
+
   cover_photo_id?: string | null;
   allow_downloads: boolean;
   allow_favorites: boolean;
@@ -63,8 +64,12 @@ export default function ClientGalleryPage({
   const [photos, setPhotos] =
     useState<Photo[]>([]);
 
-  const [authenticated, setAuthenticated] =
-    useState(false);
+  const [requiresPin, setRequiresPin] = useState(false);
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [galleryError, setGalleryError] = useState("");
+  const [pinError, setPinError] = useState("");
+  const [unlocking, setUnlocking] = useState(false);
 
   const [pin, setPin] =
     useState("");
@@ -87,63 +92,81 @@ export default function ClientGalleryPage({
     );
   }, [params]);
 
-  useEffect(() => {
-    if (!slug) {
-      return;
-    }
-
-    async function load() {
-      try {
-        const response =
-          await fetch(
-            `/api/public/galleries/${slug}`,
-            {
-              cache: "no-store",
-            }
-          );
-
-        const data =
-          await response.json();
-
-        setGallery(data.gallery);
-        setCollections(
-          data.collections || []
-        );
-        setPhotos(
-          data.photos || []
-        );
-      } finally {
+  const load = useCallback(async (page: number, signal?: AbortSignal) => {
+    if (!slug) return;
+    setGalleryError("");
+    if (page === 0) setLoading(true);
+    else setLoadingMore(true);
+    try {
+      const response = await fetch(`/api/public/galleries/${encodeURIComponent(slug)}?page=${page}`, { cache: "no-store", signal });
+      const data = await response.json();
+      if (signal?.aborted) return;
+      if (!response.ok && !(response.status === 401 && data.requiresPin)) throw new Error(data.error || "Could not load the gallery.");
+      if (page === 0 || data.requiresPin) {
+        setGallery({
+          ...data.gallery,
+          cover_photo_id: data.gallery.coverPhotoId ?? data.gallery.cover_photo_id,
+          allow_downloads: data.gallery.allowDownloads ?? data.gallery.allow_downloads ?? false,
+          allow_favorites: data.gallery.allowFavorites ?? data.gallery.allow_favorites ?? false,
+          allow_selections: data.gallery.allowSelections ?? data.gallery.allow_selections ?? false,
+        });
+        setCollections(data.collections ?? []);
+        setRequiresPin(Boolean(data.requiresPin));
+      }
+      const batch: Photo[] = (data.photos ?? []).map((photo: Record<string, unknown>) => ({
+        ...photo,
+        display_url: photo.displayUrl ?? photo.display_url,
+        thumbnail_url: photo.thumbnailUrl ?? photo.thumbnail_url,
+        original_url: photo.originalUrl ?? photo.original_url,
+        mime_type: photo.mimeType ?? photo.mime_type,
+        is_hidden: photo.isHidden ?? photo.is_hidden,
+        is_favorite: photo.isFavorite ?? photo.is_favorite,
+        is_selected: photo.isSelected ?? photo.is_selected,
+        sort_order: photo.sortOrder ?? photo.sort_order,
+        collection_id: photo.collectionId ?? photo.collection_id,
+      }));
+      setPhotos((current) => {
+        if (page === 0 || data.requiresPin) return batch;
+        const ids = new Set(current.map(({ id }) => id));
+        return [...current, ...batch.filter(({ id }) => !ids.has(id))];
+      });
+      setNextPage(data.nextPage ?? null);
+    } catch (error) {
+      if (!signal?.aborted) setGalleryError(error instanceof Error ? error.message : "Could not load the gallery.");
+    } finally {
+      if (!signal?.aborted) {
         setLoading(false);
+        setLoadingMore(false);
       }
     }
-
-    load();
   }, [slug]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(0, controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
   async function unlock() {
-    if (!slug || !pin) {
-      return;
-    }
-
-    const response =
-      await fetch(
-        `/api/public/galleries/${slug}/access`,
-        {
-          method: "POST",
-
-          headers: {
-            "Content-Type":
-              "application/json",
-          },
-
-          body: JSON.stringify({
-            pin,
-          }),
-        }
-      );
-
-    if (response.ok) {
-      setAuthenticated(true);
+    if (!slug || !pin || unlocking) return;
+    setUnlocking(true);
+    setPinError("");
+    try {
+      const response = await fetch(`/api/public/galleries/${encodeURIComponent(slug)}/access`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin }),
+      });
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.error || "Could not unlock the gallery.");
+      }
+      setPin("");
+      await load(0);
+    } catch (error) {
+      setPinError(error instanceof Error ? error.message : "Could not unlock the gallery.");
+    } finally {
+      setUnlocking(false);
     }
   }
 
@@ -290,15 +313,15 @@ export default function ClientGalleryPage({
   if (!gallery) {
     return (
       <div className="min-h-screen bg-black text-white flex items-center justify-center">
-        Gallery not found.
+        <div className="space-y-4 text-center">
+          <p role="alert">{galleryError || "Gallery not found."}</p>
+          <Button variant="outline" onClick={() => void load(0)}>Retry</Button>
+        </div>
       </div>
     );
   }
 
-  if (
-    gallery.access_pin &&
-    !authenticated
-  ) {
+  if (requiresPin) {
     return (
       <main className="min-h-screen bg-[#090909] text-white flex items-center justify-center px-6">
         <div className="w-full max-w-sm text-center">
@@ -317,7 +340,8 @@ export default function ClientGalleryPage({
 
           <Input value={pin} onChange={(event) => setPin(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") unlock() }} type="password" inputMode="numeric" maxLength={8} placeholder="PIN" className="mt-8 w-full text-center tracking-[0.4em]" />
 
-          <Button onClick={unlock} variant="secondary" className="mt-3 w-full py-3.5">Enter Gallery</Button>
+          {pinError && <p role="alert" className="mt-3 text-sm text-destructive">{pinError}</p>}
+          <Button disabled={unlocking} onClick={unlock} variant="secondary" className="mt-3 w-full py-3.5">{unlocking ? "Unlocking…" : "Enter Gallery"}</Button>
         </div>
       </main>
     );
@@ -401,12 +425,12 @@ export default function ClientGalleryPage({
                 <div className="block w-full text-left">
                   {photo.mime_type?.startsWith("video/") ? (
                     <div className="relative cursor-pointer" onClick={() => setViewerIndex(index)}>
-                      <Image src={photo.thumbnail_url} alt={photo.filename} width={1800} height={1200} className="w-full h-auto transition-transform duration-500 group-hover:scale-[1.01]" />
+                      <Image src={photo.thumbnail_url} alt={photo.filename} width={700} height={700} unoptimized className="w-full h-auto transition-transform duration-500 group-hover:scale-[1.01]" />
                       <span className="absolute inset-0 grid place-items-center bg-black/25 text-white" aria-label="Play video">▶</span>
                     </div>
                   ) : (
                     <Button onClick={() => setViewerIndex(index)} className="block w-full text-left">
-                      <Image src={photo.display_url} alt={photo.filename} width={1800} height={1200} className="w-full h-auto transition-transform duration-500 group-hover:scale-[1.01]" />
+                      <Image src={photo.thumbnail_url || photo.display_url} alt={photo.filename} width={700} height={700} unoptimized className="w-full h-auto transition-transform duration-500 group-hover:scale-[1.01]" />
                     </Button>
                   )}
                 </div>
@@ -457,6 +481,14 @@ export default function ClientGalleryPage({
             )
           )}
         </div>
+        {nextPage !== null && (
+          <div className="mt-8 flex flex-col items-center gap-3">
+            {galleryError && <p role="alert" className="text-sm text-destructive">{galleryError}</p>}
+            <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void load(nextPage)}>
+              {loadingMore ? "Loading photos…" : galleryError ? "Retry" : "Load more photos"}
+            </Button>
+          </div>
+        )}
       </section>
 
       {viewerIndex !==
@@ -494,7 +526,7 @@ export default function ClientGalleryPage({
               {visiblePhotos[viewerIndex].mime_type?.startsWith("video/") ? (
                 <VideoPlayer src={visiblePhotos[viewerIndex].display_url} poster={visiblePhotos[viewerIndex].thumbnail_url} className="max-h-full max-w-full" />
               ) : (
-                <Image src={visiblePhotos[viewerIndex].display_url} alt={visiblePhotos[viewerIndex].filename} fill sizes="90vw" className="object-contain" />
+                <Image src={visiblePhotos[viewerIndex].display_url} alt={visiblePhotos[viewerIndex].filename} fill sizes="90vw" unoptimized className="object-contain" />
               )}
             </div>
 

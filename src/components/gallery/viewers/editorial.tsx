@@ -136,7 +136,7 @@ export function GalleryViewerEditorial({
                     {/* Image */}
                     <div className="relative" style={{ aspectRatio: theme.preset.aspectRatio === "auto" ? "1 / 1" : theme.preset.aspectRatio.replace(":", " / ") }}>
                       <GalleryMedia
-                        src={photo.displayUrl}
+                        src={photo.mimeType?.startsWith("video/") ? photo.displayUrl : photo.thumbnailUrl || photo.displayUrl}
                         poster={photo.thumbnailUrl}
                         mimeType={photo.mimeType}
                         alt={photo.filename}

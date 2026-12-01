@@ -1,5 +1,7 @@
 import { del, list, put } from "@vercel/blob";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 import path from "node:path";
 
 export type StorageBody = Buffer;
@@ -10,6 +12,7 @@ export interface GalleryStorage {
   putObject(input: { path: string; body: Buffer | Uint8Array; contentType: string }): Promise<StorageObject>;
   deleteObject(pathOrUrl: string): Promise<void>;
   getObject(path: string): Promise<RetrievedStorageObject | null>;
+  openObject(path: string, range: string | null): Promise<Response | null>;
 }
 
 function getProvider() {
@@ -46,6 +49,15 @@ function localObjectPath(objectPath: string) {
   return resolved;
 }
 
+function getLocalContentType(filePath: string) {
+  const contentTypes: Record<string, string> = {
+    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
+    ".heic": "image/heic", ".heif": "image/heif", ".mp4": "video/mp4", ".mov": "video/quicktime",
+    ".avi": "video/x-msvideo", ".mkv": "video/x-matroska", ".webm": "video/webm", ".flv": "video/x-flv", ".wmv": "video/x-ms-wmv",
+  };
+  return contentTypes[path.extname(filePath).toLowerCase()] || "application/octet-stream";
+}
+
 class LocalStorage implements GalleryStorage {
   async putObject(input: { path: string; body: Buffer | Uint8Array; contentType: string }) {
     const objectPath = safeObjectPath(input.path);
@@ -71,18 +83,39 @@ class LocalStorage implements GalleryStorage {
     const filePath = localObjectPath(normalizedPath);
     try {
       const body = await readFile(filePath);
-      const extension = path.extname(filePath).toLowerCase();
-      const contentTypes: Record<string, string> = {
-        ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
-        ".heic": "image/heic", ".heif": "image/heif", ".mp4": "video/mp4", ".mov": "video/quicktime",
-        ".avi": "video/x-msvideo", ".mkv": "video/x-matroska", ".webm": "video/webm", ".flv": "video/x-flv", ".wmv": "video/x-ms-wmv",
-      };
-      return { body, contentType: contentTypes[extension] || "application/octet-stream" };
+      return { body, contentType: getLocalContentType(filePath) };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw error;
     }
   }
+
+  async openObject(objectPath: string, range: string | null) {
+    const filePath = localObjectPath(pathFromPathOrUrl(objectPath));
+    try {
+      const { size } = await stat(filePath);
+      const headers = new Headers({ "Content-Type": getLocalContentType(filePath), "Accept-Ranges": "bytes" });
+      if (!range) {
+        headers.set("Content-Length", String(size));
+        return new Response(Readable.toWeb(createReadStream(filePath)) as ReadableStream, { headers });
+      }
+
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      const start = match?.[1] ? Number(match[1]) : Math.max(0, size - Number(match?.[2]));
+      const end = match?.[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+      if (!match || (!match[1] && !match[2]) || !Number.isSafeInteger(start) || start > end) {
+        headers.set("Content-Range", `bytes */${size}`);
+        return new Response(null, { status: 416, headers });
+      }
+      headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
+      headers.set("Content-Length", String(end - start + 1));
+      return new Response(Readable.toWeb(createReadStream(filePath, { start, end })) as ReadableStream, { status: 206, headers });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+  }
+
 }
 
 function getR2Config() {
@@ -134,14 +167,15 @@ class VercelBlobStorage implements GalleryStorage {
     if (url) await del(url, { token });
   }
 
-  async getObject(objectPath: string) {
+  async openObject(objectPath: string, range: string | null) {
     const url = await this.resolveUrl(objectPath);
-    if (!url) return null;
-    const response = await fetch(url, { cache: "no-store" });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`Vercel Blob read failed (${response.status}).`);
-    return { body: Buffer.from(await response.arrayBuffer()), contentType: response.headers.get("content-type") || "application/octet-stream" };
+    return url ? openRemoteObject(url, range) : null;
   }
+
+  async getObject(objectPath: string) {
+    return bufferObject(await this.openObject(objectPath, null));
+  }
+
 }
 
 class R2Storage implements GalleryStorage {
@@ -163,13 +197,33 @@ class R2Storage implements GalleryStorage {
     if (!response.ok && response.status !== 404) throw new Error(`R2 delete failed (${response.status}).`);
   }
 
-  async getObject(objectPath: string) {
+  async openObject(objectPath: string, range: string | null) {
     const normalizedPath = pathFromPathOrUrl(objectPath);
-    const response = await fetch(r2ObjectUrl(safeObjectPath(normalizedPath)), { headers: { Authorization: `Bearer ${getR2Config().token}` }, cache: "no-store" });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`R2 read failed (${response.status}).`);
-    return { body: Buffer.from(await response.arrayBuffer()), contentType: response.headers.get("content-type") || "application/octet-stream" };
+    return openRemoteObject(r2ObjectUrl(safeObjectPath(normalizedPath)), range, { Authorization: `Bearer ${getR2Config().token}` });
   }
+
+  async getObject(objectPath: string) {
+    return bufferObject(await this.openObject(objectPath, null));
+  }
+
+}
+
+async function openRemoteObject(url: string, range: string | null, initialHeaders?: HeadersInit) {
+  const headers = new Headers(initialHeaders);
+  headers.set("Accept-Encoding", "identity");
+  if (range) headers.set("Range", range);
+  const response = await fetch(url, { headers, cache: "no-store" });
+  if (response.status === 404) return null;
+  if (!response.ok && response.status !== 416) {
+    void response.body?.cancel();
+    throw new Error(`Gallery storage read failed (${response.status}).`);
+  }
+  return response;
+}
+
+async function bufferObject(response: Response | null): Promise<RetrievedStorageObject | null> {
+  if (!response) return null;
+  return { body: Buffer.from(await response.arrayBuffer()), contentType: response.headers.get("content-type") || "application/octet-stream" };
 }
 
 export function getGalleryStorage(): GalleryStorage {

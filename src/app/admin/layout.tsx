@@ -1,7 +1,10 @@
 'use client';
 
+import { CreatorProvider } from "@/context/CreatorContext";
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import QueryProvider from '@/components/QueryProvider';
+import { useWorkspaceSummary } from '@/lib/workspace-summary';
 import { usePathname } from 'next/navigation';
 import { SquaresFour as LayoutDashboard, Users, FolderSimple as FolderKanban, Images as GalleryHorizontalEnd, FileText, Receipt, Wallet as WalletCards, Calendar, Signature as FileSignature, SlidersHorizontal as Settings2, Sparkle as Sparkles, ArrowSquareOut as ExternalLink, List as Menu } from "@phosphor-icons/react";
 import type { Icon } from '@phosphor-icons/react';
@@ -20,16 +23,6 @@ import {
   useSplitView,
 } from '@/context/SplitViewContext';
 import './admin.css';
-
-async function fetchBadgeCounts(): Promise<Record<string, number>> {
-  try {
-    const res = await fetch("/api/badge-counts", { cache: "no-store" });
-    if (!res.ok) return {};
-    return await res.json();
-  } catch {
-    return {};
-  }
-}
 
 interface NavItem {
   name: string;
@@ -213,8 +206,9 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { content: splitViewContent } = useSplitView();
   const { data: session, isPending: authPending } = authClient.useSession();
-  const [badgeCounts, setBadgeCounts] = useState<Record<string, number>>({});
-  const [portfolioHref, setPortfolioHref] = useState<string | null>(null);
+  const { data: summary } = useWorkspaceSummary(session?.user?.id);
+  const badgeCounts = summary?.badgeCounts ?? {};
+  const portfolioHref = summary?.portfolioHref ?? null;
   const bootstrapStarted = useRef(false);
 
   // Keep local development bypass support
@@ -230,7 +224,6 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
       process.env.NODE_ENV === "development" &&
       pathname.startsWith("/admin"));
 
-  const isAuthenticated = localAuthBypass || Boolean(session?.user);
 
   useEffect(() => {
     if (
@@ -271,31 +264,6 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
   }, [mobileOpen]);
-
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    let cancelled = false;
-
-    const refreshBadgeCounts = () => {
-      fetchBadgeCounts().then((counts) => {
-        if (!cancelled) setBadgeCounts(counts);
-      });
-    };
-
-    refreshBadgeCounts();
-    window.addEventListener('focus', refreshBadgeCounts);
-    window.addEventListener('pageshow', refreshBadgeCounts);
-    fetch("/api/portfolio", { cache: "no-store" }).then((response) => response.ok ? response.json() : null).then((value) => {
-      if (!cancelled && value?.hasPublishedContent && value.user?.handle) setPortfolioHref(`/p/${value.user.handle}`);
-      else if (!cancelled) setPortfolioHref(null);
-    }).catch(() => { if (!cancelled) setPortfolioHref(null); });
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener('focus', refreshBadgeCounts);
-      window.removeEventListener('pageshow', refreshBadgeCounts);
-    };
-  }, [isAuthenticated, pathname]);
 
   return (
     <div className="admin-app-shell flex min-h-dvh bg-background text-foreground selection:bg-primary/20">
@@ -388,8 +356,10 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <SplitViewProvider>
-      <AdminLayoutContent>{children}</AdminLayoutContent>
-    </SplitViewProvider>
+    <QueryProvider>
+      <SplitViewProvider>
+        <CreatorProvider><AdminLayoutContent>{children}</AdminLayoutContent></CreatorProvider>
+      </SplitViewProvider>
+    </QueryProvider>
   );
 }

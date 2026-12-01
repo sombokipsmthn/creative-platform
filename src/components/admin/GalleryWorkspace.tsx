@@ -1,16 +1,19 @@
 'use client'
 
+import { useInvalidateWorkspaceSummary } from "@/lib/workspace-summary";
+import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Heart, Stack as Layers, CircleNotch as Loader2, Palette, Plus, Gear as Settings, Upload, X, Trash as Trash2, Video, Check, MinusCircle, CaretLeft, CaretRight, Circle, FolderSimple, Eye, EyeSlash, ImageSquare } from "@phosphor-icons/react"
 import { useParams } from 'next/navigation'
 import Image from 'next/image'
+import VideoPlayer from "@/components/ui/VideoPlayer"
 import { transformGalleryResponse } from '@/lib/gallery/transform'
 import { cn } from '@/lib/utils'
 import GalleryTopNav from '@/components/ui/GalleryTopNav'
-import GalleryDesignTab from '@/components/gallery/GalleryDesignTab'
-import GallerySettingsTab from '@/components/gallery/GallerySettingsTab'
-import GalleryActivityTab from '@/components/gallery/GalleryActivityTab'
-import PhotoUploader from '@/components/admin/PhotoUploader'
+const GalleryDesignTab = dynamic(() => import('@/components/gallery/GalleryDesignTab'))
+const GallerySettingsTab = dynamic(() => import('@/components/gallery/GallerySettingsTab'))
+const GalleryActivityTab = dynamic(() => import('@/components/gallery/GalleryActivityTab'))
+const PhotoUploader = dynamic(() => import('@/components/admin/PhotoUploader'))
 import { SelectCompat } from '@/components/ui/select-compat';
 
 interface GalleryCollection {
@@ -71,6 +74,7 @@ const tabs = [
 ]
 
 export default function GalleryWorkspacePage() {
+  const invalidateWorkspaceSummary = useInvalidateWorkspaceSummary();
   const { id } = useParams<{ id: string }>()
   const [activeTab, setActiveTab] = useState<string>('photos')
   const [portfolioMode, setPortfolioMode] = useState<'none' | 'all' | 'selected'>('none')
@@ -283,6 +287,7 @@ export default function GalleryWorkspacePage() {
         body: JSON.stringify({ photoId, portfolioSelection: selection }),
       })))
       if (responses.some((response) => !response.ok)) throw new Error('Unable to update portfolio selection')
+      invalidateWorkspaceSummary()
       await refreshGallery()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update portfolio selection')
@@ -302,6 +307,7 @@ export default function GalleryWorkspacePage() {
         body: JSON.stringify({ photoId, isHidden: !isHidden }),
       })
       if (!response.ok) throw new Error('Unable to update photo visibility')
+      invalidateWorkspaceSummary()
       await refreshGallery()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update photo')
@@ -373,6 +379,7 @@ export default function GalleryWorkspacePage() {
         const body = await response.json().catch(() => null) as { error?: string } | null
         throw new Error(body?.error || 'Unable to update gallery status')
       }
+      invalidateWorkspaceSummary()
       await refreshGallery()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update gallery status')
@@ -860,11 +867,11 @@ export default function GalleryWorkspacePage() {
                             />
                             {mediaType === 'video' ? (
                               <div className="relative w-full h-full">
-                                <video
-                                  src={photo.displayUrl || photo.originalUrl}
-                                  className="h-full w-full object-contain"
+                                <VideoPlayer
+                                  src={photo.displayUrl || photo.originalUrl || ''}
                                   poster={photo.thumbnailUrl || undefined}
-                                  preload="metadata"
+                                  label={photo.filename}
+                                  className="absolute inset-0 size-full"
                                 />
                                 {/* Video Icon Overlay */}
                                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">

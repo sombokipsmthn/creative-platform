@@ -1,15 +1,16 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import { getGalleryTheme, type GalleryThemeId, type GalleryThemePreset } from '@/lib/gallery/themes';
-import { GalleryViewerMinimal } from './minimal';
-import { GalleryViewerEditorial } from './editorial';
-import { GalleryViewerCinematic } from './cinematic';
-import { GalleryViewerMosaic } from './mosaic';
-import { GalleryViewerStory } from './story';
-import { GalleryViewerSmallColumns } from './small-columns';
-import { GalleryViewerSmallRows } from './small-rows';
-import { GalleryViewerLargeRows } from './large-rows';
+const GalleryViewerMinimal = dynamic(() => import('./minimal').then((module) => module.GalleryViewerMinimal));
+const GalleryViewerEditorial = dynamic(() => import('./editorial').then((module) => module.GalleryViewerEditorial));
+const GalleryViewerCinematic = dynamic(() => import('./cinematic').then((module) => module.GalleryViewerCinematic));
+const GalleryViewerMosaic = dynamic(() => import('./mosaic').then((module) => module.GalleryViewerMosaic));
+const GalleryViewerStory = dynamic(() => import('./story').then((module) => module.GalleryViewerStory));
+const GalleryViewerSmallColumns = dynamic(() => import('./small-columns').then((module) => module.GalleryViewerSmallColumns));
+const GalleryViewerSmallRows = dynamic(() => import('./small-rows').then((module) => module.GalleryViewerSmallRows));
+const GalleryViewerLargeRows = dynamic(() => import('./large-rows').then((module) => module.GalleryViewerLargeRows));
 
 export interface GalleryPhoto {
   id: string;

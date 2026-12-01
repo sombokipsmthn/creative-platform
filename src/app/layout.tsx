@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
-import { CreatorProvider } from '@/context/CreatorContext';
 import ThemeScript from '@/components/ThemeScript';
-import QueryProvider from '@/components/QueryProvider';
-import { DesignSystemProvider } from '@/components/ui/DesignSystemProvider';
+import { DesignSystemProvider } from '@/context/DesignSystemProvider';
 import { validateEnv } from '@/lib/env';
 import { Analytics } from '@vercel/analytics/next';
 import { Outfit } from "next/font/google";
@@ -57,11 +55,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         )}
       </head>
       <body className="font-sans antialiased selection:bg-primary selection:text-white">
-        <QueryProvider>
-          <DesignSystemProvider>
-            <CreatorProvider>{children}</CreatorProvider>
-          </DesignSystemProvider>
-        </QueryProvider>
+        <DesignSystemProvider>{children}</DesignSystemProvider>
         <Analytics />
       </body>
     </html>

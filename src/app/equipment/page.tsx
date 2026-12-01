@@ -1,14 +1,7 @@
 import Link from "next/link";
 import Header from "@/components/header";
 import ThemeToggle from "@/components/ThemeToggle";
-import EquipmentCatalog, {
-  type CatalogEquipment,
-} from "@/components/EquipmentCatalog";
-import { db } from "@/db";
-import { equipment } from "@/db/schema";
-import { asc } from "drizzle-orm";
-
-export const dynamic = "force-dynamic";
+import EquipmentCatalog from "@/components/EquipmentCatalog";
 
 export const metadata = {
   title: "Production Equipment | KIPSMTHN",
@@ -16,25 +9,7 @@ export const metadata = {
     "Browse cameras, lighting, audio, grips, and drones available for production in Nairobi.",
 };
 
-async function loadEquipment(): Promise<CatalogEquipment[]> {
-  const rows = await db
-    .select()
-    .from(equipment)
-    .orderBy(asc(equipment.category), asc(equipment.name));
-
-  return rows.map((item) => ({
-    id: item.id,
-    name: item.name,
-    brand: item.brand || "KIPSMTHN",
-    category: item.category,
-    specs: item.specs || "",
-    dailyRate: item.dailyRate,
-  }));
-}
-
-export default async function EquipmentPage() {
-  const items = await loadEquipment();
-
+export default function EquipmentPage() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans transition-colors duration-300 dark:bg-[#09090b] dark:text-zinc-100">
       <a
@@ -71,7 +46,7 @@ export default async function EquipmentPage() {
         tabIndex={-1}
         className="mx-auto max-w-7xl px-6 pb-28 outline-none"
       >
-        <EquipmentCatalog items={items} />
+        <EquipmentCatalog />
       </main>
 
       <footer className="mt-8 rounded-t-3xl border-t border-slate-200 bg-slate-100 px-6 pt-16 pb-12 dark:border-zinc-900 dark:bg-zinc-950">

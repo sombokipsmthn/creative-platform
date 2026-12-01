@@ -1,7 +1,7 @@
 // src/app/portal/g/[secretToken]/page.tsx
 'use client'
 
-import { use, useEffect, useState } from 'react'
+import { use, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Lock } from "@phosphor-icons/react"
 import { GalleryViewer, type GalleryPhoto, type GalleryCollection, type GalleryViewerProps } from '@/components/gallery/viewers/wrapper'
@@ -10,8 +10,7 @@ import type { GalleryThemeId } from '@/lib/gallery/themes'
 import ThemeToggle from '@/components/ThemeToggle'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { useDesignSystem } from '@/components/ui/DesignSystemProvider';
-import { comparePin } from '@/lib/gallery/pin';
+import { useDesignSystem } from '@/context/DesignSystemProvider';
 
 interface GalleryPageProps {
   params: Promise<{
@@ -78,6 +77,24 @@ interface RawPhoto {
   collection_title?: string
 }
 
+function normalizePhotos(rows: Array<RawPhoto & Record<string, unknown>> = []): GalleryPhoto[] {
+  return rows.map((photo) => ({
+    id: photo.id,
+    filename: photo.filename,
+    displayUrl: String(photo.displayUrl ?? photo.display_url ?? ''),
+    thumbnailUrl: String(photo.thumbnailUrl ?? photo.thumbnail_url ?? ''),
+    mimeType: (photo.mimeType ?? photo.mime_type ?? null) as string | null,
+    width: Number(photo.width) || undefined,
+    height: Number(photo.height) || undefined,
+    sortOrder: Number(photo.sortOrder ?? photo.sort_order ?? 0),
+    isHidden: Boolean(photo.isHidden ?? photo.is_hidden),
+    isFavorite: Boolean(photo.isFavorite ?? photo.is_favorite),
+    isSelected: Boolean(photo.isSelected ?? photo.is_selected),
+    downloadCount: 0,
+  }));
+}
+
+
 interface RawCollection {
   id: string
   title: string
@@ -103,7 +120,12 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
   const [allowFavorites, setAllowFavorites] = useState(true)
   const [allowSelections, setAllowSelections] = useState(true)
   const [allowComments, setAllowComments] = useState(false)
-  const [requiresPin, setRequiresPin] = useState(false)
+  const [activeCollection, setActiveCollection] = useState<string | null>(null)
+  const [nextPage, setNextPage] = useState<number | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [pageError, setPageError] = useState('')
+  const [pinPending, setPinPending] = useState(false)
+  const [galleryError, setGalleryError] = useState('')
 
   const [themeId, setThemeId] = useState<GalleryThemeId>('minimal')
   const [themePreset, setThemePreset] = useState<GalleryViewerProps['themePreset']>(undefined)
@@ -120,152 +142,165 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
   const [collections, setCollections] = useState<GalleryCollection[]>([])
 
   // Load gallery data
-  useEffect(() => {
-    const fetchGallery = async () => {
-      try {
-        setLoading(true)
-        const response = await fetch(`/api/public/galleries/${token}`, {
-          cache: 'no-store',
+  const fetchGallery = useCallback(async (signal?: AbortSignal) => {
+    try {
+      setLoading(true)
+      setGalleryError('')
+      const response = await fetch(`/api/public/galleries/${encodeURIComponent(token)}?page=0`, {
+        cache: 'no-store', signal,
+      })
+
+      const data = await response.json()
+      if (signal?.aborted) return
+      if (!response.ok && !(response.status === 401 && data.requiresPin)) throw new Error(data.error || 'Unable to load this gallery.')
+      const gal = data.gallery
+
+      setGalleryId(gal.id)
+      setTitle(gal.title || 'Gallery')
+      setDescription(gal.description)
+      setAllowDownloads(gal.allowDownloads !== false)
+      setAllowFavorites(gal.allowFavorites !== false)
+      setAllowSelections(gal.allowSelections !== false)
+      setVerified(!data.requiresPin)
+
+      // Determine theme ID from saved theme
+      const savedTheme = data.theme as (SavedTheme & { branding?: typeof import("@/db/schema").creatorBranding.$inferSelect }) | null
+      if (savedTheme) {
+        const branding = savedTheme.branding
+        setThemePreset({
+          layout: savedTheme.layout as GalleryThemePreset['layout'],
+          aspectRatio: savedTheme.aspectRatio as GalleryThemePreset['aspectRatio'],
+          masonryColumns: Number(savedTheme.masonryColumns ?? 4),
+          showTitle: Boolean(savedTheme.showTitle),
+          showDescription: Boolean(savedTheme.showDescription),
+          showCollections: Boolean(savedTheme.showCollections),
+          showLogo: Boolean(savedTheme.showLogo),
+          accentColor: savedTheme.accentColor,
+          backgroundColor: savedTheme.backgroundColor,
+          textColor: savedTheme.textColor,
+          borderRadius: Number(savedTheme.borderRadius ?? 0),
+          fontFamily: savedTheme.fontFamily as GalleryThemePreset['fontFamily'],
+          coverStyle: savedTheme.coverStyle as GalleryThemePreset['coverStyle'],
+          coverComposition: savedTheme.coverComposition as GalleryThemePreset['coverComposition'],
+          coverFocalX: Number(savedTheme.coverFocalX ?? 50),
+          coverFocalY: Number(savedTheme.coverFocalY ?? 50),
+          coverOverlayOpacity: Number(savedTheme.coverOverlayOpacity ?? 25),
+          gridStyle: savedTheme.gridStyle as GalleryThemePreset['gridStyle'],
+          thumbnailSize: savedTheme.thumbnailSize as GalleryThemePreset['thumbnailSize'],
+          gridSpacing: savedTheme.gridSpacing as GalleryThemePreset['gridSpacing'],
+          navigationStyle: savedTheme.navigationStyle as GalleryThemePreset['navigationStyle'],
+          imageLayout: savedTheme.imageLayout as GalleryThemePreset['imageLayout'],
+          imageOrientation: savedTheme.imageOrientation as GalleryThemePreset['imageOrientation'],
+          imageSizing: savedTheme.imageSizing as GalleryThemePreset['imageSizing'],
+          galleryWidth: savedTheme.galleryWidth as GalleryThemePreset['galleryWidth'],
+          coverImageId: savedTheme.coverImageId ?? null,
+          studioName: branding?.studioName ?? savedTheme.studioName ?? undefined,
+          logoUrl: branding?.logoLightUrl ?? savedTheme.logoUrl ?? undefined,
+          logoLightUrl: branding?.logoLightUrl ?? savedTheme.logoLightUrl ?? undefined,
+          logoDarkUrl: branding?.logoDarkUrl ?? savedTheme.logoDarkUrl ?? undefined,
+          logoTransparentUrl: branding?.logoTransparentUrl ?? savedTheme.logoTransparentUrl ?? undefined,
+          logoSize: branding?.logoSize ?? savedTheme.logoSize ?? undefined,
+          brandColor: branding?.brandColor ?? savedTheme.brandColor ?? undefined,
+          coverBrandingVisible: branding?.coverBrandingVisible ?? savedTheme.coverBrandingVisible ?? true,
+          navBrandingVisible: branding?.navBrandingVisible ?? savedTheme.navBrandingVisible ?? true,
         })
-
-        if (!response.ok) {
-          setLoading(false)
-          return
+        // Resolve theme ID robustly:
+        // 1. Check if `type` stores a valid preset id (preset themes set type = preset id)
+        // 2. Check if the lowercased name is a valid theme id
+        // 3. Fall back to a label→id map for backward compat
+        // 4. Default to 'minimal'
+        const themeMap: Record<string, GalleryThemeId> = {
+          'Minimal': 'minimal',
+          'Editorial': 'editorial',
+          'Cinematic': 'cinematic',
+          'Mosaic': 'mosaic',
+          'Story': 'story',
         }
-
-        const data = await response.json()
-        const gal = data.gallery
-
-        setGalleryId(gal.id)
-        setTitle(gal.title || 'Gallery')
-        setDescription(gal.description)
-        setAllowDownloads(gal.allowDownloads !== false)
-        setAllowFavorites(gal.allowFavorites !== false)
-        setAllowSelections(gal.allowSelections !== false)
-        setRequiresPin(Boolean(data.requiresPin))
-
-        // Determine theme ID from saved theme
-        const savedTheme = data.theme as (SavedTheme & { branding?: typeof import("@/db/schema").creatorBranding.$inferSelect }) | null
-        if (savedTheme) {
-          const branding = savedTheme.branding
-          setThemePreset({
-            layout: savedTheme.layout as GalleryThemePreset['layout'],
-            aspectRatio: savedTheme.aspectRatio as GalleryThemePreset['aspectRatio'],
-            masonryColumns: Number(savedTheme.masonryColumns ?? 4),
-            showTitle: Boolean(savedTheme.showTitle),
-            showDescription: Boolean(savedTheme.showDescription),
-            showCollections: Boolean(savedTheme.showCollections),
-            showLogo: Boolean(savedTheme.showLogo),
-            accentColor: savedTheme.accentColor,
-            backgroundColor: savedTheme.backgroundColor,
-            textColor: savedTheme.textColor,
-            borderRadius: Number(savedTheme.borderRadius ?? 0),
-            fontFamily: savedTheme.fontFamily as GalleryThemePreset['fontFamily'],
-            coverStyle: savedTheme.coverStyle as GalleryThemePreset['coverStyle'],
-            coverComposition: savedTheme.coverComposition as GalleryThemePreset['coverComposition'],
-            coverFocalX: Number(savedTheme.coverFocalX ?? 50),
-            coverFocalY: Number(savedTheme.coverFocalY ?? 50),
-            coverOverlayOpacity: Number(savedTheme.coverOverlayOpacity ?? 25),
-            gridStyle: savedTheme.gridStyle as GalleryThemePreset['gridStyle'],
-            thumbnailSize: savedTheme.thumbnailSize as GalleryThemePreset['thumbnailSize'],
-            gridSpacing: savedTheme.gridSpacing as GalleryThemePreset['gridSpacing'],
-            navigationStyle: savedTheme.navigationStyle as GalleryThemePreset['navigationStyle'],
-            imageLayout: savedTheme.imageLayout as GalleryThemePreset['imageLayout'],
-            imageOrientation: savedTheme.imageOrientation as GalleryThemePreset['imageOrientation'],
-            imageSizing: savedTheme.imageSizing as GalleryThemePreset['imageSizing'],
-            galleryWidth: savedTheme.galleryWidth as GalleryThemePreset['galleryWidth'],
-            coverImageId: savedTheme.coverImageId ?? null,
-            studioName: branding?.studioName ?? savedTheme.studioName ?? undefined,
-            logoUrl: branding?.logoLightUrl ?? savedTheme.logoUrl ?? undefined,
-            logoLightUrl: branding?.logoLightUrl ?? savedTheme.logoLightUrl ?? undefined,
-            logoDarkUrl: branding?.logoDarkUrl ?? savedTheme.logoDarkUrl ?? undefined,
-            logoTransparentUrl: branding?.logoTransparentUrl ?? savedTheme.logoTransparentUrl ?? undefined,
-            logoSize: branding?.logoSize ?? savedTheme.logoSize ?? undefined,
-            brandColor: branding?.brandColor ?? savedTheme.brandColor ?? undefined,
-            coverBrandingVisible: branding?.coverBrandingVisible ?? savedTheme.coverBrandingVisible ?? true,
-            navBrandingVisible: branding?.navBrandingVisible ?? savedTheme.navBrandingVisible ?? true,
-          })
-          // Resolve theme ID robustly:
-          // 1. Check if `type` stores a valid preset id (preset themes set type = preset id)
-          // 2. Check if the lowercased name is a valid theme id
-          // 3. Fall back to a label→id map for backward compat
-          // 4. Default to 'minimal'
-          const themeMap: Record<string, GalleryThemeId> = {
-            'Minimal': 'minimal',
-            'Editorial': 'editorial',
-            'Cinematic': 'cinematic',
-            'Mosaic': 'mosaic',
-            'Story': 'story',
-          }
-          const resolvedId: GalleryThemeId =
-            (isValidThemeId(savedTheme.type) && savedTheme.type) ||
-            (isValidThemeId(savedTheme.name?.toLowerCase()) && (savedTheme.name.toLowerCase() as GalleryThemeId)) ||
-            themeMap[savedTheme.name] ||
-            'minimal'
-          setThemeId(resolvedId)
-        }
-
-        // Transform photos
-        if (data.photos && Array.isArray(data.photos)) {
-          const transformedPhotos: GalleryPhoto[] = (data.photos as Array<RawPhoto & Record<string, unknown>>).map(p => ({
-            id: p.id,
-            filename: p.filename,
-            displayUrl: String(p.displayUrl ?? p.display_url ?? ''),
-            thumbnailUrl: String(p.thumbnailUrl ?? p.thumbnail_url ?? ''),
-            mimeType: (p.mimeType ?? p.mime_type ?? null) as string | null,
-            width: Number(p.width) || undefined,
-            height: Number(p.height) || undefined,
-            sortOrder: Number(p.sortOrder ?? p.sort_order ?? 0),
-            isHidden: Boolean(p.isHidden ?? p.is_hidden),
-            isFavorite: Boolean(p.isFavorite ?? p.is_favorite),
-            isSelected: Boolean(p.isSelected ?? p.is_selected),
-            downloadCount: 0,
-          }))
-          setPhotos(transformedPhotos)
-        }
-
-        // Transform collections
-        if (data.collections && Array.isArray(data.collections)) {
-          const transformedCollections: GalleryCollection[] = (data.collections as RawCollection[]).map(c => ({
-            id: c.id,
-            title: c.title,
-            description: c.description || undefined,
-            photos: [],
-          }))
-          setCollections(transformedCollections)
-        }
-
-        // Auto-verify if no PIN is required
-        if (!data.requiresPin) {
-          setVerified(true)
-        }
-      } catch (error) {
-        console.error('Failed to load gallery:', error)
-      } finally {
-        setLoading(false)
+        const resolvedId: GalleryThemeId =
+          (isValidThemeId(savedTheme.type) && savedTheme.type) ||
+          (isValidThemeId(savedTheme.name?.toLowerCase()) && (savedTheme.name.toLowerCase() as GalleryThemeId)) ||
+          themeMap[savedTheme.name] ||
+          'minimal'
+        setThemeId(resolvedId)
       }
-    }
 
-    fetchGallery()
+      setActiveCollection(null)
+      setPhotos(normalizePhotos(data.photos))
+      setNextPage(data.nextPage ?? null)
+
+      // Transform collections
+      if (data.collections && Array.isArray(data.collections)) {
+        const transformedCollections: GalleryCollection[] = (data.collections as RawCollection[]).map(c => ({
+          id: c.id,
+          title: c.title,
+          description: c.description || undefined,
+          photos: [],
+        }))
+        setCollections(transformedCollections)
+      }
+
+    } catch (error) {
+      if (!signal?.aborted) setGalleryError(error instanceof Error ? error.message : 'Unable to load this gallery.')
+    } finally {
+      if (!signal?.aborted) setLoading(false)
+    }
   }, [token])
 
-  const handleVerifyPin = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!requiredPin) {
-      setVerified(true)
-      setPinError(false)
-      return
-    }
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetchGallery(controller.signal)
+    return () => controller.abort()
+  }, [fetchGallery])
 
-    const isValid = await comparePin(pin.trim(), requiredPin)
-    if (isValid) {
-      setVerified(true)
-      setPinError(false)
-      setVerified(true)
-      window.location.reload()
+  async function loadPhotoPage(page: number, collection: string | null) {
+    if (loadingMore) return
+    setLoadingMore(true)
+    setPageError('')
+    try {
+      const params = new URLSearchParams({ page: String(page), view: 'photos' })
+      if (collection) params.set('collection', collection)
+      const response = await fetch(`/api/public/galleries/${encodeURIComponent(token)}?${params}`, { cache: 'no-store' })
+      const result = await response.json()
+      if (response.status === 401 || result.requiresPin) {
+        await fetchGallery()
+        return
+      }
+      if (!response.ok) throw new Error(result.error || 'Unable to load photos.')
+      const more = normalizePhotos(result.photos)
+      setPhotos((current) => {
+        if (page === 0) return more
+        const ids = new Set(current.map(({ id }) => id))
+        return [...current, ...more.filter(({ id }) => !ids.has(id))]
+      })
+      setActiveCollection(collection)
+      setNextPage(result.nextPage ?? null)
     } catch (error) {
-      console.error('Failed to verify gallery PIN:', error)
+      setPageError(error instanceof Error ? error.message : 'Unable to load photos.')
+    } finally {
+      setLoadingMore(false)
+    }
+  }
+
+  const handleVerifyPin = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setPinPending(true)
+    setPinError(false)
+    try {
+      const response = await fetch(`/api/public/galleries/${encodeURIComponent(token)}/access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: pin.trim() }),
+      })
+      if (!response.ok) {
+        setPinError(true)
+        return
+      }
+      setPin('')
+      await fetchGallery()
+    } catch {
       setPinError(true)
+    } finally {
+      setPinPending(false)
     }
   }
 
@@ -317,6 +352,13 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
     )
   }
 
+  if (galleryError) {
+    return <main className="grid min-h-dvh place-content-center gap-4 bg-background p-6 text-center text-foreground">
+      <p role="alert">{galleryError}</p>
+      <Button variant="outline" onClick={() => void fetchGallery()}>Retry</Button>
+    </main>
+  }
+
   // PIN verification state
   if (!verified) {
     return (
@@ -350,7 +392,7 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
             </p>
           )}
 
-          <Button type="submit" variant="primary" className="w-full py-4 text-xs uppercase tracking-widest">Unlock Gallery</Button>
+          <Button type="submit" disabled={pinPending} variant="primary" className="w-full py-4 text-xs uppercase tracking-widest">{pinPending ? "Unlocking…" : "Unlock Gallery"}</Button>
         </form>
       </main>
     )
@@ -371,8 +413,20 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
         </div>
       </header>
 
+      {collections.length > 0 && themePreset?.showCollections !== false && (
+        <nav aria-label="Gallery collections" className="mx-auto flex max-w-7xl flex-wrap gap-2 px-6 py-4">
+          <Button type="button" variant={activeCollection === null ? 'primary' : 'outline'} aria-pressed={activeCollection === null}
+            disabled={loadingMore} onClick={() => void loadPhotoPage(0, null)}>All photos</Button>
+          {collections.map(({ id, title }) => (
+            <Button key={id} type="button" variant={activeCollection === id ? 'primary' : 'outline'} aria-pressed={activeCollection === id}
+              disabled={loadingMore} onClick={() => void loadPhotoPage(0, id)}>{title}</Button>
+          ))}
+          {pageError && !nextPage && <p role="alert" className="w-full text-sm text-destructive">{pageError}</p>}
+        </nav>
+      )}
       {/* Gallery Viewer */}
       <GalleryViewer
+        key={activeCollection ?? 'all'}
         id={galleryId}
         title={title}
         description={description}
@@ -389,6 +443,14 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
         onPhotoSelect={handlePhotoSelect}
         onPhotoDownload={handlePhotoDownload}
       />
+      {nextPage !== null && (
+        <div className="mx-auto flex max-w-xl flex-col items-center gap-3 px-6 py-10">
+          {pageError && <p role="alert" className="text-sm text-destructive">{pageError}</p>}
+          <Button variant="outline" disabled={loadingMore} onClick={() => void loadPhotoPage(nextPage, activeCollection)}>
+            {loadingMore ? 'Loading photos…' : pageError ? 'Retry' : 'Load more photos'}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

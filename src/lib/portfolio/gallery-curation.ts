@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull, isNotNull, or } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, isNotNull, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 
@@ -58,6 +58,42 @@ export function isPortfolioPhotoIncluded(
 
 
 
+function publicGalleryMediaConditions(creatorId: string) {
+  return and(
+    eq(galleries.creatorId, creatorId),
+    eq(galleries.status, "published"),
+    isNotNull(galleries.publishedAt),
+    eq(projects.creatorId, creatorId),
+    eq(projects.visibility, "public"),
+    eq(projects.status, "published"),
+    isNotNull(projects.publishedAt),
+    isNull(galleries.accessPin),
+    or(isNull(galleries.expiresAt), gt(galleries.expiresAt, new Date())),
+    eq(galleryPhotos.isHidden, false),
+    or(eq(galleryCollections.clientVisibility, "all"), isNull(galleryCollections.id)),
+  );
+}
+
+export async function hasCuratedGalleryMedia(creatorId: string) {
+  const [first] = await db.select({ id: galleryPhotos.id })
+    .from(galleries)
+    .innerJoin(projects, eq(galleries.projectId, projects.id))
+    .innerJoin(galleryPhotos, eq(galleryPhotos.galleryId, galleries.id))
+    .leftJoin(galleryCollections, eq(galleryPhotos.collectionId, galleryCollections.id))
+    .where(and(
+      publicGalleryMediaConditions(creatorId),
+      sql`case
+        when ${galleryPhotos.portfolioSelection} = 'exclude' then false
+        when ${galleryPhotos.portfolioSelection} = 'include' then true
+        when ${galleryCollections.portfolioSelection} = 'exclude' then false
+        when ${galleryCollections.portfolioSelection} = 'include' then true
+        else ${galleries.portfolioPublishMode} = 'all'
+      end`,
+    ))
+    .limit(1);
+  return Boolean(first);
+}
+
 export async function getCuratedGalleryMedia(creatorId: string) {
 
   const rows = await db
@@ -80,31 +116,7 @@ export async function getCuratedGalleryMedia(creatorId: string) {
 
     .leftJoin(galleryCollections, eq(galleryPhotos.collectionId, galleryCollections.id))
 
-    .where(and(
-
-      eq(galleries.creatorId, creatorId),
-
-      eq(galleries.status, "published"),
-
-      isNotNull(galleries.publishedAt),
-
-      eq(projects.creatorId, creatorId),
-
-      eq(projects.visibility, "public"),
-
-      eq(projects.status, "published"),
-
-      isNotNull(projects.publishedAt),
-
-      isNull(galleries.accessPin),
-
-      or(isNull(galleries.expiresAt), gt(galleries.expiresAt, new Date())),
-
-      eq(galleryPhotos.isHidden, false),
-
-      or(eq(galleryCollections.clientVisibility, "all"), isNull(galleryCollections.id)), 
-
-    ))
+    .where(publicGalleryMediaConditions(creatorId))
 
     .orderBy(asc(galleries.createdAt), asc(galleryPhotos.sortOrder), asc(galleryPhotos.createdAt));
 

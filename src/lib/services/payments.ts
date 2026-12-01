@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, ilike, isNull, lte, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { clients, invoices, paymentAuditEvents, paymentSchedules, paymentTermAmendments, payments, projects } from "@/db/schema";
@@ -99,7 +99,7 @@ export async function getInvoicePaymentSummary(userId: string, invoiceId: string
   return { invoice, payments: records, confirmedAmount: paid, pendingAmount, outstanding, progress, paymentStatus };
 }
 
-export async function listPaymentsForCreator(userId: string, filters: { status?: string | null; invoiceId?: string | null; clientId?: string | null; method?: string | null; search?: string | null; from?: string | null; to?: string | null }) {
+export async function listPaymentsForCreator(userId: string, filters: { status?: string | null; invoiceId?: string | null; clientId?: string | null; method?: string | null; search?: string | null; from?: string | null; to?: string | null }, page?: number) {
   const conditions = [eq(payments.creatorId, userId)];
   if (filters.status) conditions.push(eq(payments.status, assertStatus(filters.status)));
   if (filters.method) conditions.push(eq(payments.method, assertMethod(filters.method)));
@@ -110,12 +110,23 @@ export async function listPaymentsForCreator(userId: string, filters: { status?:
   const search = clean(filters.search);
   const searchCondition = search ? or(ilike(clients.name, `%${search}%`), ilike(clients.company, `%${search}%`), ilike(payments.reference, `%${search}%`), ilike(payments.transactionReference, `%${search}%`), ilike(invoices.invoiceNumber, `%${search}%`)) : undefined;
   if (searchCondition) conditions.push(searchCondition);
-  return db.select({ payment: payments, invoice: invoices, client: clients })
+  const rows = db.select({ payment: payments, invoice: invoices, client: clients })
     .from(payments)
     .innerJoin(clients, eq(payments.clientId, clients.id))
     .leftJoin(invoices, eq(payments.invoiceId, invoices.id))
     .where(and(...conditions))
-    .orderBy(desc(payments.paidAt), desc(payments.createdAt));
+    .orderBy(desc(payments.paidAt), desc(payments.createdAt), desc(payments.id));
+  if (page === undefined) return rows;
+
+  const pageSize = 25;
+  const [data, [total]] = await Promise.all([
+    rows.limit(pageSize).offset((page - 1) * pageSize),
+    db.select({ count: count() }).from(payments)
+      .innerJoin(clients, eq(payments.clientId, clients.id))
+      .leftJoin(invoices, eq(payments.invoiceId, invoices.id))
+      .where(and(...conditions)),
+  ]);
+  return { data, pagination: { page, pageSize, total: total?.count ?? 0 } };
 }
 
 export async function getPaymentSummary(userId: string, now = new Date()) {

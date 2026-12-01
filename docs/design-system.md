@@ -44,3 +44,6 @@ Use `@/components/ui/<lowercase-name>` in new code. Do not create case-only dupl
 - Keep spacing, radii, borders, shadows, icon sizes, and control heights consistent through global tokens and shared primitives rather than one-off page styles.
 - Styling-only requests must preserve handlers, data fetching, filter behavior, forms, permissions, calendar behavior, and business logic.
 - For the current authoritative product requirements and documentation precedence, see [Project Handbook](./PROJECT-HANDBOOK.md) and [Documentation Index](./DOCUMENTATION-INDEX.md).
+## Media and loading states
+
+Use the shared VideoPlayer for gallery and portfolio video tiles. It renders the poster and a keyboard-accessible Play control, then mounts native playback when activated. Keep the dimensions of loading placeholders and media tiles stable. Use Lucide for the icons in the shared select, dialog, sheet, and dropdown.

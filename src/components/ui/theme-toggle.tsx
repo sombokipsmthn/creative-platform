@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Sun, Moon } from "@phosphor-icons/react";
-import { useDesignSystem } from './DesignSystemProvider';
+import { useDesignSystem } from '@/context/DesignSystemProvider';
 import { Button } from './button';
 
 export interface ThemeToggleProps {

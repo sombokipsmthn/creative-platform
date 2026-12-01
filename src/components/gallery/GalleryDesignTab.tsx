@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from '@/components/ui/sheet';
-import { useDesignSystem } from '@/components/ui/DesignSystemProvider';
+import { useDesignSystem } from '@/context/DesignSystemProvider';
 
 interface GalleryPhoto {
   id: string

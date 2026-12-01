@@ -1,6 +1,7 @@
 "use client";
 import type { creatorPortfolios, creatorProfiles, projectMedia, projects, users } from "@/db/schema";
 import { useEffect, useRef } from "react";
+import VideoPlayer from "@/components/ui/VideoPlayer";
 import { trackPortfolioView, trackProjectClick, trackContactClick, trackWebsiteClick, trackVideoPlay, useScrollDepthTracking } from "@/lib/portfolio/analytics";
 
 export type PortfolioData = {
@@ -16,16 +17,20 @@ function MediaItem({
   projectId,
   handle,
   index,
+  priority = false,
 }: {
   item: PortfolioData["projects"][number]["media"][number];
   projectName: string;
   projectId: string;
   handle: string;
   index: number;
+  priority?: boolean;
 }) {
-  const src = item.displayUrl || item.thumbnailUrl || item.originalUrl;
-  const alt = item.altText || item.caption || `${projectName} — image ${index + 1}`;
   const isVideo = item.mimeType?.startsWith("video/");
+  const src = (index === 0 || isVideo)
+    ? item.displayUrl || item.thumbnailUrl || item.originalUrl
+    : item.thumbnailUrl || item.displayUrl || item.originalUrl;
+  const alt = item.altText || item.caption || `${projectName} — image ${index + 1}`;
 
   const handleVideoPlay = () => {
     trackVideoPlay(handle, projectId, projectName);
@@ -34,14 +39,13 @@ function MediaItem({
   return (
     <figure className="group relative m-0 overflow-hidden rounded-xl bg-neutral-100 dark:bg-neutral-900">
       {isVideo ? (
-        <video
+        <VideoPlayer
           src={src}
           poster={item.thumbnailUrl || undefined}
-          controls
-          preload="metadata"
-          playsInline
-          className="block h-auto max-h-[720px] w-full object-contain"
-          aria-label={alt}
+          label={alt}
+          width={item.width ?? undefined}
+          height={item.height ?? undefined}
+          className="max-h-[720px] w-full"
           onPlay={handleVideoPlay}
         />
       ) : (
@@ -50,7 +54,10 @@ function MediaItem({
         <img
           src={src}
           alt={alt}
-          loading={index < 2 ? "eager" : "lazy"}
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
+          width={item.width ?? undefined}
+          height={item.height ?? undefined}
           className="block h-auto max-h-[780px] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.015]"
         />
       )}
@@ -171,11 +178,11 @@ export function PortfolioRenderer({
 
               <div className={isGrid ? "space-y-3" : "min-w-0 space-y-3 sm:space-y-4"}>
                 {cover && (
-                  <MediaItem item={cover} projectName={project.name} projectId={project.id} handle={user.handle || ""} index={0} />
+                  <MediaItem item={cover} projectName={project.name} projectId={project.id} handle={user.handle || ""} index={0} priority={index === 0} />
                 )}
                 {media.length > 1 && (
                   <div className={isGrid ? "grid grid-cols-2 gap-3" : "grid grid-cols-2 gap-3 sm:gap-4"}>
-                    {media.slice(1, isGrid ? 5 : 7).map((item, mediaIndex) => (
+                    {media.filter((item) => item.id !== cover?.id).slice(0, isGrid ? 4 : 6).map((item, mediaIndex) => (
                       <MediaItem key={item.id} item={item} projectName={project.name} projectId={project.id} handle={user.handle || ""} index={mediaIndex + 1} />
                     ))}
                   </div>

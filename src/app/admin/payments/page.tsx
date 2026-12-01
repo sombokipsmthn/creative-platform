@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useDeferredValue, useState } from 'react';
 import { CalendarDots as CalendarDays, CheckCircle as CheckCircle2, CreditCard, Funnel as Filter, CircleNotch as Loader2, Plus, MagnifyingGlass as Search, Wallet, X, ArrowsClockwise as RefreshCw } from "@phosphor-icons/react";
 import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 import { Button } from '@/components/ui/button';
@@ -46,7 +46,15 @@ export default function PaymentsPage() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [clientInvoices, setInvoices] = useState<Invoice[]>([]);
+  const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [invoiceSearch, setInvoiceSearch] = useState('');
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
+  const [invoiceError, setInvoiceError] = useState(false);
+  const [lookupError, setLookupError] = useState(false);
+  const [lookupPending, setLookupPending] = useState(false);
+  const [lookupRetry, setLookupRetry] = useState(0);
+  const deferredInvoiceSearch = useDeferredValue(invoiceSearch);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -54,56 +62,149 @@ export default function PaymentsPage() {
   const [formError, setFormError] = useState('');
   const [form, setForm] = useState({ clientId: '', projectId: '', invoiceId: '', amount: '', currency: 'KES', paidAt: new Date().toISOString().slice(0, 10), method: 'mpesa', status: 'confirmed', transactionReference: '', notes: '' });
   const [filters, setFilters] = useState({ search: '', method: '', status: '', from: '', to: '' });
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, pageSize: 25, total: 0 });
 
-  const load = useCallback(async () => {
-    setLoading(true); setError('');
+  function changeFilters(next: typeof filters) {
+    setPage(1);
+    setFilters(next);
+  }
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setError('');
     try {
-      const query = new URLSearchParams({ ...filters, ...(filters.method ? { method: filters.method } : {}), ...(filters.status ? { status: filters.status } : {}) });
-      Object.keys(filters).forEach((key) => { if (!filters[key as keyof typeof filters]) query.delete(key); });
-      const [paymentsResponse, summaryResponse, clientsResponse, projectsResponse, invoicesResponse] = await Promise.all([
-        fetch(`/api/payments?${query.toString()}`, { cache: 'no-store' }), fetch('/api/payments?view=summary', { cache: 'no-store' }), fetch('/api/clients', { cache: 'no-store' }), fetch('/api/projects', { cache: 'no-store' }), fetch('/api/invoices?limit=1000', { cache: 'no-store' }),
-      ]);
-      const responses = [paymentsResponse, summaryResponse, clientsResponse, projectsResponse, invoicesResponse];
-      if (responses.some((response) => !response.ok)) throw new Error('Payment workspace data could not be loaded.');
-      const [paymentData, summaryData, clientData, projectData, invoiceData] = await Promise.all(responses.map((response) => response.json()));
-      setRows(paymentRows(paymentData)); setSummary(summaryData); setClients(responseData<Client>(clientData)); setProjects(responseData<Project>(projectData));
-      const invoiceRows = responseData<{ invoice?: Invoice; client?: Client }>(invoiceData).map((item) => ('invoice' in item ? item.invoice : item)).filter((item): item is Invoice => Boolean(item && 'id' in item));
-      setInvoices(invoiceRows);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Payment workspace data could not be loaded.'); } finally { setLoading(false); }
-  }, [filters]);
+      const query = new URLSearchParams({ page: String(page) });
+      for (const [key, value] of Object.entries(filters)) {
+        if (value) query.set(key, value);
+      }
+      const response = await fetch(`/api/payments?${query}`, { cache: 'no-store', signal });
+      if (!response.ok) throw new Error('Payments could not be loaded.');
+      const data = await response.json();
+      if (signal?.aborted) return;
+      setRows(paymentRows(data));
+      setPagination(data.pagination);
+    } catch (cause) {
+      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : 'Payments could not be loaded.');
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, [filters, page]);
 
-  useEffect(() => { void load(); }, [load]);
-  const clientInvoices = useMemo(() => invoices.filter((invoice) => invoice.clientId === form.clientId), [invoices, form.clientId]);
-  const selectedInvoice = clientInvoices.find((invoice) => invoice.id === form.invoiceId);
+  const loadSummary = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const response = await fetch('/api/payments?view=summary', { cache: 'no-store', signal });
+      if (!response.ok) throw new Error('Payment summary could not be loaded.');
+      const data = await response.json();
+      if (!signal?.aborted) setSummary(data);
+    } catch (cause) {
+      if (!signal?.aborted) setSummary(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => void load(controller.signal), filters.search ? 250 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [filters.search, load]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadSummary(controller.signal);
+    return () => controller.abort();
+  }, [loadSummary]);
+
+  useEffect(() => {
+    if (!formOpen) return;
+    const controller = new AbortController();
+    async function loadOptions() {
+      setLookupPending(true);
+      setLookupError(false);
+      try {
+        const options = { cache: 'no-store' as const, signal: controller.signal };
+        const [clientsResponse, projectsResponse] = await Promise.all([fetch('/api/clients', options), fetch('/api/projects', options)]);
+        if (!clientsResponse.ok || !projectsResponse.ok) throw new Error();
+        const [clientData, projectData] = await Promise.all([clientsResponse.json(), projectsResponse.json()]);
+        if (controller.signal.aborted) return;
+        setClients(responseData<Client>(clientData));
+        setProjects(responseData<Project>(projectData));
+      } catch {
+        if (!controller.signal.aborted) setLookupError(true);
+      } finally {
+        if (!controller.signal.aborted) setLookupPending(false);
+      }
+    }
+    void loadOptions();
+    return () => controller.abort();
+  }, [formOpen, lookupRetry]);
+
+  useEffect(() => {
+    if (!formOpen || !form.clientId) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ clientId: form.clientId, q: deferredInvoiceSearch });
+    const timeout = window.setTimeout(async () => {
+      setInvoiceLoading(true);
+      setInvoiceError(false);
+      try {
+        const response = await fetch(`/api/payments/invoice-options?${params}`, { cache: 'no-store', signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (!controller.signal.aborted) setInvoices(responseData<Invoice>(data));
+      } catch {
+        if (!controller.signal.aborted) setInvoiceError(true);
+      } finally {
+        if (!controller.signal.aborted) setInvoiceLoading(false);
+      }
+    }, deferredInvoiceSearch ? 250 : 0);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [formOpen, form.clientId, deferredInvoiceSearch, lookupRetry]);
+
   const currencies = summary?.currencies ?? ['KES'];
 
   function openForm() { setFormError(''); setFormOpen(true); }
-  function updateForm(key: string, value: string) { setForm((current) => ({ ...current, [key]: value, ...(key === 'clientId' ? { invoiceId: '', projectId: '' } : {}), ...(key === 'invoiceId' && selectedInvoice ? { currency: selectedInvoice.currency } : {}) })); }
+  function updateForm(key: string, value: string) {
+    const invoice = key === 'invoiceId' ? clientInvoices.find((item) => item.id === value) ?? null : null;
+    if (key === 'clientId') {
+      setInvoices([]);
+      setInvoiceSearch('');
+      setInvoiceLoading(Boolean(value));
+    }
+    if (key === 'clientId' || key === 'invoiceId') setSelectedInvoice(invoice);
+    setForm((current) => ({
+      ...current,
+      [key]: value,
+      ...(key === 'clientId' ? { invoiceId: '', projectId: '' } : {}),
+      ...(invoice ? { currency: invoice.currency } : {}),
+    }));
+  }
   async function paymentAction(id: string, action: 'verify' | 'refund' | 'reverse') {
     const reason = action === 'verify' ? undefined : window.prompt(`Reason for ${action}`);
     if (action !== 'verify' && !reason?.trim()) return;
     const response = await fetch(`/api/payments/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...(reason ? { reason } : {}) }) });
     if (!response.ok) { const data = await response.json().catch(() => null); setError(data?.error || `Payment could not be ${action}d.`); return; }
-    await load();
+    await Promise.all([load(), loadSummary()]);
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setFormError('');
-    try { const response = await fetch('/api/payments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, amount: Math.round(Number(form.amount)) }) }); const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || 'Payment could not be recorded.'); setFormOpen(false); await load(); }
+    try { const response = await fetch('/api/payments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, amount: Math.round(Number(form.amount)) }) }); const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || 'Payment could not be recorded.'); setFormOpen(false); await Promise.all([load(), loadSummary()]); }
     catch (cause) { setFormError(cause instanceof Error ? cause.message : 'Payment could not be recorded.'); } finally { setSaving(false); }
   }
 
   return <div className="ui-page"><div className="ui-shell">
     <AdminPageHeader title="Payments" description="Track incoming payments, monitor outstanding balances and keep every client transaction organized." breadcrumb={{ label: 'Dashboard', href: '/admin' }} primaryAction={<Button type="button" onClick={openForm}><Plus className="mr-2 h-4 w-4" />Record payment</Button>} />
     <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <Metric icon={<Wallet className="h-4 w-4" />} label="Received this month" values={currencies.map((currency) => money(summary?.receivedThisMonth?.[currency] ?? 0, currency))} />
-      <Metric icon={<CreditCard className="h-4 w-4" />} label="Outstanding balance" values={currencies.map((currency) => money(summary?.outstandingByCurrency?.[currency] ?? 0, currency))} />
-      <Metric icon={<CalendarDays className="h-4 w-4" />} label="Awaiting payment" values={[`${summary?.awaitingPayment ?? 0} invoice${summary?.awaitingPayment === 1 ? '' : 's'}`]} />
-      <Metric icon={<CheckCircle2 className="h-4 w-4" />} label="Payments recorded" values={[`${summary?.paymentsRecorded ?? 0} this month`]} />
+      <Metric icon={<Wallet className="h-4 w-4" />} label="Received this month" values={summary ? currencies.map((currency) => money(summary?.receivedThisMonth?.[currency] ?? 0, currency)) : ["—"]} />
+      <Metric icon={<CreditCard className="h-4 w-4" />} label="Outstanding balance" values={summary ? currencies.map((currency) => money(summary?.outstandingByCurrency?.[currency] ?? 0, currency)) : ["—"]} />
+      <Metric icon={<CalendarDays className="h-4 w-4" />} label="Awaiting payment" values={summary ? [`${summary.awaitingPayment} invoice${summary.awaitingPayment === 1 ? '' : 's'}`] : ['—']} />
+      <Metric icon={<CheckCircle2 className="h-4 w-4" />} label="Payments recorded" values={summary ? [`${summary.paymentsRecorded} this month`] : ["—"]} />
     </div>
     <AdminResourceToolbar
       search={filters.search}
-      onSearchChange={(value) => setFilters({ ...filters, search: value })}
+      onSearchChange={(value) => changeFilters({ ...filters, search: value })}
       searchPlaceholder="Search client, invoice or transaction reference"
       filters={[
         {
@@ -121,8 +222,8 @@ export default function PaymentsPage() {
           showAllOption: true,
         },
       ] as AdminFilterConfig[]}
-      onFilterChange={(id, value) => setFilters({ ...filters, [id]: value })}
-      onClearAll={() => setFilters({ search: '', method: '', status: '', from: '', to: '' })}
+      onFilterChange={(id, value) => changeFilters({ ...filters, [id]: value })}
+      onClearAll={() => changeFilters({ search: '', method: '', status: '', from: '', to: '' })}
       secondaryActions={[
         {
           label: '',
@@ -139,9 +240,9 @@ export default function PaymentsPage() {
     />
     <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 lg:flex-row lg:items-center">
       <Label htmlFor="payments-from" className="sr-only">Payments from date</Label>
-      <Input id="payments-from" type="date" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} className="w-auto" />
+      <Input id="payments-from" type="date" value={filters.from} onChange={(event) => changeFilters({ ...filters, from: event.target.value })} className="w-auto" />
       <Label htmlFor="payments-to" className="sr-only">Payments to date</Label>
-      <Input id="payments-to" type="date" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} className="w-auto" />
+      <Input id="payments-to" type="date" value={filters.to} onChange={(event) => changeFilters({ ...filters, to: event.target.value })} className="w-auto" />
     </div>
     <Card><CardContent className="p-0">{loading ? <div className="grid gap-3 p-6"><Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" /></div> : error ? <div className="p-10 text-center"><p className="font-medium">Payments unavailable</p><p className="mt-1 text-sm text-muted-foreground">{error}</p><Button variant="secondary" className="mt-4" onClick={() => void load()}>Retry</Button></div> : rows.length === 0 ? <div className="p-12 text-center"><Wallet className="mx-auto h-10 w-10 text-muted-foreground" /><h2 className="mt-4 text-lg font-semibold">Start tracking payments</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Record payments received through M-Pesa, bank transfer, cash or another channel. The ledger keeps confirmed receipts separate from payments awaiting verification.</p><Button className="mt-5" onClick={openForm}><Plus className="mr-2 h-4 w-4" />Record payment</Button></div>  : <AdminDataTable<Row>
           rows={rows}
@@ -155,6 +256,7 @@ export default function PaymentsPage() {
             { id: 'amount', header: 'Amount', align: 'right', cell: ({ payment }) => money(payment.amount, payment.currency), accessor: ({ payment }) => payment.amount },
             { id: 'status', header: 'Status', cell: ({ payment }) => <StatusBadge status={payment.status} /> },
           ]}
+          pagination={{ ...pagination, onPageChange: setPage }}
           rowActions={[
             { label: 'Verify', hidden: ({ payment }) => payment.status !== 'pending_verification', onSelect: ({ payment }) => void paymentAction(payment.id, 'verify') },
             { label: 'Refund', hidden: ({ payment }) => payment.status !== 'confirmed', onSelect: ({ payment }) => void paymentAction(payment.id, 'refund') },
@@ -170,12 +272,11 @@ export default function PaymentsPage() {
           </DialogHeader>
           <form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2">
             <Field label="Client" required>
-              <Select value={form.clientId} onValueChange={(value) => updateForm('clientId', value)} required>
+              <Select disabled={lookupPending} value={form.clientId} onValueChange={(value) => updateForm('clientId', value)} required>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Select client" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Select client</SelectItem>
                   {clients.map((client) => (
                     <SelectItem key={client.id} value={client.id}>
                       {client.company ? `${client.company} · ${client.name}` : client.name}
@@ -227,12 +328,21 @@ export default function PaymentsPage() {
               </Select>
             </Field>
             <Field label="Related invoice">
-              <Select value={form.invoiceId} onValueChange={(value) => updateForm('invoiceId', value)} disabled={!form.clientId}>
+              {form.clientId && <Input type="search" aria-label="Search invoices" placeholder="Search by invoice number or title"
+                className="mb-2" value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)} />}
+              {form.clientId && invoiceLoading && <p role="status" className="mb-2 text-sm text-muted-foreground">Loading invoices…</p>}
+              {form.clientId && invoiceError && <div role="alert" className="mb-2 text-sm text-destructive">
+                Invoice search is unavailable. <Button size="sm" type="button" variant="ghost" onClick={() => setLookupRetry((value) => value + 1)}>Retry</Button>
+              </div>}
+              <Select value={form.invoiceId || 'standalone'} onValueChange={(value) => updateForm('invoiceId', value === 'standalone' ? '' : value)} disabled={!form.clientId}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Standalone payment" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Standalone payment</SelectItem>
+                  <SelectItem value="standalone">Standalone payment</SelectItem>
+                  {selectedInvoice && !clientInvoices.some(({ id }) => id === selectedInvoice.id) && (
+                    <SelectItem value={selectedInvoice.id}>{selectedInvoice.invoiceNumber} · {money(selectedInvoice.total, selectedInvoice.currency)}</SelectItem>
+                  )}
                   {clientInvoices.map((invoice) => (
                     <SelectItem key={invoice.id} value={invoice.id}>
                       {invoice.invoiceNumber} · {money(invoice.total, invoice.currency)}
@@ -243,12 +353,12 @@ export default function PaymentsPage() {
               {selectedInvoice && <span className="mt-1 block text-xs text-muted-foreground">Invoice total {money(selectedInvoice.total, selectedInvoice.currency)}. Confirmed balance is validated on the server.</span>}
             </Field>
             <Field label="Related project">
-              <Select value={form.projectId} onValueChange={(value) => updateForm('projectId', value)} disabled={!form.clientId}>
+              <Select value={form.projectId || 'none'} onValueChange={(value) => updateForm('projectId', value === 'none' ? '' : value)} disabled={!form.clientId}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="No project" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">No project</SelectItem>
+                  <SelectItem value="none">No project</SelectItem>
                   {projects.filter((project) => !project.clientId || project.clientId === form.clientId).map((project) => (
                     <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
                   ))}
@@ -261,6 +371,9 @@ export default function PaymentsPage() {
             <Field label="Notes">
               <Input value={form.notes} onChange={(event) => updateForm('notes', event.target.value)} placeholder="Optional context" />
             </Field>
+            {lookupError && <div role="alert" className="text-sm text-destructive sm:col-span-2">
+              Client and project options are unavailable. <Button size="sm" type="button" variant="ghost" onClick={() => setLookupRetry((value) => value + 1)}>Retry</Button>
+            </div>}
       {formError && <p className="sm:col-span-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{formError}</p>}
             <DialogFooter className="flex justify-end gap-2 sm:col-span-2">
               <Button type="button" variant="secondary" onClick={() => setFormOpen(false)}>Cancel</Button>

@@ -26,11 +26,15 @@ export async function GET(request: Request) {
       galleryPublishedAt: galleries.publishedAt,
       accessPin: galleries.accessPin,
       expiresAt: galleries.expiresAt,
-      projectId: galleries.projectId,
+      creatorId: galleries.creatorId,
+      projectCreatorId: projects.creatorId,
+      projectVisibility: projects.visibility,
+      projectPublishedAt: projects.publishedAt,
     })
       .from(galleryPhotos)
       .innerJoin(galleries, eq(galleryPhotos.galleryId, galleries.id))
       .leftJoin(galleryCollections, eq(galleryPhotos.collectionId, galleryCollections.id))
+      .leftJoin(projects, eq(galleries.projectId, projects.id))
       .where(and(
         or(
           eq(galleryPhotos.storagePath, key),
@@ -45,17 +49,11 @@ export async function GET(request: Request) {
     const media = rows[0];
     if (!media) return NextResponse.json({ error: "Media not found." }, { status: 404 });
 
-    const gallery = await db.query.galleries.findFirst({ where: eq(galleries.id, media.galleryId) });
-    if (!gallery) return NextResponse.json({ error: "Media not found." }, { status: 404 });
-
     const user = await getCurrentUserFromRequest(request);
-    const owned = Boolean(user && gallery.creatorId === user.id);
+    const owned = Boolean(user && media.creatorId === user.id);
     const now = new Date();
     const expired = Boolean(media.expiresAt && media.expiresAt <= now);
-    const session = !owned && !expired ? await getGallerySession(gallery.id, false) : null;
-    const project = !owned && !expired && media.projectId
-      ? await db.query.projects.findFirst({ where: eq(projects.id, media.projectId) })
-      : null;
+    const session = !owned && !expired ? await getGallerySession(media.galleryId, false) : null;
     const publicPortfolio = !owned && !session && canAccessGalleryMedia({
       owner: false,
       hasSession: false,
@@ -65,8 +63,8 @@ export async function GET(request: Request) {
       galleryStatus: media.galleryStatus,
       galleryPublishedAt: media.galleryPublishedAt,
       accessPin: media.accessPin,
-      projectPublic: Boolean(project && project.creatorId === gallery.creatorId && project.visibility === "public"),
-      projectPublishedAt: project?.publishedAt ?? null,
+      projectPublic: media.projectCreatorId === media.creatorId && media.projectVisibility === "public",
+      projectPublishedAt: media.projectPublishedAt,
       portfolioMode: media.portfolioMode as "none" | "all" | "selected",
       collectionSelection: media.collectionSelection as "inherit" | "include" | "exclude" | null,
       photoSelection: media.photoSelection as "inherit" | "include" | "exclude" | null,
@@ -90,13 +88,24 @@ export async function GET(request: Request) {
     if (media.originalPath === key && !owned) return NextResponse.json({ error: "Not available." }, { status: 403 });
     if (!owned && !authorizedSession && !publicPortfolio) return NextResponse.json({ error: expired ? "Gallery expired." : "Unauthorized." }, { status: expired ? 410 : 401 });
 
-    const object = await getGalleryStorage().getObject(key);
+    const object = await getGalleryStorage().openObject(key, request.headers.get("Range"));
     if (!object) return NextResponse.json({ error: "Media not found." }, { status: 404 });
-    return new NextResponse(new Uint8Array(object.body), { headers: {
-      "Content-Type": object.contentType,
+
+    const sharedMaxAge = media.expiresAt
+      ? Math.max(0, Math.min(60, Math.floor((media.expiresAt.getTime() - now.getTime()) / 1000)))
+      : 60;
+    const headers = new Headers({
+      "Content-Type": object.headers.get("Content-Type") || "application/octet-stream",
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": publicPortfolio && !session ? "public, max-age=300" : "private, no-store",
-    } });
+      "Cache-Control": publicPortfolio && object.status === 200
+        ? `public, max-age=0, s-maxage=${sharedMaxAge}, must-revalidate`
+        : "private, no-store",
+    });
+    for (const name of ["Content-Length", "Content-Range", "Accept-Ranges"]) {
+      const value = object.headers.get(name);
+      if (value) headers.set(name, value);
+    }
+    return new NextResponse(object.body, { status: object.status, headers });
   } catch (error) {
     console.error("GET /api/public/galleries/media", error);
     return NextResponse.json({ error: "Unable to load media." }, { status: 500 });

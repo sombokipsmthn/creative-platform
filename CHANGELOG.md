@@ -1,5 +1,12 @@
 # Changelog
 
+## Platform loading improvements — 2026-12-01
+
+- Public Work uses published projects and resilient cover tiles. Equipment renders its shell before loading paginated results and retains the inquiry kit across searches.
+- Creator navigation reuses a lightweight account-scoped summary. Dashboard totals and trends, payment results and form lookups, and individual settings tabs load independently.
+- Client galleries load photos in batches after the existing access check. Media is streamed with byte-range support, and video players mount after interaction.
+
+
 ## Documentation consolidation — 2026-10-21
 
 - Added `docs/PROJECT-HANDBOOK.md` as the canonical consolidated reference for product decisions, Better Auth, database safety, UI consistency, current requirements, and agent workflow.

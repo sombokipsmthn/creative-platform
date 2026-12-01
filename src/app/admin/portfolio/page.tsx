@@ -1,5 +1,6 @@
 "use client";
 
+import { useInvalidateWorkspaceSummary } from "@/lib/workspace-summary";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowSquareOut as ExternalLink,
@@ -35,6 +36,7 @@ type ApiData = Omit<PortfolioData, "projects"> & {
 };
 
 export default function PortfolioAdminPage() {
+  const invalidateWorkspaceSummary = useInvalidateWorkspaceSummary();
   const [data, setData] = useState<ApiData | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [headline, setHeadline] = useState("");
@@ -97,6 +99,7 @@ export default function PortfolioAdminPage() {
       if (!response.ok) throw new Error(body.error || "Could not save portfolio.");
       setPublished(nextPublished);
       setMessage(nextPublished ? "Portfolio published." : "Portfolio saved as draft.");
+      invalidateWorkspaceSummary();
       await loadPortfolio();
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : "Could not save portfolio.");

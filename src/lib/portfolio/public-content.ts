@@ -1,3 +1,4 @@
+import { cache } from "react";
 /**
  * Public portfolio content access layer.
  *
@@ -141,9 +142,9 @@ function toDisplayUrl(url: string | null): string | null {
  * Resolves a public creator by handle. Returns null when the handle is unknown
  * so callers can produce a not-found response.
  */
-export async function getPublicCreatorByHandle(
+export const getPublicCreatorByHandle = cache(async (
   handle: string,
-): Promise<PublicCreatorIdentity | null> {
+): Promise<PublicCreatorIdentity | null> => {
   const normalized = handle.trim().toLowerCase();
   if (!normalized) return null;
 
@@ -173,7 +174,7 @@ export async function getPublicCreatorByHandle(
     contactEmail: portfolio?.contactEmail ?? null,
     socialLinks: toSocialLinks(portfolio?.socialLinks),
   };
-}
+});
 
 /* ─── Projects ────────────────────────────────────────── */
 
@@ -280,10 +281,10 @@ function rowToPublicProject(row: ProjectRow): PublicProject {
  * All publicly visible projects for a creator, ordered featured-first then by
  * most recently published.
  */
-export async function getPublicProjects(creatorId: string): Promise<PublicProject[]> {
+export const getPublicProjects = cache(async (creatorId: string): Promise<PublicProject[]> => {
   const rows = await selectPublicProjectRows(creatorId);
   return rows.map(rowToPublicProject);
-}
+});
 
 /**
  * A single public project, scoped to a creator and a slug. Returns null for

@@ -1,5 +1,6 @@
 'use client';
 
+import { useInvalidateWorkspaceSummary } from "@/lib/workspace-summary";
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Envelope as Mail, MapPin, Phone, ArrowsClockwise as RefreshCw } from "@phosphor-icons/react";
@@ -79,6 +80,7 @@ function getInitials(client: Pick<Client, 'name' | 'company'>) {
 
 
 export default function AdminClientsPage() {
+  const invalidateWorkspaceSummary = useInvalidateWorkspaceSummary();
   const [clients, setClients] = useState<Client[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<'ALL' | ClientStatus>('ALL');
@@ -248,6 +250,7 @@ export default function AdminClientsPage() {
         throw new Error(data?.error || 'Failed to create client');
       }
 
+      invalidateWorkspaceSummary();
       setClients((current) => [data, ...current]);
       setIsAddClientOpen(false);
       setForm(emptyForm);
@@ -281,6 +284,7 @@ export default function AdminClientsPage() {
       setClients((current) =>
         current.map((client) => (client.id === data.id ? data : client))
       );
+      invalidateWorkspaceSummary();
       setSelectedClient(data);
     } catch (err) {
       console.error('Failed to update client:', err);

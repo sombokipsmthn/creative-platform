@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 
-import { and, eq, or, sql, asc } from "drizzle-orm";
+import { and, eq, or, sql, asc, isNull } from "drizzle-orm";
 
 
 import { db } from "@/db";
-import { getGallerySession, requireGallerySession } from "@/lib/gallery/session";
+import { getGallerySession } from "@/lib/gallery/session";
 
 import { comparePin } from "@/lib/gallery/pin";
 
@@ -21,12 +21,20 @@ type Context = {
 
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: Context,
 ) {
   try {
-    const { slug } =
-      await context.params;
+    const { slug } = await context.params;
+    const params = new URL(request.url).searchParams;
+    const pageParam = params.get("page");
+    const page = pageParam === null ? null : Math.max(0, Math.min(10_000, Number.parseInt(pageParam, 10) || 0));
+    const pageSize = 36;
+    const photosOnly = page !== null && (page > 0 || params.get("view") === "photos");
+    const collectionId = params.get("collection");
+    if (collectionId && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(collectionId)) {
+      return NextResponse.json({ error: "Invalid collection." }, { status: 400 });
+    }
 
 
     const galleryResult = await db
@@ -106,8 +114,9 @@ export async function GET(
 
 
     // Check if gallery requires PIN authentication
+    let session = null;
     if (gallery.accessPin) {
-      const existingSession = await getGallerySession(
+      session = await getGallerySession(
         String(
           gallery.id,
         ),
@@ -115,8 +124,8 @@ export async function GET(
         clientId,
       );
 
-      if (!existingSession) {
-        const { accessPin: _accessPin, ...lockedGallery } = gallery;
+      if (!session) {
+        const { accessPin: _accessPin, coverUrl: _coverUrl, ...lockedGallery } = gallery;
 
         return NextResponse.json({
           gallery: lockedGallery,
@@ -126,20 +135,15 @@ export async function GET(
           approval: null,
           theme: null,
           sessionId: null,
-        });
+        }, { status: 401, headers: { "Cache-Control": "private, no-store" } });
       }
     }
 
 
-    const session =
-      await getGallerySession(
-        String(
-          gallery.id,
-        ),
-        true,
-        clientId,
-      );
-
+    session ??= await getGallerySession(String(gallery.id), !photosOnly, clientId);
+    if (!session && photosOnly) {
+      return NextResponse.json({ error: "Gallery access has expired." }, { status: 401 });
+    }
 
     const galleryId =
       String(
@@ -147,23 +151,7 @@ export async function GET(
       );
 
 
-    const collectionsResult = (await db
-      .select({
-        id: galleryCollections.id,
-        title: galleryCollections.title,
-        description: galleryCollections.description,
-        clientVisibility: galleryCollections.clientVisibility,
-        photoCount: sql<number>`(SELECT COUNT(*)::int FROM gallery_photos p WHERE p.collection_id = ${galleryCollections.id} AND p.is_hidden = false)`,
-      })
-      .from(galleryCollections)
-      .where(eq(galleryCollections.galleryId, galleryId))
-      .orderBy(
-        asc(galleryCollections.sortOrder),
-        asc(galleryCollections.createdAt)
-      )).filter((collection) => isClientPhotoVisible(String(collection.clientVisibility ?? "all") as "all" | "authorized" | "guest" | "none", session?.clientId ?? null));
-
-
-    const photosResult = (await db
+    const photosQuery = db
       .select({
         id: galleryPhotos.id,
         filename: galleryPhotos.filename,
@@ -187,6 +175,7 @@ export async function GET(
 
         isSelected: sql<boolean>`COALESCE(${galleryPhotoActions.isSelected}, ${galleryPhotos.isSelected})`,
 
+        collectionId: galleryPhotos.collectionId,
         collectionTitle: galleryCollections.title,
 
         clientVisibility: galleryCollections.clientVisibility,
@@ -205,48 +194,58 @@ export async function GET(
         and(
           eq(galleryPhotos.galleryId, galleryId),
           eq(galleryPhotos.isHidden, false),
-          sql`COALESCE(${galleryCollections.clientVisibility}, 'all') IN ('all', 'authorized', 'guest')`,
+          collectionId ? eq(galleryPhotos.collectionId, collectionId) : undefined,
+          or(isNull(galleryCollections.id), eq(galleryCollections.galleryId, galleryId)),
+          sql`COALESCE(${galleryCollections.clientVisibility}, 'all') IN ('all', ${session?.clientId ? 'authorized' : 'guest'})`,
         )
       )
       .orderBy(
         asc(galleryPhotos.sortOrder),
-        asc(galleryPhotos.createdAt)
-      )).filter((photo) => isClientPhotoVisible(String(photo.clientVisibility ?? "all") as "all" | "authorized" | "guest" | "none", session?.clientId ?? null)).map((photo) => ({
-        ...photo,
-      }));
+        asc(galleryPhotos.createdAt),
+        asc(galleryPhotos.id),
+      );
 
+    const photoRows = page === null ? photosQuery : photosQuery.limit(pageSize + 1).offset(page * pageSize);
+    const pagination = (count: number) => ({ nextPage: page !== null && count > pageSize ? page + 1 : null });
 
-    const [approvalResult] = await db
-      .select()
-      .from(galleryApprovals)
-      .where(eq(galleryApprovals.galleryId, galleryId))
-      .limit(1);
-
-
-    const approval = approvalResult ?? null;
-
-
-    const [themeResult] = await db
-      .select()
-      .from(galleryThemes)
-      .where(eq(galleryThemes.galleryId, galleryId))
-      .limit(1);
-
-
-    const theme = themeResult ?? null;
-
-    // Fetch creator branding for the gallery
-    let branding = null;
-    if (gallery.creatorId) {
-      const [brandingResult] = await db
-        .select()
-        .from(creatorBranding)
-        .innerJoin(users, eq(creatorBranding.userId, users.id))
-        .where(eq(users.id, gallery.creatorId))
-        .limit(1);
-      branding = brandingResult?.creator_branding ?? null;
+    if (photosOnly) {
+      const photos = await photoRows;
+      return NextResponse.json({ photos: photos.slice(0, pageSize), ...pagination(photos.length) }, { headers: { "Cache-Control": "private, no-store" } });
     }
 
+
+
+
+    const collectionsQuery = db
+      .select({
+        id: galleryCollections.id,
+        title: galleryCollections.title,
+        description: galleryCollections.description,
+        clientVisibility: galleryCollections.clientVisibility,
+        photoCount: sql<number>`(SELECT COUNT(*)::int FROM gallery_photos p WHERE p.collection_id = ${galleryCollections.id} AND p.is_hidden = false)`,
+      })
+      .from(galleryCollections)
+      .where(eq(galleryCollections.galleryId, galleryId))
+      .orderBy(
+        asc(galleryCollections.sortOrder),
+        asc(galleryCollections.createdAt)
+      );
+
+
+    const [photoResults, collectionRows, [approval], [theme], [brandingResult]] = await Promise.all([
+      photoRows,
+      collectionsQuery,
+      db.select().from(galleryApprovals).where(eq(galleryApprovals.galleryId, galleryId)).limit(1),
+      db.select().from(galleryThemes).where(eq(galleryThemes.galleryId, galleryId)).limit(1),
+      gallery.creatorId
+        ? db.select().from(creatorBranding).innerJoin(users, eq(creatorBranding.userId, users.id)).where(eq(users.id, gallery.creatorId)).limit(1)
+        : [],
+    ]);
+    const photosResult = page === null ? photoResults : photoResults.slice(0, pageSize);
+    const collectionsResult = collectionRows.filter((collection) =>
+      isClientPhotoVisible((collection.clientVisibility ?? "all") as Parameters<typeof isClientPhotoVisible>[0], session?.clientId ?? null),
+    );
+    const branding = brandingResult?.creator_branding ?? null;
 
     const { accessPin: _accessPin, ...publicGallery } = gallery;
 
@@ -255,10 +254,11 @@ export async function GET(
       gallery: publicGallery,
       collections: collectionsResult,
       photos: photosResult,
-      approval,
+      approval: approval ?? null,
       theme: theme ? { ...theme, branding } : null,
       sessionId: session?.id || null,
-    });
+      ...(page === null ? {} : pagination(photoResults.length)),
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error(
       "GET /api/public/galleries/[slug]",

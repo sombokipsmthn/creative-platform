@@ -1,5 +1,6 @@
 'use client';
 
+import { useInvalidateWorkspaceSummary } from "@/lib/workspace-summary";
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -62,6 +63,7 @@ const CATEGORY_OPTIONS = [
 ];
 
 export default function AdminGalleryManagerPage() {
+  const invalidateWorkspaceSummary = useInvalidateWorkspaceSummary();
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<'all' | 'create' | 'activity'>('all');
@@ -267,6 +269,7 @@ export default function AdminGalleryManagerPage() {
       }
 
       const data = await res.json();
+      invalidateWorkspaceSummary();
       const createdGal = data.gallery;
 
       showToast(`✓ Gallery "${createdGal.title}" created.`);
@@ -304,6 +307,7 @@ export default function AdminGalleryManagerPage() {
         throw new Error('Failed to delete gallery.');
       }
 
+      invalidateWorkspaceSummary();
       setGalleries((prev) => prev.filter((g) => g.id !== galId));
       showToast(`✓ Gallery "${galTitle}" deleted.`);
     } catch (err) {
@@ -312,7 +316,7 @@ export default function AdminGalleryManagerPage() {
   };
 
   const copyShareLink = (slugOrId: string) => {
-    const link = `${window.location.origin}/portal/g/${slugOrId}`;
+    const link = `${window.location.origin}/Portal/g/${encodeURIComponent(slugOrId)}`;
     navigator.clipboard.writeText(link);
     showToast('✓ Client share link copied to clipboard!');
   };

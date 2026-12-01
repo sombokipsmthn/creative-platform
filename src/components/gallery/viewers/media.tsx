@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import VideoPlayer from '@/components/ui/VideoPlayer';
 
 export function GalleryMedia({
   src,
@@ -63,26 +64,14 @@ export function GalleryMedia({
 
   if (mimeType?.startsWith('video/')) {
     return (
-      <video
+      <VideoPlayer
         src={mediaSrc}
         poster={posterSrc || undefined}
-        controls
-        preload="metadata"
-        aria-label={alt}
+        label={alt}
         width={width}
         height={height}
         className={className}
-        style={
-          fill
-            ? {
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                ...style,
-              }
-            : style
-        }
+        style={fill ? { position: 'absolute', inset: 0, width: '100%', height: '100%', ...style } : style}
       />
     );
   }

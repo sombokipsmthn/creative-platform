@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { Camera, FilmSlate as Clapperboard, Lightbulb, Microphone as Mic, ArrowsOutCardinal as Move, Airplane as Plane, MagnifyingGlass as Search, User, X } from "@phosphor-icons/react";
 
@@ -75,54 +77,63 @@ function inquiryMailto(items: CatalogEquipment[]) {
   return `mailto:somboriot@gmail.com?subject=${subject}&body=${body}`;
 }
 
-export default function EquipmentCatalog({
-  items,
-}: {
-  items: CatalogEquipment[];
-}) {
+export default function EquipmentCatalog() {
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedItems, setSelectedItems] = useState<CatalogEquipment[]>([]);
+  const [categories, setCategories] = useState<string[]>(["All"]);
+  const [filtered, setFiltered] = useState<CatalogEquipment[]>([]);
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [pending, setPending] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [retry, setRetry] = useState(0);
 
-  const categories = useMemo(() => {
-    const unique = Array.from(new Set(items.map((item) => item.category)));
-    return ["All", ...unique];
-  }, [items]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ page: String(page) });
+    if (query.trim()) params.set("q", query.trim());
+    if (activeCategory !== "All") params.set("category", activeCategory);
+    const timeout = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/public/equipment?${params}`, { signal: controller.signal });
+        if (!response.ok) throw new Error("The equipment catalog is temporarily unavailable.");
+        const result: { items: CatalogEquipment[]; hasMore: boolean; categories?: string[] } = await response.json();
+        if (controller.signal.aborted) return;
+        setFiltered((current) => page === 0 ? result.items : [...current, ...result.items]);
+        setHasMore(result.hasMore);
+        if (result.categories) setCategories(["All", ...result.categories]);
+      } catch {
+        if (!controller.signal.aborted) setLoadError("The equipment catalog is temporarily unavailable.");
+      } finally {
+        if (!controller.signal.aborted) setPending(false);
+      }
+    }, query.trim() ? 250 : 0);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [activeCategory, page, query, retry]);
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-
-    return items.filter((item) => {
-      const matchesCategory =
-        activeCategory === "All" || item.category === activeCategory;
-      const haystack = [
-        item.name,
-        item.brand,
-        item.specs,
-        item.category,
-      ]
-        .join(" ")
-        .toLowerCase();
-      const matchesQuery = !needle || haystack.includes(needle);
-      return matchesCategory && matchesQuery;
-    });
-  }, [items, query, activeCategory]);
-
-  const selectedItems = useMemo(
-    () => items.filter((item) => selectedIds.includes(item.id)),
-    [items, selectedIds]
-  );
+  function changeFilters(nextQuery: string, nextCategory: string) {
+    if (nextQuery === query && nextCategory === activeCategory) return;
+    setQuery(nextQuery);
+    setActiveCategory(nextCategory);
+    setPage(0);
+    setPending(true);
+    setLoadError("");
+  }
 
   const kitTotal = selectedItems.reduce(
     (sum, item) => sum + item.dailyRate,
     0
   );
 
-  function toggleSelected(id: string) {
-    setSelectedIds((current) =>
-      current.includes(id)
-        ? current.filter((value) => value !== id)
-        : [...current, id]
+  function toggleSelected(item: CatalogEquipment) {
+    setSelectedItems((current) =>
+      current.some(({ id }) => id === item.id)
+        ? current.filter(({ id }) => id !== item.id)
+        : [...current, item]
     );
   }
 
@@ -145,7 +156,7 @@ export default function EquipmentCatalog({
             id="equipment-search"
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => changeFilters(event.target.value, activeCategory)}
             placeholder="Search cameras, lighting, audio…"
             autoComplete="off"
             className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-10 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-ring dark:border-zinc-800 dark:bg-zinc-950 dark:text-white dark:placeholder:text-zinc-500 dark:focus:ring-ring"
@@ -153,7 +164,7 @@ export default function EquipmentCatalog({
           {query && (
             <button
               type="button"
-              onClick={() => setQuery("")}
+              onClick={() => changeFilters("", activeCategory)}
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:text-white"
               aria-label="Clear search"
             >
@@ -167,7 +178,7 @@ export default function EquipmentCatalog({
           aria-live="polite"
           className="text-xs font-sans uppercase tracking-widest text-slate-500 dark:text-zinc-500"
         >
-          {filtered.length} {filtered.length === 1 ? "item" : "items"}
+          {pending && page === 0 ? "Loading equipment…" : `${filtered.length} shown`}
           {activeCategory !== "All"
             ? ` in ${displayCategory(activeCategory)}`
             : ""}
@@ -187,7 +198,7 @@ export default function EquipmentCatalog({
               type="button"
               role="tab"
               aria-selected={selected}
-              onClick={() => setActiveCategory(category)}
+              onClick={() => changeFilters(query, category)}
               className={`shrink-0 rounded-full px-4 py-2 text-xs font-sans uppercase tracking-widest transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                 selected
                   ? "bg-primary text-white"
@@ -200,7 +211,11 @@ export default function EquipmentCatalog({
         })}
       </div>
 
-      {filtered.length === 0 ? (
+      {pending && page === 0 ? (
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
+          {[1, 2, 3].map((item) => <Skeleton key={item} className="h-64 rounded-xl" />)}
+        </div>
+      ) : loadError && page === 0 ? null : filtered.length === 0 ? (
         <div
           role="status"
           className="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-zinc-800 dark:bg-zinc-950"
@@ -214,8 +229,7 @@ export default function EquipmentCatalog({
           <button
             type="button"
             onClick={() => {
-              setQuery("");
-              setActiveCategory("All");
+              changeFilters("", "All");
             }}
             className="mt-6 inline-flex rounded-full px-5 py-2.5 text-xs font-sans uppercase tracking-widest bg-primary text-primary-foreground hover:bg-primary/90"
           >
@@ -226,7 +240,7 @@ export default function EquipmentCatalog({
         <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((item) => {
             const Icon = CATEGORY_ICONS[item.category] ?? Camera;
-            const selected = selectedIds.includes(item.id);
+            const selected = selectedItems.some(({ id }) => id === item.id);
 
             return (
               <li key={item.id}>
@@ -280,7 +294,7 @@ export default function EquipmentCatalog({
 
                     <button
                       type="button"
-                      onClick={() => toggleSelected(item.id)}
+                      onClick={() => toggleSelected(item)}
                       className={`rounded-full px-4 py-2 text-xs font-sans uppercase tracking-widest transition ${
                         selected ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
                       }`}
@@ -294,6 +308,16 @@ export default function EquipmentCatalog({
             );
           })}
         </ul>
+      )}
+
+      {loadError && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+        <p>{loadError}</p>
+        <Button variant="outline" onClick={() => { setLoadError(""); setPending(true); setRetry((value) => value + 1); }}>Retry</Button>
+      </div>}
+      {hasMore && !loadError && !(pending && page === 0) && (
+        <Button variant="outline" disabled={pending} onClick={() => { setPending(true); setPage((value) => value + 1); }}>
+          {pending ? "Loading equipment…" : "Load more equipment"}
+        </Button>
       )}
 
       {selectedItems.length > 0 && (
@@ -314,7 +338,7 @@ export default function EquipmentCatalog({
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setSelectedIds([])}
+                onClick={() => setSelectedItems([])}
                 className="rounded-full px-4 py-2 text-xs font-sans uppercase tracking-widest bg-secondary text-secondary-foreground hover:bg-secondary/80"
               >
                 Clear kit

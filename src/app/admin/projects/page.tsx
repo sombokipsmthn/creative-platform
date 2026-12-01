@@ -1,5 +1,6 @@
 'use client';
 
+import { useInvalidateWorkspaceSummary } from "@/lib/workspace-summary";
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Eye, EyeSlash as EyeOff, Envelope as Mail, MapPin, Phone, ArrowsClockwise as RefreshCw, Star, Trash as Trash2 } from "@phosphor-icons/react";
@@ -119,6 +120,7 @@ function getInitials(project: Pick<Project, 'name'>) {
 
 
 export default function AdminProjectsPage() {
+  const invalidateWorkspaceSummary = useInvalidateWorkspaceSummary();
   const [projects, setProjects] = useState<Project[]>([]);
   const [clients, setClients] = useState<Array<{ id: string; name: string; company?: string | null }>>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -372,6 +374,7 @@ export default function AdminProjectsPage() {
         throw new Error(data?.error || 'Failed to create project');
       }
 
+      invalidateWorkspaceSummary();
       setProjects((current) => [data, ...current]);
       setIsAddProjectOpen(false);
       setForm(emptyForm);
@@ -405,6 +408,7 @@ export default function AdminProjectsPage() {
       setProjects((current) =>
         current.map((project) => (project.id === data.id ? data : project))
       );
+      invalidateWorkspaceSummary();
       setSelectedProject(data);
     } catch (err) {
       console.error('Failed to update project:', err);
@@ -553,7 +557,7 @@ export default function AdminProjectsPage() {
             { label: 'View project', onSelect: (project) => { setError(''); setSelectedProject(project); } },
             { label: 'Edit', onSelect: (project) => window.location.assign(`/admin/projects/${project.id}`) },
             { label: 'Preview', hidden: (project) => !project.slug || project.visibility !== 'public', onSelect: (project) => window.open(`/work/${project.slug}`, '_blank', 'noopener,noreferrer') },
-            { label: 'Delete', destructive: true, onSelect: async (project) => { if (!confirm('Delete this project? This cannot be undone.')) return; const response = await fetch(`/api/projects/${project.id}`, { method: 'DELETE' }); if (response.ok) setProjects((current) => current.filter((item) => item.id !== project.id)); else setError('Failed to delete project.'); } },
+            { label: 'Delete', destructive: true, onSelect: async (project) => { if (!confirm('Delete this project? This cannot be undone.')) return; const response = await fetch(`/api/projects/${project.id}`, { method: 'DELETE' }); if (response.ok) { setProjects((current) => current.filter((item) => item.id !== project.id)); invalidateWorkspaceSummary(); } else setError('Failed to delete project.'); } },
           ]}
           savedViews={savedViews}
           activeViewId={activeViewId}

@@ -1,8 +1,10 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import { getStudioHandle } from "@/lib/portfolio/work-list";
 import ProjectDetailClient from "./ProjectDetailClient";
 
 type Props = {
@@ -67,7 +69,7 @@ interface Project {
   }>;
 }
 
-async function getProject(slug: string): Promise<Project | null> {
+const getProject = cache(async (slug: string): Promise<Project | null> => {
   try {
     const projectResult = await db.execute(sql`
       SELECT
@@ -79,9 +81,11 @@ async function getProject(slug: string): Promise<Project | null> {
         c.website AS client_website
       FROM projects p
       LEFT JOIN clients c ON c.id = p.client_id
+      LEFT JOIN users u ON u.id = p.creator_id
       WHERE p.slug = ${slug}
         AND p.visibility = 'public'
         AND p.published_at IS NOT NULL
+      ORDER BY CASE WHEN lower(u.handle) = ${getStudioHandle()} THEN 0 ELSE 1 END, p.published_at DESC, p.id
       LIMIT 1
     `);
 
@@ -121,7 +125,7 @@ async function getProject(slug: string): Promise<Project | null> {
     console.error("GET /work/[slug] error:", error);
     return null;
   }
-}
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;

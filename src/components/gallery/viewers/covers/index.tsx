@@ -1,14 +1,15 @@
 'use client';
 
 import React from 'react';
-import { FullImageCover } from './full-image';
-import { FramedCover } from './framed';
-import { SplitCover } from './split';
-import { OffsetCover } from './offset';
-import { CenteredCover } from './centered';
-import { MinimalCover } from './minimal';
-import { LabelCover } from './label';
-import { EditorialCover } from './editorial';
+import dynamic from 'next/dynamic';
+const FullImageCover = dynamic(() => import('./full-image').then((module) => module.FullImageCover));
+const FramedCover = dynamic(() => import('./framed').then((module) => module.FramedCover));
+const SplitCover = dynamic(() => import('./split').then((module) => module.SplitCover));
+const OffsetCover = dynamic(() => import('./offset').then((module) => module.OffsetCover));
+const CenteredCover = dynamic(() => import('./centered').then((module) => module.CenteredCover));
+const MinimalCover = dynamic(() => import('./minimal').then((module) => module.MinimalCover));
+const LabelCover = dynamic(() => import('./label').then((module) => module.LabelCover));
+const EditorialCover = dynamic(() => import('./editorial').then((module) => module.EditorialCover));
 import type { GalleryThemeDefinition } from '@/lib/gallery/themes';
 
 export type CoverComposition =

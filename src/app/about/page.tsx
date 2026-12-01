@@ -1,3 +1,4 @@
+import { CreatorProvider } from "@/context/CreatorContext";
 import Link from "next/link";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -54,5 +55,5 @@ const resolveImage = (
 };
 
 export default function AboutPage() {
-  return <AboutPageClient />;
+  return <CreatorProvider><AboutPageClient /></CreatorProvider>;
 }

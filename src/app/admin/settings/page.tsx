@@ -1,5 +1,6 @@
 'use client';
 
+import { useInvalidateWorkspaceSummary } from "@/lib/workspace-summary";
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowSquareOut as ExternalLink, UserCircle as UserRound, Briefcase as BriefcaseBusiness, ShieldCheck, Gear as Settings, Image, Globe, CreditCard, Bell, Key, Envelope as Mail, DeviceMobile as Smartphone, CircleNotch as Loader2, X, Check, Plus, Image as ImageIcon, Sparkle as Sparkles } from "@phosphor-icons/react";
@@ -81,13 +82,27 @@ const settingsTabIds = tabConfig.map((tab) => tab.id);
 const getSettingsTab = (value: string | null): SettingsTab =>
   value && settingsTabIds.includes(value as SettingsTab) ? value as SettingsTab : 'account-profile';
 
+const settingsDataPaths: Partial<Record<SettingsTab, string>> = {
+  "account-profile": "/api/profile",
+  "creator-portfolio": "/api/portfolio",
+  "gallery-delivery": "/api/gallery-defaults",
+  "workspace-branding": "/api/workspace/branding",
+  "email-templates": "/api/email-templates",
+  "business-preferences": "/api/business-preferences",
+};
+
 export default function AdminSettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('account-profile');
-  const initializedFromUrl = useRef(false);
+  const [urlReady, setUrlReady] = useState(false);
+  const [tabLoadError, setTabLoadError] = useState<SettingsTab | null>(null);
+  const [retryLoad, setRetryLoad] = useState(0);
+  const [loadedTabs, setLoadedTabs] = useState<SettingsTab[]>([]);
+  const loadedTabsRef = useRef(new Set<SettingsTab>());
+  const invalidateWorkspaceSummary = useInvalidateWorkspaceSummary();
 
   useEffect(() => {
     setActiveTab(getSettingsTab(new URLSearchParams(window.location.search).get('tab')));
-    initializedFromUrl.current = true;
+    setUrlReady(true);
 
     const handlePopState = () => {
       setActiveTab(getSettingsTab(new URLSearchParams(window.location.search).get('tab')));
@@ -97,12 +112,12 @@ export default function AdminSettingsPage() {
   }, []);
 
   useEffect(() => {
-    if (!initializedFromUrl.current) return;
+    if (!urlReady) return;
     const currentParams = new URLSearchParams(window.location.search);
     if (currentParams.get('tab') === activeTab) return;
     currentParams.set('tab', activeTab);
     window.history.pushState({ tab: activeTab }, '', `${window.location.pathname}?${currentParams.toString()}`);
-  }, [activeTab]);
+  }, [activeTab, urlReady]);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
 
@@ -182,13 +197,20 @@ export default function AdminSettingsPage() {
   });
   const [businessSaving, setBusinessSaving] = useState(false);
 
-  // Load profile data
   useEffect(() => {
-    async function loadProfile() {
+    const path = settingsDataPaths[activeTab];
+    if (!urlReady || !path || loadedTabsRef.current.has(activeTab)) return;
+    const controller = new AbortController();
+
+    async function loadTab() {
       try {
-        const response = await fetch('/api/profile', { cache: 'no-store' });
+        const response = await fetch(path!, { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error("Settings could not be loaded.");
         const data = await response.json();
-        if (response.ok && data) {
+        if (controller.signal.aborted) return;
+
+        switch (activeTab) {
+        case 'account-profile':
           setProfile({
             name: data.user?.name || '',
             handle: data.user?.handle || '',
@@ -202,23 +224,9 @@ export default function AdminSettingsPage() {
             avatarUrl: data.profile?.avatarUrl || data.user?.image || '',
             onboardingStatus: data.user?.onboardingStatus || '',
           });
-        }
-      } catch (error) {
-        console.error('Failed to load profile:', error);
-      } finally {
-        setProfileLoading(false);
-      }
-    }
-    loadProfile();
-  }, []);
-
-  // Load portfolio data
-  useEffect(() => {
-    async function loadPortfolio() {
-      try {
-        const response = await fetch('/api/portfolio', { cache: 'no-store' });
-        const data = await response.json();
-        if (response.ok && data) {
+          setProfileLoading(false);
+          break;
+        case 'creator-portfolio':
           setPortfolio({
             headline: data.portfolio?.headline || '',
             contactEmail: data.portfolio?.contactEmail || '',
@@ -227,58 +235,20 @@ export default function AdminSettingsPage() {
             selectedProjectIds: Array.isArray(data.portfolio?.selectedProjectIds) ? data.portfolio.selectedProjectIds : [],
             projects: data.projects || data.portfolio?.projects || [],
           });
-        }
-      } catch (error) {
-        console.error('Failed to load portfolio:', error);
-      } finally {
-        setPortfolioLoading(false);
-      }
-    }
-    loadPortfolio();
-  }, []);
-
-  // Load gallery delivery defaults
-  useEffect(() => {
-    async function loadGalleryDefaults() {
-      try {
-        const response = await fetch('/api/gallery-defaults', { cache: 'no-store' });
-        const data = await response.json();
-        if (response.ok && data.defaults) setGalleryDefaults((current) => ({ ...current, ...data.defaults }));
-      } catch (error) {
-        console.error('Failed to load gallery defaults:', error);
-      }
-    }
-    loadGalleryDefaults();
-  }, []);
-
-  // Load branding settings
-  useEffect(() => {
-    async function loadBranding() {
-      try {
-        const response = await fetch('/api/workspace/branding', { cache: 'no-store' });
-        if (response.ok) {
-          const data = await response.json();
+          setPortfolioLoading(false);
+          break;
+        case 'workspace-branding':
           setBranding(prev => ({
             ...prev,
             domainSlug: data.domainSlug || prev.domainSlug,
             customDomain: data.customDomain || prev.customDomain,
             hidePlatformBranding: data.hidePlatformBranding ?? prev.hidePlatformBranding,
           }));
-        }
-      } catch (error) {
-        console.error('Failed to load branding:', error);
-      }
-    }
-    loadBranding();
-  }, []);
-
-  // Load email templates
-  useEffect(() => {
-    async function loadEmailTemplates() {
-      try {
-        const response = await fetch('/api/email-templates', { cache: 'no-store' });
-        if (response.ok) {
-          const data = await response.json();
+          break;
+        case 'gallery-delivery':
+          if (data.defaults) setGalleryDefaults((current) => ({ ...current, ...data.defaults }));
+          break;
+        case 'email-templates':
           setEmailTemplates(prev => ({
             ...prev,
             invitationSubject: data.invitationSubject || prev.invitationSubject,
@@ -286,21 +256,8 @@ export default function AdminSettingsPage() {
             reminderSubject: data.reminderSubject || prev.reminderSubject,
             reminderBody: data.reminderBody || prev.reminderBody,
           }));
-        }
-      } catch (error) {
-        console.error('Failed to load email templates:', error);
-      }
-    }
-    loadEmailTemplates();
-  }, []);
-
-  // Load business preferences
-  useEffect(() => {
-    async function loadBusinessPrefs() {
-      try {
-        const response = await fetch('/api/business-preferences', { cache: 'no-store' });
-        if (response.ok) {
-          const data = await response.json();
+          break;
+        case 'business-preferences':
           setBusinessPrefs(prev => ({
             ...prev,
             kraPin: data.kraPin || prev.kraPin,
@@ -310,18 +267,26 @@ export default function AdminSettingsPage() {
             invoicePrefix: data.invoicePrefix || prev.invoicePrefix,
             quotePrefix: data.quotePrefix || prev.quotePrefix,
           }));
+          break;
         }
-      } catch (error) {
-        console.error('Failed to load business preferences:', error);
+
+        loadedTabsRef.current.add(activeTab);
+        setLoadedTabs((current) => [...current, activeTab]);
+        setTabLoadError((current) => current === activeTab ? null : current);
+      } catch {
+        if (!controller.signal.aborted) setTabLoadError(activeTab);
       }
     }
-    loadBusinessPrefs();
-  }, []);
+
+    void loadTab();
+    return () => controller.abort();
+  }, [activeTab, retryLoad, urlReady]);
 
   const handleSave = async (section: string, saveFn: () => Promise<void>) => {
     setSaveMessage(null);
     try {
       await saveFn();
+      if (section === 'Profile' || section === 'Portfolio') invalidateWorkspaceSummary();
       setSaveMessage(`${section} saved successfully.`);
       setTimeout(() => setSaveMessage(null), 3000);
     } catch (error) {
@@ -1337,7 +1302,11 @@ export default function AdminSettingsPage() {
           <form className="w-full min-w-0 space-y-8">
             {saveMessage && <p role="status" className="text-sm text-muted-foreground">{saveMessage}</p>}
             <TabsContent value={activeTab} className="mt-0 w-full min-w-0">
-              {renderTabContent()}
+              {!urlReady || (settingsDataPaths[activeTab] && !loadedTabs.includes(activeTab)) ? (
+                tabLoadError === activeTab
+                  ? <div className="flex flex-wrap items-center gap-3 p-6"><p role="alert">Settings could not be loaded.</p><Button variant="outline" onClick={() => { setTabLoadError(null); setRetryLoad((value) => value + 1); }}>Retry</Button></div>
+                  : <p role="status" className="p-6 text-sm text-muted-foreground">Loading settings…</p>
+              ) : renderTabContent()}
             </TabsContent>
           </form>
         </Tabs>

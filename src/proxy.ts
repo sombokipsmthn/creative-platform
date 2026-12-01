@@ -92,6 +92,11 @@ async function handleCustomDomain(request: Request): Promise<NextResponse | null
 export default async function customMiddleware(request: Request) {
   const url = new URL(request.url);
   const pathname = url.pathname;
+  if (pathname.startsWith("/portal/g/")) {
+    url.pathname = pathname.replace("/portal/g/", "/Portal/g/");
+    return NextResponse.redirect(url, 308);
+  }
+
   const bypassState = getLocalAuthBypassState(request);
 
   // In development with local auth bypass enabled, skip auth checks for all routes.

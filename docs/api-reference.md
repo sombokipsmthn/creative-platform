@@ -401,3 +401,11 @@ const limiter = createRateLimiter({
   key: "ip", // or "user" for user-based limiting
 });
 ```
+
+## Loading and pagination
+
+- `GET /api/public/equipment` returns up to 24 catalog items. Use zero-based `page`, optional `q`, and optional `category`. The response includes `hasMore` and includes the category list on the first page.
+- `GET /api/workspace/summary` returns badge counts and the public portfolio link for the authenticated creator. The response uses `private, no-store`. The admin layout keeps its copy in an account-scoped client query.
+- `GET /api/payments?page=1` returns `data` and `pagination` for the creator's ledger. Calls without `page` retain the existing list response. `GET /api/payments/invoice-options` requires a `clientId` and accepts an optional `q` to search invoice numbers or titles within that client.
+- `GET /api/public/galleries/[slug]?page=0` returns gallery metadata, up to 36 visible photos, and `nextPage`. Subsequent pages and `view=photos` return the photo batch and next page only. Use `collection` to scope a batch to a collection. The server applies the applicable gallery session and visibility checks before returning photo data.
+- The gallery media endpoint streams authorized objects and accepts a single HTTP byte range where the storage provider supports it. Private responses use `private, no-store`. Public portfolio derivatives can be cached for up to 60 seconds by shared caches, bounded by the gallery expiry.

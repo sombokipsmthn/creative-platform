@@ -1,5 +1,6 @@
 "use client";
 
+import { useInvalidateWorkspaceSummary } from "@/lib/workspace-summary";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -129,6 +130,7 @@ function formatAmount(
 ========================================================= */
 
 export default function NewQuotePage() {
+  const invalidateWorkspaceSummary = useInvalidateWorkspaceSummary();
   const router = useRouter();
 
   /* =======================================================
@@ -1339,6 +1341,7 @@ export default function NewQuotePage() {
         );
       }
 
+      invalidateWorkspaceSummary();
       router.push(
         `/admin/quotes/${data.id}`
       );

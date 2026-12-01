@@ -151,7 +151,7 @@ export function GalleryViewerSmallRows({
                     }}
                   >
                     <GalleryMedia
-                      src={photo.displayUrl}
+                      src={photo.mimeType?.startsWith("video/") ? photo.displayUrl : photo.thumbnailUrl || photo.displayUrl}
                       poster={photo.thumbnailUrl}
                       mimeType={photo.mimeType}
                       alt={photo.filename}

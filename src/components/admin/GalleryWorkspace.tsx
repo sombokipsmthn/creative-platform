@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { Heart, Stack as Layers, CircleNotch as Loader2, Palette, Plus, Gear as Settings, Upload, X, Trash as Trash2, Video, Check, MinusCircle, CaretLeft, CaretRight, Circle, FolderSimple, Eye, EyeSlash, ImageSquare } from "@phosphor-icons/react"
 import { useParams } from 'next/navigation'
 import Image from 'next/image'
@@ -44,6 +44,8 @@ interface GalleryPhoto {
   createdAt: string
   updatedAt: string
 }
+
+const EMPTY_GALLERY_PHOTOS: GalleryPhoto[] = []
 
 interface GalleryData {
   id: string
@@ -264,14 +266,20 @@ export default function GalleryWorkspacePage() {
       setCreatingCollection(false)
     }
   }
-  const isPortfolioIncluded = (photo: GalleryPhoto) => {
+  const collectionSelectionById = useMemo(
+    () => new Map((gallery?.collections || []).map((item) => [item.id, item.portfolioSelection])),
+    [gallery?.collections],
+  )
+  const isPortfolioIncluded = useCallback((photo: GalleryPhoto) => {
     if (photo.portfolioSelection === 'exclude') return false
     if (photo.portfolioSelection === 'include') return true
-    const collection = gallery?.collections?.find((item) => item.id === photo.collectionId)
-    if (collection?.portfolioSelection === 'exclude') return false
-    if (collection?.portfolioSelection === 'include') return true
+    const collectionSelection = photo.collectionId
+      ? collectionSelectionById.get(photo.collectionId)
+      : undefined
+    if (collectionSelection === 'exclude') return false
+    if (collectionSelection === 'include') return true
     return gallery?.portfolioPublishMode === 'all'
-  }
+  }, [collectionSelectionById, gallery?.portfolioPublishMode])
 
   const updatePortfolioSelection = async (photoIds: string[], selection: 'include' | 'exclude') => {
     if (!photoIds.length) return
@@ -399,28 +407,40 @@ export default function GalleryWorkspacePage() {
     return `${seconds}s`
   }
 
-  const collectionPhotos = gallery?.photos || []
+  const collectionPhotos = gallery?.photos ?? EMPTY_GALLERY_PHOTOS
 
-  const filteredPhotos = collectionPhotos.filter((photo) => {
+  const filteredPhotos = useMemo(() => collectionPhotos.filter((photo) => {
     if (photoFilter === 'included') return isPortfolioIncluded(photo)
     if (photoFilter === 'not-included') return !isPortfolioIncluded(photo)
     if (photoFilter === 'published') return gallery?.status === 'published' && isPortfolioIncluded(photo) && !photo.isHidden
     return true
-  })
-  const filterPhotos = (items: GalleryPhoto[]) => items.filter((photo) => {
-    if (photoFilter === 'included') return isPortfolioIncluded(photo)
-    if (photoFilter === 'not-included') return !isPortfolioIncluded(photo)
-    if (photoFilter === 'published') return gallery?.status === 'published' && isPortfolioIncluded(photo) && !photo.isHidden
-    return true
-  })
-  const photoGroups = [
-    { id: '__unassigned__', title: 'Unassigned', photos: filterPhotos(gallery?.photos.filter((photo) => !photo.collectionId) || []) },
-    ...(gallery?.collections || []).map((item) => ({
-      id: item.id,
-      title: item.title,
-      photos: filterPhotos(gallery?.photos.filter((photo) => photo.collectionId === item.id) || []),
-    })),
-  ]
+  }), [collectionPhotos, photoFilter, gallery?.status, isPortfolioIncluded])
+
+  const photoGroups = useMemo(() => {
+    const visibleByCollection = new Map<string | null, GalleryPhoto[]>()
+    const shouldInclude = (photo: GalleryPhoto) => {
+      if (photoFilter === 'included') return isPortfolioIncluded(photo)
+      if (photoFilter === 'not-included') return !isPortfolioIncluded(photo)
+      if (photoFilter === 'published') return gallery?.status === 'published' && isPortfolioIncluded(photo) && !photo.isHidden
+      return true
+    }
+
+    for (const photo of collectionPhotos) {
+      if (!shouldInclude(photo)) continue
+      const group = visibleByCollection.get(photo.collectionId) ?? []
+      group.push(photo)
+      visibleByCollection.set(photo.collectionId, group)
+    }
+
+    return [
+      { id: '__unassigned__', title: 'Unassigned', photos: visibleByCollection.get(null) ?? [] },
+      ...(gallery?.collections || []).map((item) => ({
+        id: item.id,
+        title: item.title,
+        photos: visibleByCollection.get(item.id) ?? [],
+      })),
+    ]
+  }, [collectionPhotos, gallery?.collections, gallery?.status, isPortfolioIncluded, photoFilter])
 
   const selectedPhotoRecords = (gallery?.photos || []).filter((photo) => selectedPhotos.has(photo.id))
   const allSelectedHidden = selectedPhotoRecords.length > 0 && selectedPhotoRecords.every((photo) => photo.isHidden)
@@ -864,7 +884,7 @@ export default function GalleryWorkspacePage() {
                                   src={photo.displayUrl || photo.originalUrl}
                                   className="h-full w-full object-contain"
                                   poster={photo.thumbnailUrl || undefined}
-                                  preload="metadata"
+                                  preload="none"
                                 />
                                 {/* Video Icon Overlay */}
                                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">

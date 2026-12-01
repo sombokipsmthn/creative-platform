@@ -273,7 +273,12 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   }, [mobileOpen]);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) {
+      setBadgeCounts({});
+      setPortfolioHref(null);
+      return;
+    }
+
     let cancelled = false;
 
     const refreshBadgeCounts = () => {
@@ -282,20 +287,37 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
       });
     };
 
+    const refreshPortfolio = () => {
+      fetch("/api/portfolio", { cache: "no-store" })
+        .then((response) => response.ok ? response.json() : null)
+        .then((value) => {
+          if (cancelled) return;
+          if (value?.hasPublishedContent && value.user?.handle) {
+            setPortfolioHref(`/p/${value.user.handle}`);
+          } else {
+            setPortfolioHref(null);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setPortfolioHref(null);
+        });
+    };
+
     refreshBadgeCounts();
+    refreshPortfolio();
     window.addEventListener('focus', refreshBadgeCounts);
+    window.addEventListener('focus', refreshPortfolio);
     window.addEventListener('pageshow', refreshBadgeCounts);
-    fetch("/api/portfolio", { cache: "no-store" }).then((response) => response.ok ? response.json() : null).then((value) => {
-      if (!cancelled && value?.hasPublishedContent && value.user?.handle) setPortfolioHref(`/p/${value.user.handle}`);
-      else if (!cancelled) setPortfolioHref(null);
-    }).catch(() => { if (!cancelled) setPortfolioHref(null); });
+    window.addEventListener('pageshow', refreshPortfolio);
 
     return () => {
       cancelled = true;
       window.removeEventListener('focus', refreshBadgeCounts);
+      window.removeEventListener('focus', refreshPortfolio);
       window.removeEventListener('pageshow', refreshBadgeCounts);
+      window.removeEventListener('pageshow', refreshPortfolio);
     };
-  }, [isAuthenticated, pathname]);
+  }, [isAuthenticated, session?.user?.id]);
 
   return (
     <div className="admin-app-shell flex min-h-dvh bg-background text-foreground selection:bg-primary/20">

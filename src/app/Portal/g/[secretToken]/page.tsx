@@ -11,7 +11,6 @@ import ThemeToggle from '@/components/ThemeToggle'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useDesignSystem } from '@/components/ui/DesignSystemProvider';
-import { comparePin } from '@/lib/gallery/pin';
 
 interface GalleryPageProps {
   params: Promise<{
@@ -251,17 +250,20 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
 
   const handleVerifyPin = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!requiredPin) {
-      setVerified(true)
-      setPinError(false)
-      return
-    }
+    try {
+      const response = await fetch(`/api/public/galleries/${encodeURIComponent(token)}/access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: pin.trim() }),
+      })
 
-    const isValid = await comparePin(pin.trim(), requiredPin)
-    if (isValid) {
+      if (!response.ok) {
+        setPinError(true)
+        return
+      }
+
       setVerified(true)
       setPinError(false)
-      setVerified(true)
       window.location.reload()
     } catch (error) {
       console.error('Failed to verify gallery PIN:', error)

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 
 import { db } from "@/db";
 import { clients, quoteItems, quotes } from "@/db/schema";
@@ -99,10 +99,14 @@ export async function listQuotesForCreator({
   userId,
   status,
   clientId,
+  from,
+  to,
 }: {
   userId: string;
   status?: string | null;
   clientId?: string | null;
+  from?: string | null;
+  to?: string | null;
 }) {
   const conditions = [eq(quotes.creatorId, userId)];
 
@@ -112,6 +116,19 @@ export async function listQuotesForCreator({
 
   if (clientId) {
     conditions.push(eq(quotes.clientId, clientId));
+  }
+
+  if (from) {
+    const start = new Date(from);
+    if (Number.isFinite(start.getTime())) conditions.push(gte(quotes.createdAt, start));
+  }
+
+  if (to) {
+    const end = new Date(to);
+    if (Number.isFinite(end.getTime())) {
+      end.setHours(23, 59, 59, 999);
+      conditions.push(lt(quotes.createdAt, new Date(end.getTime() + 1)));
+    }
   }
 
   const results = await db

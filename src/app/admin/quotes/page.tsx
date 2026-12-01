@@ -64,6 +64,13 @@ export default function QuotesPage() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [dateWindow, setDateWindow] = useState({ from: '', to: '' });
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setStatusFilter(params.get('status') || 'all');
+    setSearch(params.get('search') || '');
+    setDateWindow({ from: params.get('from') || '', to: params.get('to') || '' });
+  }, []);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -78,6 +85,8 @@ export default function QuotesPage() {
       const params = new URLSearchParams();
       params.set('search', search);
       params.set('status', statusFilter);
+      if (dateWindow.from) params.set('from', dateWindow.from);
+      if (dateWindow.to) params.set('to', dateWindow.to);
 
       const response = await fetch(`/api/quotes?${params.toString()}`, {
         cache: 'no-store',
@@ -97,7 +106,7 @@ export default function QuotesPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [search, statusFilter]);
+  }, [search, statusFilter, dateWindow]);
 
   useEffect(() => {
     void loadQuotes();

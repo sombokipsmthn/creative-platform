@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDots as CalendarDays, CheckCircle as CheckCircle2, CreditCard, Funnel as Filter, CircleNotch as Loader2, Plus, MagnifyingGlass as Search, Wallet, X, ArrowsClockwise as RefreshCw } from "@phosphor-icons/react";
+import { CalendarDots as CalendarDays, CheckCircle as CheckCircle2, CreditCard, CircleNotch as Loader2, Plus, Wallet, ArrowsClockwise as RefreshCw } from "@phosphor-icons/react";
 import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -54,6 +54,16 @@ export default function PaymentsPage() {
   const [formError, setFormError] = useState('');
   const [form, setForm] = useState({ clientId: '', projectId: '', invoiceId: '', amount: '', currency: 'KES', paidAt: new Date().toISOString().slice(0, 10), method: 'mpesa', status: 'confirmed', transactionReference: '', notes: '' });
   const [filters, setFilters] = useState({ search: '', method: '', status: '', from: '', to: '' });
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setFilters((current) => ({
+      ...current,
+      status: params.get('status') || current.status,
+      from: params.get('from') || current.from,
+      to: params.get('to') || current.to,
+    }));
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -271,7 +281,8 @@ export default function PaymentsPage() {
         </DialogContent>
       </Dialog>
     )}
-  </div></div>;
+    </div>
+  </main>;
 }
 function Field({ label: fieldLabel, required, children }: { label: string; required?: boolean; children: React.ReactNode }) { return <label className="grid gap-1.5 text-sm"><span className="font-medium">{fieldLabel}{required && <span className="text-destructive"> *</span>}</span>{children}</label>; }
 function Metric({ icon, label: metricLabel, values }: { icon: React.ReactNode; label: string; values: string[] }) { return <Card><CardContent className="p-5"><div className="flex items-center gap-2 text-muted-foreground"><span className="rounded-lg bg-muted p-2">{icon}</span><span className="text-xs font-medium uppercase tracking-wider">{metricLabel}</span></div><div className="mt-4 space-y-1">{values.map((value) => <p key={value} className="text-xl font-semibold tabular-nums">{value}</p>)}</div></CardContent></Card>; }

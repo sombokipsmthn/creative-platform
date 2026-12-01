@@ -12,6 +12,7 @@ import { StandardCreationDialog } from '@/components/admin/StandardCreationDialo
 import { SelectCompat } from '@/components/ui/select-compat';
 import { Button } from '@/components/ui/button';
 import { AdminResourceToolbar, type AdminFilterConfig, type AdminToolbarAction } from '@/components/admin/AdminResourceToolbar';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 interface GalleryItem {
   id: string;
@@ -440,7 +441,7 @@ export default function AdminGalleryManagerPage() {
                 }}
                 secondaryActions={[
                   {
-                    label: '',
+                    label: 'Refresh galleries',
                     onClick: () => fetchData(true),
                     variant: 'outline',
                     size: 'sm',
@@ -511,7 +512,7 @@ export default function AdminGalleryManagerPage() {
                   rows={filteredGalleries}
                   getRowLabel={(gallery) => gallery.title}
                   columns={[
-                    { id: 'gallery', header: 'Gallery', cell: (gallery) => <div className="flex items-center gap-3"><div className="relative h-10 w-14 overflow-hidden rounded-lg bg-muted">{gallery.cover_url && <Image src={gallery.cover_url} alt="" fill className="object-cover" unoptimized />}</div><div><p className="font-medium">{gallery.title}</p><p className="text-xs text-muted-foreground">{gallery.client_name || 'Individual Client'}</p></div></div>, accessor: (gallery) => gallery.title, sortable: true },
+                    { id: 'gallery', header: 'Gallery', cell: (gallery) => <div className="flex items-center gap-3"><div className="relative h-10 w-14 overflow-hidden rounded-lg bg-muted">{gallery.cover_url && <Image src={gallery.cover_url} alt={`${gallery.title} cover`} fill className="object-cover" unoptimized />}</div><div><Link href={`/admin/galleries/${gallery.id}`} className="font-medium hover:underline">{gallery.title}</Link><p className="text-xs text-muted-foreground">{gallery.client_name || 'Individual Client'}</p></div></div>, accessor: (gallery) => gallery.title, sortable: true },
                     { id: 'photos', header: 'Photos', accessor: (gallery) => gallery.photo_count, align: 'right' },
                     { id: 'status', header: 'Status', cell: (gallery) => <span className="ui-badge">{gallery.status}</span>, accessor: (gallery) => gallery.status },
                     { id: 'portfolio', header: 'Portfolio', cell: (gallery) => <Button type="button" size="sm" variant={gallery.portfolio_publish_mode === 'all' ? 'secondary' : 'outline'} aria-pressed={gallery.portfolio_publish_mode === 'all'} onClick={() => void toggleGalleryPortfolioVisibility(gallery)}>{gallery.portfolio_publish_mode === 'all' ? 'Visible' : 'Add gallery'}</Button> },
@@ -571,21 +572,16 @@ export default function AdminGalleryManagerPage() {
                           </div>
 
                           {/* Secondary Menu Toggle (Hidden PIN access here) */}
-                          <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-                            <button 
-                              onClick={(e) => { e.preventDefault(); copyPin(gal.access_pin); }}
-                              title="Copy Access PIN"
-                              className="p-2.5 bg-foreground/60 backdrop-blur-md border border-background/10 text-background hover:bg-primary rounded-full transition-all"
-                            >
-                              <Share2 className="w-3.5 h-3.5" />
-                            </button>
-                            <button 
-                              onClick={(e) => { e.preventDefault(); router.push(`/admin/galleries/${gal.id}`); }}
-                              className="p-2.5 bg-foreground/60 backdrop-blur-md border border-background/10 text-background hover:bg-primary rounded-full transition-all"
-                            >
-                              <Settings className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild><Button type="button" variant="secondary" size="sm" className="absolute right-4 top-4 z-10 min-h-10 gap-2 border-border/60 bg-background/90 text-foreground shadow-sm" aria-label={`More actions for ${gal.title}`}><Settings className="h-4 w-4" /><span>More</span></Button></DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-52">
+                              <DropdownMenuItem onSelect={() => router.push(`/admin/galleries/${gal.id}`)}>Manage gallery</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => copyShareLink(gal.slug || gal.id)}>Copy client link</DropdownMenuItem>
+                              <DropdownMenuItem disabled={!gal.access_pin} onSelect={() => copyPin(gal.access_pin)}>Copy access PIN</DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem variant="destructive" onSelect={() => void handleDeleteGallery(gal.id, gal.title)}>Delete gallery</DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
 
                           {/* Bottom Info */}
                           <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end">
@@ -657,7 +653,6 @@ export default function AdminGalleryManagerPage() {
                             </Button>
                             <Button asChild variant="primary" className="min-h-10 w-full"><Link href={`/admin/galleries/${gal.id}`}><Sliders className="h-4 w-4" />Manage gallery</Link></Button>
                           </div>
-
                         </div>
                       </div>
                     );

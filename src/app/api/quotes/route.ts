@@ -23,6 +23,8 @@ export async function GET(req: Request) {
       userId: user.id,
       status: searchParams.get("status"),
       clientId: searchParams.get("clientId"),
+      from: searchParams.get("from"),
+      to: searchParams.get("to"),
     });
   });
 }

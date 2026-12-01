@@ -144,6 +144,7 @@ export default function AdminProjectsPage() {
   ]);
   const [savedViewsLoaded, setSavedViewsLoaded] = useState(false);
   const [activeViewId, setActiveViewId] = useState<string>('');
+  const [projectColumnVisibility, setProjectColumnVisibility] = useState<Record<string, boolean>>({ visibility: false, dates: false });
 
   useEffect(() => {
     try {
@@ -166,10 +167,11 @@ export default function AdminProjectsPage() {
       id: `view-${Date.now()}`,
       filters: { status: filterStatus, client: filterClient, visibility: filterVisibility, featured: filterFeatured, search: searchQuery },
       sort: view.sort,
-      columnVisibility: view.columnVisibility,
+      columnVisibility: { visibility: false, dates: false, ...view.columnVisibility },
     };
     setSavedViews(prev => [...prev, newView]);
     setActiveViewId(newView.id);
+    setProjectColumnVisibility(newView.columnVisibility ?? { visibility: false, dates: false });
   }
 
   function handleDeleteView(viewId: string) {
@@ -186,6 +188,7 @@ export default function AdminProjectsPage() {
       setFilterVisibility((view.filters.visibility as 'ALL' | 'public' | 'private' | 'draft' | undefined) ?? 'ALL');
       setFilterFeatured((view.filters.featured as 'ALL' | 'true' | 'false' | undefined) ?? 'ALL');
       setSearchQuery((view.filters.search as string | undefined) ?? '');
+      setProjectColumnVisibility(view.columnVisibility ?? { visibility: false, dates: false });
     } else {
       // Default view - clear filters
       setFilterStatus('ALL');
@@ -193,7 +196,13 @@ export default function AdminProjectsPage() {
       setFilterVisibility('ALL');
       setFilterFeatured('ALL');
       setSearchQuery('');
+      setProjectColumnVisibility({ visibility: false, dates: false });
     }
+  }
+
+  function persistActiveViewColumns(columnVisibility: Record<string, boolean>) {
+    if (!activeViewId) return;
+    setSavedViews((views) => views.map((view) => view.id === activeViewId ? { ...view, columnVisibility, updatedAt: new Date().toISOString() } : view));
   }
 
   const loadData = useCallback(async (silent = false) => {
@@ -445,65 +454,26 @@ export default function AdminProjectsPage() {
         )}
 
         <StatCards
-            stats={[
-              { label: 'Total Projects', value: String(projects.length), detail: 'Active: ' + String(activeCount), color: 'default' },
-              { label: 'Draft', value: String(draftCount), detail: '', color: 'default' },
-              { label: 'Published', value: String(publishedCount), detail: '', color: 'success' },
-              { label: 'Featured', value: String(featuredCount), detail: '', color: 'warning' },
-              { label: 'Active', value: String(activeCount), detail: '', color: 'success' },
-              { label: 'Completed', value: String(completedCount), detail: '', color: 'default' },
-            ]}
-            columns={4}
-          />
+          stats={[
+            { label: 'Total Projects', value: String(projects.length), detail: 'Active: ' + String(activeCount), color: 'default' },
+            { label: 'Draft', value: String(draftCount), detail: '', color: 'default' },
+            { label: 'Published', value: String(publishedCount), detail: '', color: 'success' },
+            { label: 'Featured', value: String(featuredCount), detail: '', color: 'warning' },
+            { label: 'Active', value: String(activeCount), detail: '', color: 'success' },
+            { label: 'Completed', value: String(completedCount), detail: '', color: 'default' },
+          ]}
+          columns={4}
+        />
 
-        {/* Admin Resource Toolbar */}
         <AdminResourceToolbar
           search={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder="Search projects by name, description, client…"
           filters={[
-            {
-              id: 'status',
-              label: 'Status',
-              value: filterStatus.toLowerCase(),
-              options: [
-                { label: 'All', value: 'all' },
-                ...(['active', 'completed', 'on hold', 'cancelled', 'draft'] as ProjectStatus[]).map((value) => ({ label: statusLabel(value), value })),
-              ],
-            },
-            {
-              id: 'visibility',
-              label: 'Visibility',
-              value: filterVisibility.toLowerCase(),
-              options: [
-                { label: 'All', value: 'all' },
-                { label: 'Public', value: 'public' },
-                { label: 'Private', value: 'private' },
-                { label: 'Draft', value: 'draft' },
-              ],
-            },
-            {
-              id: 'featured',
-              label: 'Featured',
-              value: filterFeatured.toLowerCase(),
-              options: [
-                { label: 'All', value: 'all' },
-                { label: 'Yes', value: 'true' },
-                { label: 'No', value: 'false' },
-              ],
-            },
-            {
-              id: 'client',
-              label: 'Client',
-              value: filterClient ?? 'all',
-              options: [
-                { label: 'All Clients', value: 'all' },
-                ...clients.map((client) => ({
-                  label: client.name + (client.company ? ` (${client.company})` : ''),
-                  value: client.id,
-                })),
-              ],
-            },
+            { id: 'status', label: 'Status', value: filterStatus.toLowerCase(), options: [{ label: 'All', value: 'all' }, ...(['active', 'completed', 'on hold', 'cancelled', 'draft'] as ProjectStatus[]).map((value) => ({ label: statusLabel(value), value }))] },
+            { id: 'visibility', label: 'Visibility', value: filterVisibility.toLowerCase(), options: [{ label: 'All', value: 'all' }, { label: 'Public', value: 'public' }, { label: 'Private', value: 'private' }, { label: 'Draft', value: 'draft' }] },
+            { id: 'featured', label: 'Featured', value: filterFeatured.toLowerCase(), options: [{ label: 'All', value: 'all' }, { label: 'Yes', value: 'true' }, { label: 'No', value: 'false' }] },
+            { id: 'client', label: 'Client', value: filterClient ?? 'all', options: [{ label: 'All Clients', value: 'all' }, ...clients.map((client) => ({ label: client.name + (client.company ? ` (${client.company})` : ''), value: client.id }))] },
           ] as AdminFilterConfig[]}
           onFilterChange={(id, value) => {
             if (id === 'status') setFilterStatus(value === 'all' ? 'ALL' : value as ProjectStatus);
@@ -511,26 +481,9 @@ export default function AdminProjectsPage() {
             if (id === 'featured') setFilterFeatured(value === 'all' ? 'ALL' : value as 'true' | 'false');
             if (id === 'client') setFilterClient(value === 'all' ? null : value ?? null);
           }}
-          onClearAll={() => {
-            setSearchQuery('');
-            setFilterStatus('ALL');
-            setFilterVisibility('ALL');
-            setFilterFeatured('ALL');
-            setFilterClient(null);
-          }}
-          secondaryActions={[
-            {
-              label: 'Refresh',
-              onClick: () => void loadData(true),
-              variant: 'ghost',
-              size: 'icon',
-              icon: <RefreshCw className="h-4 w-4" />,
-            } as AdminToolbarAction,
-          ]}
-          resultCount={projects.length}
-          filteredCount={filteredProjects.length}
-          resultLabel="Projects"
-          loading={loading}
+          onClearAll={() => { setSearchQuery(''); setFilterStatus('ALL'); setFilterVisibility('ALL'); setFilterFeatured('ALL'); setFilterClient(null); }}
+          secondaryActions={[{ label: 'Refresh', onClick: () => void loadData(true), variant: 'ghost', size: 'icon', icon: <RefreshCw className="h-4 w-4" /> } as AdminToolbarAction]}
+          resultCount={projects.length} filteredCount={filteredProjects.length} resultLabel="Projects" loading={loading}
         />
 
         <AdminDataTable
@@ -542,12 +495,14 @@ export default function AdminProjectsPage() {
           emptyAction={<Button type="button" onClick={() => openCreateModal()}>Create your first project</Button>}
           selectable
           getRowLabel={(project) => project.name}
-          mobileCard={(project, actions) => <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="font-medium">{project.name}</p><p className="text-sm text-muted-foreground">{project.client?.name || 'No client'}</p><div className="mt-2 flex flex-wrap gap-2"><Badge variant={project.status === 'active' ? 'success' : project.status === 'completed' ? 'default' : project.status === 'on hold' ? 'warning' : project.status === 'cancelled' ? 'destructive' : 'secondary'}>{statusLabel(project.status)}</Badge>{project.featured && <Badge variant="warning"><Star className="mr-1 h-3 w-3" />Featured</Badge>}{project.visibility === 'public' && <Badge variant="success"><Eye className="mr-1 h-3 w-3" />Public</Badge>}</div></div>{actions}</div>}
+          mobileCard={(project, actions) => <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="font-medium">{project.name}</p><p className="text-sm text-muted-foreground">{project.client?.name || 'No client'}</p><div className="mt-2 flex flex-wrap items-center gap-2"><Badge variant={project.status === 'active' ? 'success' : project.status === 'completed' ? 'default' : project.status === 'on hold' ? 'warning' : project.status === 'cancelled' ? 'destructive' : 'secondary'}>{statusLabel(project.status)}</Badge><span className="text-xs text-muted-foreground">Due {formatDate(project.endDate)}</span></div></div>{actions}</div>}
           columns={[
-            { id: 'project', header: 'Project', cell: (project) => <div><p className="font-medium">{project.name}</p><p className="text-xs text-muted-foreground">{project.client?.name || 'No client'}</p></div>, accessor: (project) => project.name, sortable: true },
+            { id: 'project', header: 'Project', cell: (project) => <div><Link href={`/admin/projects/${project.id}`} className="font-medium hover:underline">{project.name}</Link><p className="text-xs text-muted-foreground">{project.category || 'Creative project'}</p></div>, accessor: (project) => project.name, sortable: true },
+            { id: 'client', header: 'Client', cell: (project) => project.client ? <Link href={`/admin/clients/${project.client.id}`} className="hover:underline">{project.client.name}</Link> : <span className="text-muted-foreground">Unassigned</span>, accessor: (project) => project.client?.name ?? '' },
             { id: 'status', header: 'Status', cell: (project) => <StatusBadge status={project.status} />, accessor: (project) => project.status },
-            { id: 'visibility', header: 'Visibility', cell: (project) => <div className="flex flex-wrap gap-1">{project.visibility === 'public' && <Badge variant="success"><Eye className="mr-1 h-3 w-3" />Public</Badge>}{project.visibility === 'private' && <Badge variant="secondary"><EyeOff className="mr-1 h-3 w-3" />Private</Badge>}{project.visibility === 'draft' && <Badge variant="warning">Draft</Badge>}{project.featured && <Badge variant="warning"><Star className="mr-1 h-3 w-3" />Featured</Badge>}</div>, hideOnMobile: true },
-            { id: 'dates', header: 'Timeline', cell: (project) => <div><p>{project.startDate || project.endDate ? `${formatDate(project.startDate)} – ${formatDate(project.endDate)}` : '—'}</p><p className="text-xs text-muted-foreground">Added {formatDate(project.createdAt)}</p></div>, hideOnMobile: true },
+            { id: 'due', header: 'Due date', cell: (project) => formatDate(project.endDate), accessor: (project) => project.endDate ?? '', sortable: true },
+            { id: 'visibility', header: 'Publishing', cell: (project) => <div className="flex flex-wrap gap-1">{project.visibility === 'public' && <Badge variant="success">Public</Badge>}{project.visibility === 'private' && <Badge variant="secondary">Private</Badge>}{project.visibility === 'draft' && <Badge variant="warning">Draft</Badge>}{project.featured && <Badge variant="warning">Featured</Badge>}</div> },
+            { id: 'dates', header: 'Timeline', cell: (project) => <div><p>{project.startDate || project.endDate ? `${formatDate(project.startDate)} – ${formatDate(project.endDate)}` : '—'}</p><p className="text-xs text-muted-foreground">Added {formatDate(project.createdAt)}</p></div> },
           ]}
           rowActions={[
             { label: 'View project', onSelect: (project) => { setError(''); setSelectedProject(project); } },
@@ -555,6 +510,11 @@ export default function AdminProjectsPage() {
             { label: 'Preview', hidden: (project) => !project.slug || project.visibility !== 'public', onSelect: (project) => window.open(`/work/${project.slug}`, '_blank', 'noopener,noreferrer') },
             { label: 'Delete', destructive: true, onSelect: async (project) => { if (!confirm('Delete this project? This cannot be undone.')) return; const response = await fetch(`/api/projects/${project.id}`, { method: 'DELETE' }); if (response.ok) setProjects((current) => current.filter((item) => item.id !== project.id)); else setError('Failed to delete project.'); } },
           ]}
+          columnVisibility={projectColumnVisibility}
+          onColumnVisibilityChange={(visibility) => {
+            setProjectColumnVisibility(visibility);
+            persistActiveViewColumns(visibility);
+          }}
           savedViews={savedViews}
           activeViewId={activeViewId}
           onSaveView={handleSaveView}

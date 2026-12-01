@@ -14,11 +14,12 @@ import DashboardTour from '@/components/DashboardTour';
 import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 import { Separator } from '@/components/ui/separator';
 import StatusBadge from '@/components/admin/StatusBadge';
-import { RevenueTrendChart, type TrendDataPoint } from '@/components/ui/chart';
 
 // Types
 interface DashboardStats {
   range: '7d' | '30d' | '90d' | '12m' | 'all';
+  period: { start: string; end: string };
+  monthlyPayments: Array<{ month: string; currency: string; total: number; windowStart: string; windowEnd: string }>;
   overview: {
     clients: number;
     newClients: number;
@@ -35,13 +36,13 @@ interface DashboardStats {
     newGalleries: number;
   };
   finance: {
-    periodQuotedValue: number;
-    acceptedQuoteValue: number;
-    periodInvoicedValue: number;
-    periodPaidValue: number;
+    periodQuotedValues: Array<{ currency: string; value: number }>;
+    acceptedQuoteValues: Array<{ currency: string; value: number }>;
+    periodInvoicedValues: Array<{ currency: string; value: number }>;
+    periodPaidValues: Array<{ currency: string; value: number }>;
     overdueInvoices: number;
   };
-  quotes: { statuses: Record<string, number>; conversionRate: number };
+  quotes: { statuses: Record<string, number>; periodStatuses: Record<string, number>; conversionRate: number };
   invoices: { statuses: Record<string, number> };
   galleries: { statuses: Record<string, number> };
   attention: {
@@ -51,7 +52,12 @@ interface DashboardStats {
     activeGalleries: number;
   };
   activity: Array<{ id: string; type: 'client' | 'project' | 'quote' | 'invoice' | 'gallery'; title: string; description: string; date: string }>;
-  revenueTrend?: TrendDataPoint[] | null;
+}
+
+interface AttentionQueue {
+  overdueInvoices: Array<{ id: string; invoiceNumber: string; title: string; dueDate: string | null; total: number; currency: string }>;
+  followUpQuotes: Array<{ id: string; title: string; validUntil: string | null; total: number; currency: string }>;
+  upcomingDeadlines: Array<{ id: string; name: string; endDate: string | null; status: string }>;
 }
 
 interface CalendarEvent {
@@ -92,6 +98,12 @@ const rangeLabels: Record<string, string> = {
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat('en-US').format(value);
+}
+
+function formatCurrencyTotals(values: Array<{ currency: string; value: number }>) {
+  return values.length
+    ? values.map(({ currency, value }) => `${currency} ${Number(value).toLocaleString('en-KE')}`).join(' · ')
+    : '—';
 }
 
 function formatDate(value: string) {
@@ -338,9 +350,36 @@ export default function StudioCommandCenterPage() {
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
   const [calendarLoading, setCalendarLoading] = useState(true);
   const [calendarError, setCalendarError] = useState('');
+  const [scheduleRetry, setScheduleRetry] = useState(0);
+  const [attention, setAttention] = useState<AttentionQueue | null>(null);
+  const [attentionLoading, setAttentionLoading] = useState(true);
+  const [attentionError, setAttentionError] = useState('');
+  const [attentionRetry, setAttentionRetry] = useState(0);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
 
   const name = activeCreator?.name || user?.name || 'Creator';
+  // Load the attention queue independently from reporting metrics.
+  useEffect(() => {
+    if (isPending || !user) return;
+    let cancelled = false;
+    const loadAttention = async () => {
+      setAttentionLoading(true);
+      setAttentionError('');
+      try {
+        const response = await fetch('/api/dashboard/attention', { cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Unable to load your attention queue.');
+        if (!cancelled) setAttention(data);
+      } catch (err) {
+        if (!cancelled) setAttentionError(err instanceof Error ? err.message : 'Unable to load your attention queue.');
+      } finally {
+        if (!cancelled) setAttentionLoading(false);
+      }
+    };
+    void loadAttention();
+    return () => { cancelled = true; };
+  }, [isPending, user, attentionRetry]);
+
   // Fetch dashboard stats
   useEffect(() => {
     if (isPending || !user) return;
@@ -348,8 +387,7 @@ export default function StudioCommandCenterPage() {
       setLoading(true);
       setError('');
       try {
-        const includeTrend = ['30d', '90d', '12m'].includes(range);
-        const res = await fetch(`/api/dashboard/stats?range=${range}&trend=${includeTrend}`, { cache: 'no-store' });
+        const res = await fetch(`/api/dashboard/stats?range=${range}`, { cache: 'no-store' });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to load dashboard data.');
         setStats(data);
@@ -372,7 +410,7 @@ export default function StudioCommandCenterPage() {
         const start = new Date();
         start.setHours(0, 0, 0, 0);
         const end = new Date(start);
-        end.setDate(start.getDate() + 7);
+        end.setDate(start.getDate() + 6);
         end.setHours(23, 59, 59, 999);
 
         const params = new URLSearchParams({
@@ -391,7 +429,7 @@ export default function StudioCommandCenterPage() {
       }
     };
     void loadCalendarEvents();
-  }, [user]);
+  }, [user, scheduleRetry]);
 
   // Check onboarding eligibility
   useEffect(() => {
@@ -438,13 +476,6 @@ export default function StudioCommandCenterPage() {
     return () => { cancelled = true; };
   }, [onboardingDismissed]);
 
-  const invoicePaidRate = useMemo(() => {
-    if (!stats) return 0;
-    const total = Object.values(stats.invoices.statuses).reduce((sum, v) => sum + (v || 0), 0);
-    const paid = stats.invoices.statuses.paid || 0;
-    return total > 0 ? Math.round((paid / total) * 100) : 0;
-  }, [stats]);
-
   // Group events by day for the selected date
   const eventsByDay = useMemo(() => {
     const grouped = new Map<string, CalendarEvent[]>();
@@ -474,40 +505,59 @@ export default function StudioCommandCenterPage() {
 
   return (
     <main className="admin-dashboard-page bg-background">
-      <header className="border-b border-border"><div className="ui-shell py-4 sm:py-5"><AdminPageHeader title="Studio Command Center" description={`${format(new Date(), 'EEEE, MMMM d')} · Welcome back, ${name.split(' ')[0]}.`} breadcrumb={{ label: 'Dashboard', href: '/admin' }} primaryAction={<div className="flex flex-wrap gap-2"><Link href="/admin/calendar"><Button><CalendarDays className="mr-2 h-4 w-4" />New Studio Event</Button></Link><div className="flex flex-wrap gap-1">{ranges.map(opt => <Button key={opt.value} type="button" onClick={() => setRange(opt.value)} variant={range === opt.value ? 'secondary' : 'ghost'} size="sm">{opt.label}</Button>)}</div></div>} /></div></header>
+      <div className="ui-shell pt-4 sm:pt-5">
+        <AdminPageHeader
+          title="Studio Command Center"
+          description={`${format(new Date(), 'EEEE, MMMM d')} · Welcome back, ${name.split(' ')[0]}.`}
+          primaryAction={
+            <Button asChild>
+              <Link href="/admin/calendar">
+                <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                Open calendar
+              </Link>
+            </Button>
+          }
+        />
+      </div>
       <div className="ui-shell admin-dashboard-content py-4 sm:py-5">
-        {error && <div role="alert" className="mb-6 flex items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive dark:border-destructive/30 dark:bg-destructive/10 dark:text-destructive"><AlertCircle className="h-4 w-4 shrink-0" /><span>{error}</span></div>}
+        <div className="mb-6 grid min-w-0 gap-4 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.65fr)] 2xl:gap-6">
+          <Panel eyebrow="Priority queue" title="Needs your attention" className="min-w-0 xl:sticky xl:top-20 xl:self-start">
+            {attentionLoading && !attention ? <div className="space-y-3" role="status" aria-label="Loading attention queue">{[0, 1, 2].map((item) => <div key={item} className="h-14 animate-pulse rounded-lg border border-border" />)}</div> : attentionError && !attention ? <EmptyState icon={AlertCircle} title="Attention queue unavailable" description={attentionError} action={<Button variant="outline" onClick={() => setAttentionRetry((attempt) => attempt + 1)}>Retry</Button>} /> : <>
+              {attentionError && <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"><span>Could not refresh the attention queue.</span><Button variant="outline" size="sm" onClick={() => setAttentionRetry((attempt) => attempt + 1)}>Retry</Button></div>}
+              <div className="divide-y divide-border/50">
+                {attention?.overdueInvoices.map((invoice) => <AttentionItem key={`invoice-${invoice.id}`} urgent icon={<Receipt className="h-4 w-4" />} title={`Overdue · ${invoice.invoiceNumber}`} detail={`${invoice.currency} ${Number(invoice.total).toLocaleString('en-KE')} · due ${invoice.dueDate ? formatDateShort(invoice.dueDate) : 'date unavailable'}`} count="Overdue" href={`/admin/invoices?status=overdue&search=${encodeURIComponent(invoice.invoiceNumber)}`} />)}
+                {attention?.followUpQuotes.map((quote) => <AttentionItem key={`quote-${quote.id}`} icon={<FileText className="h-4 w-4" />} title={`Follow up · ${quote.title}`} detail={`${quote.currency} ${Number(quote.total).toLocaleString('en-KE')}${quote.validUntil ? ` · valid until ${formatDateShort(quote.validUntil)}` : ''}`} count="Sent" href={`/admin/quotes?status=sent&search=${encodeURIComponent(quote.title)}`} />)}
+                {attention?.upcomingDeadlines.map((project) => <AttentionItem key={`deadline-${project.id}`} icon={<Clock3 className="h-4 w-4" />} title={`Deadline · ${project.name}`} detail={project.endDate ? formatDateShort(project.endDate) : 'Upcoming'} count="Soon" href={`/admin/projects/${project.id}`} />)}
+                {!attentionError && attention && !attention.overdueInvoices.length && !attention.followUpQuotes.length && !attention.upcomingDeadlines.length && <div className="px-4 py-8 text-center"><CheckCircle2 className="mx-auto h-9 w-9 text-primary" /><p className="mt-3 text-sm font-medium">All caught up</p><p className="mt-1 text-sm text-muted-foreground">No overdue invoices, sent quotes, or near-term project deadlines.</p></div>}
+              </div>
+            </>}
+          </Panel>
+          <Panel eyebrow="Schedule" title="Next 7 days" className="min-w-0" action={<Link href="/admin/calendar" className="flex items-center gap-1 text-sm text-primary hover:underline">Full calendar <ExternalLink className="h-3 w-3" /></Link>}>
+            {calendarLoading && !calendarEvents.length ? <div className="space-y-3" role="status" aria-label="Loading schedule">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-14 animate-pulse rounded-lg border border-border" />)}</div> : calendarError && !calendarEvents.length ? <EmptyState icon={AlertCircle} title="Calendar unavailable" description={calendarError} action={<Button variant="outline" onClick={() => setScheduleRetry((attempt) => attempt + 1)}>Retry</Button>} /> : <>
+              {calendarError && <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"><span>Could not refresh the schedule. Showing the last loaded events.</span><Button variant="outline" size="sm" onClick={() => setScheduleRetry((attempt) => attempt + 1)}>Retry</Button></div>}
+              <DateStrip selectedDate={selectedDate} onDateChange={setSelectedDate} eventsByDay={eventsByDay} />
+              <div className="mt-4 space-y-2">{selectedDayEvents.length ? <p className="text-sm font-medium">{selectedDayEvents.length} event{selectedDayEvents.length !== 1 ? 's' : ''} · {formatDateShort(selectedDate.toISOString())}</p> : <p className="text-sm text-muted-foreground">No events on {formatDateShort(selectedDate.toISOString())}{allUpcomingEvents.length ? ` · Next ${Math.min(5, allUpcomingEvents.length)} upcoming` : ''}</p>}
+                {(selectedDayEvents.length ? selectedDayEvents : allUpcomingEvents.slice(0, 5)).map(event => <CalendarEventItem key={event.id} event={event} onClick={() => { window.location.href = eventHref(event); }} />)}
+                {!allUpcomingEvents.length && <EmptyState icon={CalendarDays} title="No upcoming events" description="Add studio dates or connect a project milestone to your schedule." action={<Link href="/admin/calendar"><Button variant="outline">Schedule something</Button></Link>} />}
+              </div>
+            </>}
+          </Panel>
+        </div>
+        {stats && loading && <p className="mb-3 text-xs text-muted-foreground" role="status">Updating to {rangeLabels[range]} · previous results remain visible.</p>}
+        {error && <div role="alert" className="mb-6 flex items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive dark:border-destructive/30 dark:bg-destructive/10 dark:text-destructive"><AlertCircle className="h-4 w-4 shrink-0" /><span>{error}</span><Button variant="outline" size="sm" onClick={() => setRange(range)}>Retry reporting</Button></div>}
         {loading && !stats && <LoadingSkeleton count={6} />}
         {stats && <>
-          <div className="mb-6 grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(18rem,0.8fr)] 2xl:gap-6">
-            <Panel eyebrow="Schedule" title="Next 7 days" className="min-w-0" action={<Link href="/admin/calendar" className="flex items-center gap-1 text-sm text-primary hover:underline">Full calendar <ExternalLink className="h-3 w-3" /></Link>}>
-              {calendarLoading ? <div className="space-y-3">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-14 animate-pulse rounded-lg border border-border" />)}</div> : calendarError ? <EmptyState icon={AlertCircle} title="Calendar unavailable" description={calendarError} action={<Button variant="outline" onClick={() => window.location.reload()}>Retry</Button>} /> : <>
-                <DateStrip selectedDate={selectedDate} onDateChange={setSelectedDate} eventsByDay={eventsByDay} />
-                <div className="mt-4 space-y-2">{selectedDayEvents.length ? <p className="text-sm font-medium">{selectedDayEvents.length} event{selectedDayEvents.length !== 1 ? 's' : ''} · {formatDateShort(selectedDate.toISOString())}</p> : <p className="text-sm text-muted-foreground">No events on {formatDateShort(selectedDate.toISOString())}{allUpcomingEvents.length ? ` · Next ${Math.min(5, allUpcomingEvents.length)} upcoming` : ''}</p>}
-                  {(selectedDayEvents.length ? selectedDayEvents : allUpcomingEvents.slice(0, 5)).map(event => <CalendarEventItem key={event.id} event={event} onClick={() => { window.location.href = eventHref(event); }} />)}
-                  {!allUpcomingEvents.length && <EmptyState icon={CalendarDays} title="No upcoming events" description="Add studio dates or connect a project milestone to your schedule." action={<Link href="/admin/calendar"><Button variant="outline">Schedule something</Button></Link>} />}
-                </div>
-              </>}
-            </Panel>
-            <Panel eyebrow="Priority queue" title="Needs your attention" className="xl:sticky xl:top-20 xl:self-start"><div className="divide-y divide-border/50">
-              {stats.attention.overdueInvoices > 0 && <AttentionItem urgent icon={<Receipt className="h-4 w-4" />} title="Overdue invoices" detail={`${stats.attention.overdueInvoices} past due · follow up`} count={stats.attention.overdueInvoices} href="/admin/invoices?status=overdue" />}
-              {(stats.quotes.statuses.draft || 0) + (stats.quotes.statuses.sent || 0) > 0 && <AttentionItem icon={<FileText className="h-4 w-4" />} title="Quotes awaiting action" detail={`${stats.quotes.statuses.draft || 0} draft · ${stats.quotes.statuses.sent || 0} sent`} count={(stats.quotes.statuses.draft || 0) + (stats.quotes.statuses.sent || 0)} href="/admin/quotes" />}
-              {stats.attention.activeProjects > 0 && <AttentionItem icon={<LayoutDashboard className="h-4 w-4" />} title="Active projects" detail="Projects in production" count={stats.attention.activeProjects} href="/admin/projects?status=active" />}
-              {stats.attention.activeGalleries > 0 && <AttentionItem icon={<GalleryHorizontalEnd className="h-4 w-4" />} title="Active galleries" detail="Galleries live for clients" count={stats.attention.activeGalleries} href="/admin/galleries" />}
-              {!stats.attention.overdueInvoices && !stats.attention.pendingQuotes && !stats.attention.activeProjects && !stats.attention.activeGalleries && <div className="px-4 py-8 text-center"><CheckCircle2 className="mx-auto h-9 w-9 text-[var(--color-success)]" /><p className="mt-3 text-sm font-medium">All caught up</p><p className="mt-1 text-sm text-muted-foreground">Nothing needs your attention now.</p></div>}
-            </div></Panel>
-          </div>
-          <Panel className="mb-6" eyebrow="Business pulse" title={`Performance ${rangeLabels[range]}`}><div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
-            <MetricCard label="Quoted" value={formatCurrency(stats.finance.periodQuotedValue)} detail="In selected period" href="/admin/quotes" icon={<FileText className="h-4 w-4" />} />
-            <MetricCard label="Invoiced" value={formatCurrency(stats.finance.periodInvoicedValue)} detail={`${stats.overview.newInvoices} new invoices`} href="/admin/invoices" icon={<Receipt className="h-4 w-4" />} />
-            <MetricCard label="Collected" value={formatCurrency(stats.finance.periodPaidValue)} detail="Payments received" href="/admin/invoices" icon={<Wallet className="h-4 w-4" />} trend={{ value: invoicePaidRate, label: 'paid rate' }} />
-            <MetricCard label="Active projects" value={formatNumber(stats.overview.activeProjects)} detail="In production" href="/admin/projects" icon={<LayoutDashboard className="h-4 w-4" />} />
-            <MetricCard label="Quote pipeline" value={formatCurrency(stats.finance.acceptedQuoteValue)} detail={`${stats.quotes.conversionRate}% conversion`} href="/admin/quotes" icon={<CheckCircle2 className="h-4 w-4" />} />
+          <Panel className="mb-6" eyebrow="Business pulse" title={`Performance ${rangeLabels[stats.range]}`} action={<div className="flex flex-wrap items-center gap-1" role="group" aria-label="Reporting period">{ranges.map((option) => <Button key={option.value} type="button" onClick={() => setRange(option.value)} variant={range === option.value ? 'secondary' : 'ghost'} size="sm" aria-pressed={range === option.value}>{option.label}</Button>)}</div>}><div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-4 gap-3">
+            <MetricCard label="Quoted" value={formatCurrencyTotals(stats.finance.periodQuotedValues)} detail="In selected period · by currency" href="/admin/quotes" icon={<FileText className="h-4 w-4" />} />
+            <MetricCard label="Invoiced" value={formatCurrencyTotals(stats.finance.periodInvoicedValues)} detail={`${stats.overview.newInvoices} new invoices · by currency`} href="/admin/invoices" icon={<Receipt className="h-4 w-4" />} />
+            <MetricCard label="Collected" value={formatCurrencyTotals(stats.finance.periodPaidValues)} detail="Confirmed payments · by currency" href="/admin/payments" icon={<Wallet className="h-4 w-4" />} />
+            <MetricCard label="Won quote value" value={formatCurrencyTotals(stats.finance.acceptedQuoteValues)} detail={`${stats.quotes.conversionRate}% won of decided · by currency`} href="/admin/quotes" icon={<CheckCircle2 className="h-4 w-4" />} />
             <MetricCard label="Overdue invoices" value={formatNumber(stats.finance.overdueInvoices)} detail="Past due" href="/admin/invoices?status=overdue" icon={<Clock3 className="h-4 w-4" />} />
           </div></Panel>
-          {['30d', '90d', '12m'].includes(range) && <Panel className="mb-6" eyebrow="Collected revenue" title="Revenue trend · 12 months"><RevenueTrendChart data={stats.revenueTrend ?? []} /></Panel>}
+          <div className="mb-6 grid grid-cols-1 gap-3 text-sm text-muted-foreground sm:grid-cols-3" aria-label="Workspace summary"><Link href="/admin/projects?status=active" className="rounded-xl border border-border bg-muted/30 px-4 py-3 hover:bg-muted/60">{formatNumber(stats.overview.activeProjects)} active projects</Link><Link href="/admin/galleries" className="rounded-xl border border-border bg-muted/30 px-4 py-3 hover:bg-muted/60">{formatNumber(stats.attention.activeGalleries)} live galleries</Link><Link href="/admin/clients" className="rounded-xl border border-border bg-muted/30 px-4 py-3 hover:bg-muted/60">{formatNumber(stats.overview.activeClients)} active clients</Link></div>
+          <Panel className="mb-6" eyebrow="Selected period" title="Monthly confirmed payments"><p className="mb-4 text-sm text-muted-foreground">Confirmed payments grouped by recorded payment date and currency. Window: {new Date(stats.period.start).toLocaleDateString('en-KE')} – {new Date(new Date(stats.period.end).getTime() - 1).toLocaleDateString('en-KE')}.</p><div className="flex flex-wrap gap-3">{(stats.monthlyPayments ?? []).map((payment) => <Link key={payment.month + payment.currency} href={`/admin/payments?status=confirmed&from=${payment.windowStart.slice(0, 10)}&to=${payment.windowEnd.slice(0, 10)}`} className="min-w-40 rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm hover:bg-muted/60"><span className="block font-medium">{payment.month} · {payment.currency}</span><span className="mt-1 block tabular-nums">{payment.currency} {payment.total.toLocaleString('en-KE')}</span></Link>)}{!stats.monthlyPayments?.length && <p className="text-sm text-muted-foreground">No confirmed payments in this date window.</p>}</div><p className="mt-2 text-xs text-muted-foreground">Monthly amounts use month boundaries intersected with the selected reporting range.</p></Panel>
           <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)] 2xl:gap-6"><Panel eyebrow="Workspace" title="Recent activity"><div className="divide-y divide-border/50">{stats.activity.length ? stats.activity.map(item => <ActivityRow key={item.id} {...item} />) : <div className="py-8 text-center text-sm text-muted-foreground">No activity yet. Create a client, project, or quote to get started.</div>}</div></Panel>
-            <Panel eyebrow="Commercial health" title="Quote pipeline"><div className="space-y-4">{([['Draft', Number(stats.quotes.statuses.draft || 0)], ['Sent', Number(stats.quotes.statuses.sent || 0)], ['Accepted', Number(stats.quotes.statuses.accepted || 0)], ['Rejected', Number(stats.quotes.statuses.rejected || 0)], ['Invoiced', Number(stats.quotes.statuses.invoiced || 0)]] as Array<[string, number]>).filter(([, value]) => value > 0).map(([label, value]) => <div key={label}><div className="mb-1.5 flex justify-between text-xs"><span className="text-muted-foreground">{label}</span><span className="font-semibold">{formatNumber(value)}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.round(value / Math.max(stats.overview.quotes, 1) * 100))}%` }} /></div></div>)}<Separator /><p className="text-xs text-muted-foreground">Conversion</p><p className="text-2xl font-semibold">{stats.quotes.conversionRate}%</p><p className="text-sm text-muted-foreground">Accepted vs. decided quotes.</p></div></Panel></div>
+            <Panel eyebrow="Commercial health" title="Quote pipeline"><div className="space-y-4">{([['Draft', 'draft', Number(stats.quotes.periodStatuses.draft || 0)], ['Sent', 'sent', Number(stats.quotes.periodStatuses.sent || 0)], ['Accepted', 'accepted', Number(stats.quotes.periodStatuses.accepted || 0)], ['Rejected', 'rejected', Number(stats.quotes.periodStatuses.rejected || 0)], ['Invoiced', 'invoiced', Number(stats.quotes.periodStatuses.invoiced || 0)]] as Array<[string, string, number]>).map(([label, status, value]) => <Link key={label} href={`/admin/quotes?status=${status}&from=${stats.period.start.slice(0, 10)}&to=${new Date(new Date(stats.period.end).getTime() - 1).toISOString().slice(0, 10)}`} className="block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><div className="mb-1.5 flex justify-between text-xs"><span className="text-muted-foreground">{label}</span><span className="font-semibold">{formatNumber(value)}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.round(value / Math.max(stats.overview.newQuotes, 1) * 100))}%` }} /></div></Link>)}<p className="text-xs text-muted-foreground">Quotes created: {new Date(stats.period.start).toLocaleDateString('en-KE')} – {new Date(new Date(stats.period.end).getTime() - 1).toLocaleDateString('en-KE')}.</p><Separator /><p className="text-xs text-muted-foreground">Won quote rate</p><p className="text-2xl font-semibold">{stats.quotes.conversionRate}%</p><p className="text-sm text-muted-foreground">Accepted and invoiced ÷ (accepted, invoiced, rejected). Draft and sent quotes are undecided and excluded.</p></div></Panel></div>
         </>}
         {showOnboarding && <CreatorOnboardingModal isOpen={showOnboarding} onClose={() => { setShowOnboarding(false); setOnboardingDismissed(true); }} onComplete={() => { setShowOnboarding(false); setOnboardingDismissed(true); }} onDismiss={() => { setShowOnboarding(false); setOnboardingDismissed(true); }} />}
         {showDashboardTour && <DashboardTour onClose={() => setShowDashboardTour(false)} />}

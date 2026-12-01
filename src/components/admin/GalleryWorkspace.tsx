@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
-import { Heart, Stack as Layers, CircleNotch as Loader2, Palette, Plus, Gear as Settings, Upload, X, Trash as Trash2, Video, Check, MinusCircle, CaretLeft, CaretRight, Circle, FolderSimple, Eye, EyeSlash, ImageSquare } from "@phosphor-icons/react"
+import { useEffect, useMemo, useState, useCallback } from 'react'
+import { Button } from '@/components/ui/button'
+import { Heart, Stack as Layers, CircleNotch as Loader2, Palette, Plus, PencilSimple, Gear as Settings, Upload, X, Trash as Trash2, Video, Check, MinusCircle, CaretLeft, CaretRight, Circle, FolderSimple, Eye, EyeSlash, ImageSquare, ArrowsOut as Expand, ArrowsIn as Collapse } from "@phosphor-icons/react"
 import { useParams } from 'next/navigation'
 import Image from 'next/image'
 import { transformGalleryResponse } from '@/lib/gallery/transform'
@@ -75,6 +76,11 @@ const tabs = [
 export default function GalleryWorkspacePage() {
   const { id } = useParams<{ id: string }>()
   const [activeTab, setActiveTab] = useState<string>('photos')
+  const [activeCollectionId, setActiveCollectionId] = useState<string>('__all__')
+  const [thumbnailSize, setThumbnailSize] = useState<'compact' | 'comfortable' | 'large'>('comfortable')
+  const [thumbnailFit, setThumbnailFit] = useState<'cover' | 'contain'>('cover')
+  const [focusMode, setFocusMode] = useState(false)
+  const [uploadTrigger, setUploadTrigger] = useState(0)
   const [portfolioMode, setPortfolioMode] = useState<'none' | 'all' | 'selected'>('none')
   const [gallery, setGallery] = useState<GalleryData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -93,7 +99,18 @@ export default function GalleryWorkspacePage() {
   const [showCollectionPicker, setShowCollectionPicker] = useState(false)
   const [moveDestination, setMoveDestination] = useState<string | null>(null)
   const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const savedSize = window.localStorage.getItem('gallery-thumbnail-size')
+    if (savedSize === 'compact' || savedSize === 'comfortable' || savedSize === 'large') setThumbnailSize(savedSize)
+  }, [])
+
+  useEffect(() => {
+    if (!focusMode) return
+    const handleEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setFocusMode(false) }
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [focusMode])
 
   const refreshGallery = useCallback(async () => {
     const response = await fetch(`/api/galleries/${id}`, { cache: 'no-store' })
@@ -530,11 +547,10 @@ export default function GalleryWorkspacePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg)]">
-      <main className="p-4 md:p-6 lg:p-8">
-        <div className="os-shell">
+    <div className={cn('min-h-screen bg-background', focusMode && 'fixed inset-0 z-40 overflow-y-auto')}>
+      <main className="p-3 sm:p-4 md:p-5 lg:p-6">
           {/* HEADER */}
-          <header className="mb-6">
+          {!focusMode && <header className="mb-4">
             <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
               <div>
                 <p className="ui-eyebrow">Gallery Tools</p>
@@ -558,7 +574,7 @@ export default function GalleryWorkspacePage() {
                 )}
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={() => setUploadTrigger((trigger) => trigger + 1)}
                   disabled={false}
                   className="gallery-btn gallery-btn-primary"
                 >
@@ -579,14 +595,14 @@ export default function GalleryWorkspacePage() {
                 </span>
               </div>
             </div>
-          </header>
+          </header>}
 
           {/* TABS */}
-          <GalleryTopNav
+          {!focusMode && <GalleryTopNav
             tabs={tabs}
             activeTab={activeTab}
             onTabChange={setActiveTab}
-          />
+          />}
 
           {/* ERROR ALERT */}
           {error && (
@@ -604,15 +620,28 @@ export default function GalleryWorkspacePage() {
           )}
 
           {/* TAB CONTENT */}
-          <div className="mt-6">
+          <div className={cn(focusMode ? 'mt-0' : 'mt-4')}>
             {/* PHOTOS TAB */}
             {activeTab === 'photos' && (
-              <section className="os-reveal space-y-6">
-                <PhotoUploader 
-                  galleryId={id} 
+              <section className="os-reveal space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm font-medium">{gallery.photos.length} media items</span>
+                  {focusMode && <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setUploadTrigger((trigger) => trigger + 1)} className="inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm text-foreground hover:bg-muted" aria-label="Upload gallery media">
+                      <Upload className="h-4 w-4" />Upload
+                    </button>
+                    <button type="button" onClick={() => setFocusMode(false)} className="inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm text-foreground hover:bg-muted" aria-label="Exit media focus mode">
+                      <Collapse className="h-4 w-4" />Exit focus
+                    </button>
+                  </div>}
+                </div>
+                <PhotoUploader
+                  galleryId={id}
                   onUploadComplete={() => {
                     refreshGallery()
                   }}
+                  triggerUpload={uploadTrigger}
+                  compact={focusMode}
                 />
 
                 {/* COMPACT BULK-ACTION TOOLBAR */}
@@ -763,16 +792,52 @@ export default function GalleryWorkspacePage() {
                 )}
 
                 {/* PHOTOS GRID */}
-                <div className="ui-card p-4 space-y-3">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <section className="space-y-3">
+                  <div className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <h2 className="text-lg font-semibold">Photos & Videos</h2>
-                      <p className="text-xs text-[var(--color-text-muted)]">Select the images you want to feature on your public portfolio.</p>
+                      <h2 className="text-base font-semibold">Photos & Videos</h2>
+                      <p className="text-xs text-[var(--color-text-muted)]">Select images to feature on your public portfolio.</p>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
+                      <label className="sr-only" htmlFor="gallery-thumbnail-size">Thumbnail size</label>
+                      <SelectCompat
+                        id="gallery-thumbnail-size"
+                        value={thumbnailSize}
+                        onChange={(event) => {
+                          const size = event.target.value as typeof thumbnailSize
+                          setThumbnailSize(size)
+                          window.localStorage.setItem('gallery-thumbnail-size', size)
+                        }}
+                        className="gallery-input h-9 w-auto text-sm"
+                        aria-label="Thumbnail size"
+                      >
+                        <option value="compact">Compact thumbnails</option>
+                        <option value="comfortable">Medium thumbnails</option>
+                        <option value="large">Large thumbnails</option>
+                      </SelectCompat>
+                      <button
+                        type="button"
+                        onClick={() => setFocusMode((enabled) => !enabled)}
+                        className="inline-flex h-9 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={focusMode ? 'Exit media focus mode' : 'Enter media focus mode'}
+                        title={focusMode ? 'Exit focus mode (Esc)' : 'Focus on media'}
+                      >
+                        {focusMode ? <Collapse className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
+                        <span className="hidden sm:inline">{focusMode ? 'Exit focus' : 'Focus'}</span>
+                      </button>
+                      <SelectCompat
+                        value={thumbnailFit}
+                        onChange={(event) => setThumbnailFit(event.target.value as typeof thumbnailFit)}
+                        className="gallery-input h-9 w-auto text-sm"
+                        aria-label="Thumbnail crop"
+                      >
+                        <option value="cover">Fill frame</option>
+                        <option value="contain">Fit full image</option>
+                      </SelectCompat>
                       <SelectCompat
                         value={photoFilter}
                         onChange={(e) => setPhotoFilter(e.target.value as typeof photoFilter)}
+                        aria-label="Filter gallery media"
                         className="gallery-input text-sm py-2"
                       >
                         <option value="all">All media</option>
@@ -823,12 +888,31 @@ export default function GalleryWorkspacePage() {
                   </div>
 
                   {photoGroups.length > 0 ? (
-                    <div className="space-y-7">
-                      {photoGroups.map((group) => (
-                        <section key={group.id} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'move' }} onDrop={(event) => { event.preventDefault(); const photoId = event.dataTransfer.getData('text/plain') || draggedPhotoId; if (photoId) void handleDropPhotoIntoCollection(photoId, group.id === '__unassigned__' ? null : group.id) }} className={cn('rounded-xl border p-3 transition-colors sm:p-4', draggedPhotoId ? 'border-dashed border-[var(--color-accent)]/60 bg-[var(--color-accent-soft)]/20' : 'border-[var(--color-border-subtle)]')}>
-                          <div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">{group.title}</h3><p className="text-xs text-[var(--color-text-muted)]">{group.photos.length} {group.photos.length === 1 ? 'item' : 'items'} · Drop images here to move them</p></div>{draggedPhotoId && <span className="text-xs text-[var(--color-accent)]">Drop to move</span>}</div>
+                    <div className="space-y-5">
+                      <nav aria-label="Gallery sets" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/60 pb-3">
+                        <button type="button" onClick={() => setActiveCollectionId('__all__')} aria-pressed={activeCollectionId === '__all__'} className={cn('text-sm transition-colors', activeCollectionId === '__all__' ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground')}>All media</button>
+                        {photoGroups.map((group) => <div key={group.id} className="flex items-center gap-1">
+                          <button type="button" onClick={() => setActiveCollectionId(group.id)} aria-pressed={activeCollectionId === group.id} className={cn('text-sm transition-colors', activeCollectionId === group.id ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground')}>{group.title}<span className="ml-1.5 text-xs text-muted-foreground">{group.photos.length}</span></button>
+                          {group.id !== '__unassigned__' && <>
+                            <button type="button" onClick={() => { setEditingCollectionId(group.id); setEditingCollectionTitle(group.title) }} aria-label={`Rename ${group.title}`} title={`Rename ${group.title}`} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"><PencilSimple className="h-3.5 w-3.5" /></button>
+                            <button type="button" onClick={() => { const collection = gallery.collections.find((item) => item.id === group.id); if (collection) void handleDeleteCollection(collection.id, collection.title) }} aria-label={`Delete ${group.title}`} title={`Delete ${group.title}`} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                          </>}
+                        </div>)}
+                        <div className="ml-auto flex min-w-0 items-center gap-2">
+                          <input id="new-collection-input" value={collectionTitle} onChange={(event) => setCollectionTitle(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void handleCreateCollection() }} placeholder="New set" aria-label="New set name" className="gallery-input h-9 w-32 sm:w-40" />
+                          <button type="button" onClick={() => void handleCreateCollection()} disabled={creatingCollection || !collectionTitle.trim()} aria-label="Create set" title="Create set" className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-40"><Plus className="h-4 w-4" /></button>
+                        </div>
+                      </nav>
+                      {photoGroups.filter((group) => activeCollectionId === '__all__' || group.id === activeCollectionId).map((group) => (
+                        <section key={group.id} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'move' }} onDrop={(event) => { event.preventDefault(); const photoId = event.dataTransfer.getData('text/plain') || draggedPhotoId; if (photoId) void handleDropPhotoIntoCollection(photoId, group.id === '__unassigned__' ? null : group.id) }} className={cn('border-b border-border/40 pb-4 transition-colors', draggedPhotoId && 'border-dashed border-primary/60')}>
+                          <div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="text-sm font-medium">{group.title}</h3><p className="text-xs text-[var(--color-text-muted)]">{group.photos.length} {group.photos.length === 1 ? 'item' : 'items'} · Drop media here to move</p></div>{draggedPhotoId && <span className="text-xs text-[var(--color-accent)]">Drop to move</span>}</div>
                           {group.photos.length > 0 ? (
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+                    <div className={cn(
+                      'admin-media-grid grid',
+                      thumbnailSize === 'compact' && 'grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 2xl:grid-cols-12',
+                      thumbnailSize === 'comfortable' && 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8',
+                      thumbnailSize === 'large' && 'grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6',
+                    )}>
                       {group.photos.map((photo) => {
                         const mediaType = getMediaType(photo)
                         
@@ -845,10 +929,8 @@ export default function GalleryWorkspacePage() {
                             }}
                             onDragEnd={() => setDraggedPhotoId(null)}
                             className={cn(
-                              'group relative aspect-square overflow-hidden rounded-lg border transition-colors',
-                              isSelected
-                                ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] ring-2 ring-[var(--color-accent)] ring-offset-2 ring-offset-[var(--color-bg)]'
-                                : 'border-[var(--color-border-subtle)] bg-[var(--color-bg-soft)] hover:border-[var(--color-accent)]'
+                              'group relative aspect-square overflow-hidden rounded-sm transition-colors',
+                              isSelected && 'ring-2 ring-[var(--color-accent)] ring-offset-2 ring-offset-[var(--color-bg)]'
                             )}
                           >
                             {/* Small, neutral selector: nothing is selected until the user clicks it. */}
@@ -903,7 +985,7 @@ export default function GalleryWorkspacePage() {
                                 alt={photo.filename}
                                 fill
                                 unoptimized
-                                className={`object-cover transition duration-300 ${selectedPhotos.has(photo.id) ? 'brightness-75' : 'group-hover:brightness-90'}`}
+                                className={`${thumbnailFit === 'cover' ? 'object-cover' : 'object-contain bg-black/90'} transition duration-300 ${selectedPhotos.has(photo.id) ? 'brightness-75' : 'group-hover:brightness-90'}`}
                                 onError={(e) => {
                                   const target = e.target as HTMLImageElement
                                   target.src = '/og-image.svg'
@@ -936,7 +1018,7 @@ export default function GalleryWorkspacePage() {
                   ) : (
                     <div className="py-12 text-center"><p className="text-sm text-[var(--color-text-muted)]">No media matches the current filter.</p></div>
                   )}
-                </div>
+                </section>
 
                 {previewPhoto && (
                   <div
@@ -951,94 +1033,39 @@ export default function GalleryWorkspacePage() {
                       <div className="flex shrink-0 items-center justify-between gap-3 pb-3 text-white">
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium">{previewPhoto.filename}</p>
-                          <p className="text-xs text-white/60">{Math.max(0, previewIndex) + 1} of {filteredPhotos.length} · {isPortfolioIncluded(previewPhoto) ? 'Selected for portfolio' : 'Not selected'}</p>
+                          <p className="text-xs text-white/60">{Math.max(0, previewIndex) + 1} of {filteredPhotos.length}</p>
                         </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => void handlePortfolioToggle(previewPhoto)}
-                            className={cn('rounded-full px-3 py-2 text-xs font-semibold transition', isPortfolioIncluded(previewPhoto) ? 'bg-[var(--color-accent)] text-white' : 'bg-white/15 text-white hover:bg-white/25')}
-                          >
-                            <span className="inline-flex items-center gap-1.5">{isPortfolioIncluded(previewPhoto) && <Check className="h-3.5 w-3.5" />}{isPortfolioIncluded(previewPhoto) ? 'In portfolio' : 'Add to portfolio'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleToggleHidden(previewPhoto.id, previewPhoto.isHidden)}
-                            className="rounded-full bg-white/15 px-3 py-2 text-xs text-white hover:bg-white/25"
-                          >
-                            {previewPhoto.isHidden ? 'Show in gallery' : 'Hide from gallery'}
-                          </button>
-                          <button type="button" onClick={() => setPreviewPhotoId(null)} aria-label="Close preview" className="rounded-full bg-white/15 p-2 text-white hover:bg-white/25">
-                            <X className="h-5 w-5" />
-                          </button>
-                        </div>
+                        <button type="button" onClick={() => setPreviewPhotoId(null)} aria-label="Close preview" className="min-h-10 min-w-10 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                          <X className="h-5 w-5" />
+                        </button>
                       </div>
-                      <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-black/40">
-                        {getMediaType(previewPhoto) === 'video' ? (
-                          <video
-                            key={previewPhoto.id}
-                            src={previewPhoto.displayUrl || previewPhoto.originalUrl}
-                            poster={previewPhoto.thumbnailUrl || undefined}
-                            controls
-                            autoPlay
-                            className="h-full w-full object-contain"
-                          />
-                        ) : (
-                          <Image
-                            src={previewPhoto.displayUrl || previewPhoto.originalUrl || previewPhoto.thumbnailUrl || '/og-image.svg'}
-                            alt={previewPhoto.filename}
-                            fill
-                            unoptimized
-                            priority
-                            sizes="100vw"
-                            className="object-contain"
-                          />
-                        )}
+                      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
+                        <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-black/40">
+                          {getMediaType(previewPhoto) === 'video' ? (
+                            <video key={previewPhoto.id} src={previewPhoto.displayUrl || previewPhoto.originalUrl} poster={previewPhoto.thumbnailUrl || undefined} controls className="h-full w-full object-contain" />
+                          ) : (
+                            <Image src={previewPhoto.displayUrl || previewPhoto.originalUrl || previewPhoto.thumbnailUrl || '/og-image.svg'} alt={previewPhoto.filename} fill unoptimized priority sizes="100vw" className="object-contain" />
+                          )}
+                        </div>
+                        <aside aria-label="Media details and actions" className="flex shrink-0 flex-col gap-3 overflow-y-auto rounded-xl border border-white/15 bg-white/5 p-4 text-white lg:w-72">
+                          <div><p className="text-xs font-medium uppercase tracking-wide text-white/60">Media details</p><p className="mt-1 break-all text-sm">{previewPhoto.filename}</p><p className="mt-2 text-sm text-white/70">{isPortfolioIncluded(previewPhoto) ? 'Included in portfolio' : 'Not included in portfolio'}</p><p className="text-sm text-white/70">{previewPhoto.isHidden ? 'Hidden from gallery' : 'Visible in gallery'}</p><p className="text-sm text-white/70">{previewPhoto.createdAt ? new Date(previewPhoto.createdAt).toLocaleDateString('en-KE') : ''}</p></div>
+                          <Button type="button" variant={isPortfolioIncluded(previewPhoto) ? 'secondary' : 'primary'} className="min-h-11 justify-start" onClick={() => void handlePortfolioToggle(previewPhoto)}>{isPortfolioIncluded(previewPhoto) && <Check className="h-4 w-4" />}{isPortfolioIncluded(previewPhoto) ? 'Remove from portfolio' : 'Add to portfolio'}</Button>
+                          <Button type="button" variant="secondary" className="min-h-11 justify-start" onClick={() => void handleToggleHidden(previewPhoto.id, previewPhoto.isHidden)}>{previewPhoto.isHidden ? 'Show in gallery' : 'Hide from gallery'}</Button>
+                        </aside>
                       </div>
                       <div className="flex shrink-0 items-center justify-between pt-3 text-white">
-                        <button type="button" onClick={() => goToPreview(-1)} disabled={filteredPhotos.length < 2} className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm hover:bg-white/25 disabled:opacity-40">
-                          <CaretLeft className="h-4 w-4" /> Previous
-                        </button>
-                        <span className="text-xs text-white/60">Use ← → to navigate · Esc to close</span>
-                        <button type="button" onClick={() => goToPreview(1)} disabled={filteredPhotos.length < 2} className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm hover:bg-white/25 disabled:opacity-40">
-                          Next <CaretRight className="h-4 w-4" />
-                        </button>
+                        <Button type="button" variant="secondary" className="min-h-11" onClick={() => goToPreview(-1)} disabled={filteredPhotos.length < 2}><CaretLeft className="h-4 w-4" />Previous</Button>
+                        <span className="hidden text-xs text-white/60 sm:inline">Use arrow keys to navigate · Escape to close</span>
+                        <Button type="button" variant="secondary" className="min-h-11" onClick={() => goToPreview(1)} disabled={filteredPhotos.length < 2}>Next<CaretRight className="h-4 w-4" /></Button>
                       </div>
                     </div>
                   </div>
                 )}
 
-                {/* SET MANAGEMENT */}
-                <div className="ui-card space-y-4 p-6">
-                  <div>
-                    <h2 className="text-lg font-semibold">Manage sets</h2>
-                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">Create, rename or remove sets. Removing a set sends its photos to Unassigned.</p>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <input
-                      id="new-collection-input"
-                      value={collectionTitle}
-                      onChange={(event) => setCollectionTitle(event.target.value)}
-                      onKeyDown={(event) => { if (event.key === 'Enter') void handleCreateCollection() }}
-                      placeholder="New set name, e.g. Ceremony"
-                      aria-label="New set name"
-                      className="gallery-input min-w-0 flex-1"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleCreateCollection()}
-                      disabled={creatingCollection || !collectionTitle.trim()}
-                      className="gallery-btn gallery-btn-secondary shrink-0"
-                    >
-                      {creatingCollection ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                      <span className="hidden sm:inline">Add set</span>
-                    </button>
-                  </div>
-
-                  {gallery.collections.length > 0 ? (
-                    <div className="divide-y divide-[var(--color-border-subtle)]">
-                      {gallery.collections.map((collection) => (
+                {/* Compact set management */}
+                {!focusMode && gallery.collections.length > 0 && (
+                    <div className="divide-y divide-border/50">
+                      {gallery.collections.map((collection) => editingCollectionId === collection.id && (
                         <div key={collection.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
                           {editingCollectionId === collection.id ? (
                             <>
@@ -1077,10 +1104,7 @@ export default function GalleryWorkspacePage() {
                         </div>
                       ))}
                     </div>
-                  ) : (
-                    <p className="rounded-lg border border-dashed border-[var(--color-border-subtle)] p-4 text-sm text-[var(--color-text-muted)]">No sets yet. Create your first set above.</p>
-                  )}
-                </div>
+                )}
               </section>
             )}
 
@@ -1099,7 +1123,6 @@ export default function GalleryWorkspacePage() {
               <GalleryActivityTab galleryId={id} />
             )}
           </div>
-        </div>
       </main>
     </div>
   )

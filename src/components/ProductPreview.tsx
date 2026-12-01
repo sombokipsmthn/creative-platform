@@ -1,220 +1,100 @@
 "use client";
 
-import { Users, FileText, Camera, Wallet, FolderSimple as FolderKanban, CheckCircle as CheckCircle2, Clock, WarningCircle as AlertCircle, DotsThree as MoreHorizontal, MagnifyingGlass as Search, Funnel as Filter, Plus, Gear as Settings, CaretDown as ChevronDown, CaretRight as ChevronRight, Envelope as Mail, Phone, MapPin, CurrencyDollar as DollarSign, Image as ImageIcon, SquaresFour as LayoutDashboard } from "@phosphor-icons/react";
+import Image from "next/image";
+import { useEffect, useState } from "react";
+import { useReducedMotion } from "framer-motion";
+import { ArrowRight, CheckCircle as CheckCircle2, FileText, FolderSimple as FolderKanban, Image as ImageIcon, Play, Users } from "@phosphor-icons/react";
 
-interface Project {
-  id: string;
-  name: string;
-  client: string;
-  status: "active" | "review" | "delivered" | "archived";
-  progress: number;
-  dueDate: string;
-  thumbnail?: string;
-}
+const workflow = [
+  { title: "Quote", label: "Quote accepted", icon: FileText, project: "North Coast Brand Story", detail: "Production estimate · Sample only", status: "Accepted" },
+  { title: "Project", label: "Production in progress", icon: FolderKanban, project: "North Coast Brand Story", detail: "Client brief, timeline, and delivery in one place", status: "In production" },
+  { title: "Client gallery", label: "Gallery delivered", icon: ImageIcon, project: "North Coast Brand Story", detail: "Private client delivery · Sample gallery", status: "Published" },
+] as const;
 
-interface Client {
-  id: string;
-  name: string;
-  email: string;
-  company: string;
-  avatar?: string;
-  projectCount: number;
-  lastContact: string;
-}
-
-const mockProjects: Project[] = [
-  { id: "1", name: "Brand Identity System", client: "Acme Corp", status: "active", progress: 65, dueDate: "2026-11-15" },
-  { id: "2", name: "Product Photography", client: "TechStart Inc", status: "review", progress: 90, dueDate: "2026-10-28" },
-  { id: "3", name: "Documentary Series", client: "GreenEarth NGO", status: "delivered", progress: 100, dueDate: "2026-10-10" },
-  { id: "4", name: "Social Media Campaign", client: "FashionForward", status: "active", progress: 30, dueDate: "2026-12-01" },
-  { id: "5", name: "Website Redesign", client: "HealthPlus", status: "archived", progress: 100, dueDate: "2026-09-20" },
+const projects = [
+  { id: "sample-01", name: "North Coast Brand Story", client: "Sample Studio Client", status: "In production", due: "12 Dec", cover: "/sample-landscape-1-thumb.svg" },
+  { id: "sample-02", name: "Portrait Collection", client: "Sample Studio Client", status: "In review", due: "18 Dec", cover: "/sample-portrait-1-thumb.svg" },
+  { id: "sample-03", name: "Field Notes · Documentary", client: "Sample Studio Client", status: "Delivered", due: "28 Nov", cover: "/sample-landscape-2-thumb.svg" },
 ];
-
-const mockClients: Client[] = [
-  { id: "1", name: "Sarah Chen", email: "sarah@acmecorp.com", company: "Acme Corp", projectCount: 3, lastContact: "2 days ago" },
-  { id: "2", name: "Marcus Johnson", email: "marcus@techstart.io", company: "TechStart Inc", projectCount: 1, lastContact: "1 week ago" },
-  { id: "3", name: "Priya Patel", email: "priya@greenearth.org", company: "GreenEarth NGO", projectCount: 2, lastContact: "3 weeks ago" },
-  { id: "4", name: "David Kim", email: "david@fashionforward.com", company: "FashionForward", projectCount: 1, lastContact: "5 days ago" },
-];
-
-const statusConfig = {
-  active: { label: "Active", color: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400", icon: CheckCircle2 },
-  review: { label: "In Review", color: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400", icon: Clock },
-  delivered: { label: "Delivered", color: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400", icon: CheckCircle2 },
-  archived: { label: "Archived", color: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-400", icon: AlertCircle },
-};
 
 export default function ProductPreview({ className = "" }: { className?: string }) {
+  const [activeStep, setActiveStep] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (!playing || prefersReducedMotion) return;
+    const timer = window.setInterval(() => setActiveStep((step) => (step + 1) % workflow.length), 3200);
+    return () => window.clearInterval(timer);
+  }, [playing, prefersReducedMotion]);
+
+  function selectStep(index: number) {
+    setActiveStep(index);
+    setPlaying(false);
+  }
+
+  const step = workflow[activeStep];
+  const StepIcon = step.icon;
+
   return (
-    <div className={`relative overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 ${className}`} role="img" aria-label="KIPSMTHN platform interface preview showing project dashboard, client management, and gallery delivery workflows">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between border-b border-slate-200/50 dark:border-zinc-800/50 px-4 py-3 bg-slate-50/50 dark:bg-zinc-900/50">
+    <section className={`overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl ${className}`} aria-label="KIPSMTHN product preview">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-3 sm:px-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white font-bold text-sm">
-            K
-          </div>
-          <span className="font-semibold text-slate-900 dark:text-white">Workspace</span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground" aria-hidden="true">K</span>
+          <div><p className="text-sm font-semibold">KIPSMTHN</p><p className="text-xs text-muted-foreground">Creator workspace · sample data</p></div>
         </div>
-        <div className="flex items-center gap-2">
-          <button className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 transition-colors" aria-label="Search">
-            <Search className="h-4 w-4" />
-          </button>
-          <button className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 transition-colors" aria-label="Filter">
-            <Filter className="h-4 w-4" />
-          </button>
-          <button className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-white hover:bg-primary/90 transition-colors" aria-label="Create new">
-            <Plus className="h-4 w-4" />
-          </button>
-        </div>
+        <span className="rounded-full border border-border bg-background px-3 py-1 text-xs text-muted-foreground">Illustrative product capture</span>
       </div>
 
-      {/* Main Content Area */}
-      <div className="flex h-[420px]">
-        {/* Sidebar */}
-        <aside className="w-56 border-r border-slate-200/50 dark:border-zinc-800/50 bg-slate-50/30 dark:bg-zinc-900/30 flex flex-col">
-          <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Main navigation">
+      <div className="grid min-h-[330px] grid-cols-1 sm:min-h-[390px] sm:grid-cols-[190px_minmax(0,1fr)] lg:min-h-[440px]">
+        <aside className="hidden border-r border-border bg-muted/20 p-3 sm:block" aria-label="Workspace sections">
+          <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Workspace</p>
+          <ul className="space-y-1 text-sm">
             {[
-              { href: "#", label: "Dashboard", icon: LayoutDashboard, active: true },
-              { href: "#", label: "Projects", icon: FolderKanban, active: false },
-              { href: "#", label: "Clients", icon: Users, active: false },
-              { href: "#", label: "Quotes", icon: FileText, active: false },
-              { href: "#", label: "Invoices", icon: Wallet, active: false },
-              { href: "#", label: "Galleries", icon: Camera, active: false },
-            ].map((item, index) => (
-              <button
-                key={item.label}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                  item.active
-                    ? "bg-primary text-white"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
-                }`}
-                aria-current={item.active ? "page" : undefined}
-              >
-                <item.icon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </nav>
-          <div className="p-3 border-t border-slate-200/50 dark:border-zinc-800/50">
-            <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors">
-              <Settings className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-              <span>Settings</span>
-            </button>
-          </div>
+              { label: "Command Center", icon: Users }, { label: "Projects", icon: FolderKanban }, { label: "Clients", icon: Users }, { label: "Quotes", icon: FileText }, { label: "Galleries", icon: ImageIcon },
+            ].map((item, index) => {
+              const ItemIcon = item.icon;
+              return <li key={item.label} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 ${index === (activeStep === 2 ? 4 : activeStep === 0 ? 3 : 1) ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground"}`}><ItemIcon className="h-4 w-4" aria-hidden="true" />{item.label}</li>;
+            })}
+          </ul>
+          <p className="mt-5 border-t border-border px-3 pt-4 text-xs leading-5 text-muted-foreground">Fictional client and project records for demonstration.</p>
         </aside>
 
-        {/* Main Panel - Projects View */}
-        <main className="flex-1 flex flex-col overflow-hidden">
-          {/* Panel Header */}
-          <div className="flex items-center justify-between border-b border-slate-200/50 dark:border-zinc-800/50 px-5 py-4 bg-white dark:bg-zinc-950">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Projects</h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">Manage and track all your creative projects</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <select className="h-9 px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white text-slate-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-white appearance-none" aria-label="Sort projects">
-                <option>Recent first</option>
-                <option>Oldest first</option>
-                <option>Progress</option>
-                <option>Due date</option>
-              </select>
-              <button className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 transition-colors" aria-label="View options">
-                <MoreHorizontal className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
+        <div className="flex min-w-0 flex-col">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
+            <div className="min-w-0"><h2 className="truncate text-lg font-semibold">{activeStep === 2 ? "Client gallery" : activeStep === 0 ? "Quotes" : "Projects"}</h2><p className="text-xs text-muted-foreground">{step.detail}</p></div>
+            <span className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground"><StepIcon className="h-4 w-4 text-primary" aria-hidden="true" />{step.label}</span>
+          </header>
 
-          {/* Projects Table */}
-          <div className="flex-1 overflow-auto p-4">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm" role="table">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-zinc-800">
-                    <th className="text-left py-3 px-3 font-medium text-slate-500 dark:text-zinc-400">Project</th>
-                    <th className="text-left py-3 px-3 font-medium text-slate-500 dark:text-zinc-400 hidden md:table-cell">Client</th>
-                    <th className="text-left py-3 px-3 font-medium text-slate-500 dark:text-zinc-400 hidden lg:table-cell">Status</th>
-                    <th className="text-left py-3 px-3 font-medium text-slate-500 dark:text-zinc-400 hidden lg:table-cell">Progress</th>
-                    <th className="text-left py-3 px-3 font-medium text-slate-500 dark:text-zinc-400 hidden xl:table-cell">Due</th>
-                    <th className="text-right py-3 px-3 font-medium text-slate-500 dark:text-zinc-400">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/50">
-                  {mockProjects.map((project, index) => {
-                    const config = statusConfig[project.status];
-                    const StatusIcon = config.icon;
-                    return (
-                      <tr key={project.id} className="transition-colors hover:bg-slate-50/50 dark:hover:bg-zinc-900/50">
-                        <td className="py-3 px-3">
-                          <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-lg bg-slate-100 dark:bg-zinc-800 flex items-center justify-center overflow-hidden">
-                              <ImageIcon className="h-5 w-5 text-slate-400 dark:text-zinc-500" aria-hidden="true" />
-                            </div>
-                            <div>
-                              <p className="font-medium text-slate-900 dark:text-white truncate max-w-[200px]">{project.name}</p>
-                              <p className="text-xs text-slate-500 dark:text-zinc-400">#{project.id} · Creative Project</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 hidden md:table-cell">
-                          <p className="font-medium text-slate-700 dark:text-zinc-300">{project.client}</p>
-                        </td>
-                        <td className="py-3 px-3 hidden lg:table-cell">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${config.color}`}>
-                            <StatusIcon className="h-3 w-3" aria-hidden="true" />
-                            {config.label}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 hidden lg:table-cell">
-                          <div className="w-32">
-                            <div className="h-1.5 bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden">
-                              <div
-                                className="h-full bg-primary rounded-full transition-all duration-500"
-                                style={{ width: `${project.progress}%` }}
-                                role="progressbar"
-                                aria-valuenow={project.progress}
-                                aria-valuemin={0}
-                                aria-valuemax={100}
-                              />
-                            </div>
-                            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 text-right">{project.progress}%</p>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 hidden xl:table-cell text-slate-500 dark:text-zinc-400">
-                          {new Date(project.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                        </td>
-                        <td className="py-3 px-3 text-right">
-                          <button className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-300 transition-colors" aria-label={`View ${project.name} details`}>
-                            <ChevronRight className="h-4 w-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+          {activeStep < 2 ? (
+            <div className="flex-1 overflow-x-auto p-3 sm:p-5">
+              {activeStep === 0 && <div className="mb-4 grid gap-3 sm:grid-cols-3"><div className="rounded-xl border border-border bg-muted/20 p-3"><p className="text-xs text-muted-foreground">Quote</p><p className="mt-1 text-sm font-medium">{step.project}</p></div><div className="rounded-xl border border-border bg-muted/20 p-3"><p className="text-xs text-muted-foreground">Client</p><p className="mt-1 text-sm font-medium">Sample Studio Client</p></div><div className="rounded-xl border border-border bg-muted/20 p-3"><p className="text-xs text-muted-foreground">Status</p><p className="mt-1 text-sm font-medium">{step.status}</p></div></div>}
+              <div className="overflow-hidden rounded-xl border border-border">
+                <table className="w-full min-w-[520px] text-sm">
+                  <thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-3 font-medium sm:px-4">Project</th><th className="px-3 py-3 font-medium sm:px-4">Client</th><th className="px-3 py-3 font-medium sm:px-4">Status</th><th className="px-3 py-3 font-medium sm:px-4">Due</th></tr></thead>
+                  <tbody className="divide-y divide-border">{projects.map((project, index) => <tr key={project.id} className={`transition-colors ${index === activeStep ? "bg-primary/5" : "hover:bg-muted/30"}`}><td className="px-3 py-3 sm:px-4"><div className="flex items-center gap-3"><Image src={project.cover} alt="" width={44} height={36} sizes="44px" priority={index === 0} className="h-9 w-11 rounded-md border border-border object-cover" /><span className="max-w-56 truncate font-medium">{project.name}</span></div></td><td className="px-3 py-3 text-muted-foreground sm:px-4">{project.client}</td><td className="px-3 py-3 sm:px-4"><span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs"><CheckCircle2 className="h-3.5 w-3.5 text-primary" />{project.status}</span></td><td className="px-3 py-3 text-muted-foreground sm:px-4">{project.due}</td></tr>)}</tbody>
+                </table>
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">Sample workspace records · No controls here change real account data.</p>
             </div>
-          </div>
-        </main>
+          ) : (
+            <div className="grid flex-1 gap-4 p-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(180px,0.8fr)] sm:p-5">
+              <div className="relative min-h-52 overflow-hidden rounded-xl border border-border bg-muted sm:min-h-72"><Image src="/sample-landscape-1.svg" alt="Safe fictional sample image in a client gallery" fill priority sizes="(max-width: 640px) 100vw, 60vw" className="object-cover" /><span className="absolute bottom-3 left-3 rounded-full bg-background/90 px-3 py-1 text-xs text-foreground">Private client gallery · sample</span></div>
+              <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-muted/20 p-4"><div><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Delivered work</p><h3 className="mt-2 text-base font-semibold">{step.project}</h3><p className="mt-2 text-sm text-muted-foreground">A private review space for Sample Studio Client.</p></div><div className="space-y-2 border-t border-border pt-3 text-sm"><p className="flex items-center justify-between"><span className="text-muted-foreground">Gallery status</span><span className="font-medium">{step.status}</span></p><p className="flex items-center justify-between"><span className="text-muted-foreground">Access</span><span className="font-medium">Permission-controlled</span></p></div></div>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Illustrative Badge */}
-      <div className="absolute bottom-3 right-3 flex items-center gap-1.5 px-3 py-1.5 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-sm rounded-full border border-slate-200/50 dark:border-zinc-800/50 text-xs text-slate-500 dark:text-zinc-400">
-        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Info className="h-2.5 w-2.5" />
-        </span>
-        Illustrative preview — real screenshots coming soon
-      </div>
-    </div>
-  );
-}
-
-// Simple Info icon since it's not imported
-function Info({ className = "" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="10" />
-      <path d="M12 16v-4" />
-      <path d="M12 8h.01" />
-    </svg>
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/20 px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center gap-2" aria-label="Optional quote to project to gallery walkthrough">
+          {workflow.map((item, index) => <span key={item.title} className="flex items-center gap-2">
+            <button type="button" onClick={() => selectStep(index)} aria-pressed={activeStep === index} className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeStep === index ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-muted"}`}>{item.title}</button>
+            {index < workflow.length - 1 && <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />}
+          </span>)}
+        </div>
+        <div className="flex items-center gap-2"><button type="button" onClick={() => setPlaying((value) => !value)} disabled={Boolean(prefersReducedMotion)} aria-pressed={playing} aria-label={prefersReducedMotion ? "Walkthrough disabled by reduced motion preference" : playing ? "Pause walkthrough" : "Play walkthrough"} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-xs text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"><Play className="h-3.5 w-3.5" aria-hidden="true" />{prefersReducedMotion ? "Walkthrough paused" : playing ? "Pause walkthrough" : "Play walkthrough"}</button><span className="hidden text-xs text-muted-foreground md:inline">Fictional sample data</span></div>
+      </footer>
+    </section>
   );
 }

@@ -31,7 +31,7 @@ The product should feel like a coherent creative OS, not a collection of unrelat
 ## 3. Technical baseline
 
 - Framework: Next.js App Router, TypeScript, React.
-- TypeScript: `package.json` range `^5.8.2`; `package-lock.json` resolves `node_modules/typescript` to `5.9.3`. This does not independently verify a local installed version.
+- TypeScript and framework versions are recorded in `package.json` and `package-lock.json`. Verify the installed versions when checking a deployment.
 - Styling: Tailwind CSS and the existing shadcn/ui conventions.
 - Global design tokens: `src/app/globals.css`.
 - Shared UI primitives: `src/components/ui/`.

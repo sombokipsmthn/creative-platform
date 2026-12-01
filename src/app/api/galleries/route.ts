@@ -31,6 +31,7 @@ export async function GET(request: Request) {
         slug: galleries.slug,
         accessPin: galleries.accessPin,
         status: galleries.status,
+        portfolioPublishMode: galleries.portfolioPublishMode,
         coverPhotoId: galleries.coverPhotoId,
         publishedAt: galleries.publishedAt,
         createdAt: galleries.createdAt,

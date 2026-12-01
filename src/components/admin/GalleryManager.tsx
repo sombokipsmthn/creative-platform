@@ -22,6 +22,7 @@ interface GalleryItem {
   slug: string;
   access_pin: string | null;
   status: 'draft' | 'published';
+  portfolio_publish_mode: 'none' | 'all' | 'selected';
   allow_downloads: boolean;
   cover_url: string | null;
   photo_count: number;
@@ -167,6 +168,7 @@ export default function AdminGalleryManagerPage() {
           client_id: (gallery.clientId ?? gallery.client_id ?? null) as string | null,
           client_name: (gallery.clientName ?? gallery.client_name ?? null) as string | null,
           access_pin: (gallery.accessPin ?? gallery.access_pin ?? null) as string | null,
+          portfolio_publish_mode: (gallery.portfolioPublishMode ?? gallery.portfolio_publish_mode ?? 'none') as GalleryItem['portfolio_publish_mode'],
           allow_downloads: Boolean(gallery.allowDownloads ?? gallery.allow_downloads ?? true),
           cover_url: (gallery.coverUrl ?? gallery.cover_url ?? null) as string | null,
           photo_count: Number(gallery.photoCount ?? gallery.photo_count ?? 0),
@@ -321,6 +323,26 @@ export default function AdminGalleryManagerPage() {
     if (!pin) return;
     navigator.clipboard.writeText(pin);
     showToast('✓ PIN copied to clipboard!');
+  };
+
+  const toggleGalleryPortfolioVisibility = async (gallery: GalleryItem) => {
+    const nextMode = gallery.portfolio_publish_mode === 'all' ? 'none' : 'all';
+    setErrorMessage(null);
+    try {
+      const response = await fetch(`/api/galleries/${gallery.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: gallery.status, portfolioPublishMode: nextMode }),
+      });
+      const body = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) throw new Error(body?.error || 'Unable to update portfolio visibility.');
+      setGalleries((current) => current.map((item) => item.id === gallery.id
+        ? { ...item, portfolio_publish_mode: nextMode }
+        : item));
+      showToast(nextMode === 'all' ? `✓ ${gallery.title} added to your portfolio.` : `✓ ${gallery.title} removed from your portfolio.`);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to update portfolio visibility.');
+    }
   };
 
   // Filtered galleries based on search and filters
@@ -492,10 +514,12 @@ export default function AdminGalleryManagerPage() {
                     { id: 'gallery', header: 'Gallery', cell: (gallery) => <div className="flex items-center gap-3"><div className="relative h-10 w-14 overflow-hidden rounded-lg bg-muted">{gallery.cover_url && <Image src={gallery.cover_url} alt="" fill className="object-cover" unoptimized />}</div><div><p className="font-medium">{gallery.title}</p><p className="text-xs text-muted-foreground">{gallery.client_name || 'Individual Client'}</p></div></div>, accessor: (gallery) => gallery.title, sortable: true },
                     { id: 'photos', header: 'Photos', accessor: (gallery) => gallery.photo_count, align: 'right' },
                     { id: 'status', header: 'Status', cell: (gallery) => <span className="ui-badge">{gallery.status}</span>, accessor: (gallery) => gallery.status },
+                    { id: 'portfolio', header: 'Portfolio', cell: (gallery) => <Button type="button" size="sm" variant={gallery.portfolio_publish_mode === 'all' ? 'secondary' : 'outline'} aria-pressed={gallery.portfolio_publish_mode === 'all'} onClick={() => void toggleGalleryPortfolioVisibility(gallery)}>{gallery.portfolio_publish_mode === 'all' ? 'Visible' : 'Add gallery'}</Button> },
                     { id: 'updated', header: 'Updated', cell: (gallery) => new Date(gallery.last_activity_at || gallery.created_at).toLocaleDateString('en-KE'), accessor: (gallery) => gallery.last_activity_at || gallery.created_at, hideOnMobile: true },
                   ]}
                   rowActions={[
                     { label: 'Manage', onSelect: (gallery) => router.push(`/admin/galleries/${gallery.id}`) },
+                    { label: 'Toggle portfolio visibility', onSelect: (gallery) => void toggleGalleryPortfolioVisibility(gallery) },
                     { label: 'Copy share link', onSelect: (gallery) => copyShareLink(gallery.slug) },
                     { label: 'Delete', destructive: true, onSelect: (gallery) => void handleDeleteGallery(gallery.id, gallery.title) },
                   ]}
@@ -620,15 +644,20 @@ export default function AdminGalleryManagerPage() {
                           </div>
 
                           {/* Actions Bar */}
-                          <div className="grid grid-cols-2 gap-3 pt-2">
-                            <Button asChild variant="primary" className="rounded-xl shadow-sm"><Link href={`/admin/galleries/${gal.id}`}><Sliders className="w-3.5 h-3.5" />Manage</Link></Button>
-                            
-                            <div className="flex gap-2">
-                              <Button onClick={(e) => { e.preventDefault(); copyShareLink(gal.slug || gal.id); }} variant="secondary" className="flex-1 rounded-xl" title="Copy Client Link"><Copy className="w-3 h-3" />Link</Button>
-
-                              <Button onClick={(e) => { e.preventDefault(); handleDeleteGallery(gal.id, gal.title); }} variant="ghost" size="icon" className="text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Delete gallery"><Trash2 className="w-3.5 h-3.5" /></Button>
-                            </div>
+                          <div className="grid gap-2">
+                            <Button
+                              type="button"
+                              variant={gal.portfolio_publish_mode === 'all' ? 'secondary' : 'outline'}
+                              className="min-h-10 w-full"
+                              aria-pressed={gal.portfolio_publish_mode === 'all'}
+                              onClick={() => void toggleGalleryPortfolioVisibility(gal)}
+                            >
+                              <CheckCircle2 className="h-4 w-4" />
+                              {gal.portfolio_publish_mode === 'all' ? 'Visible in portfolio' : 'Add entire gallery to portfolio'}
+                            </Button>
+                            <Button asChild variant="primary" className="min-h-10 w-full"><Link href={`/admin/galleries/${gal.id}`}><Sliders className="h-4 w-4" />Manage gallery</Link></Button>
                           </div>
+
                         </div>
                       </div>
                     );

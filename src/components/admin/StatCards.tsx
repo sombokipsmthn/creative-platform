@@ -28,11 +28,11 @@ export default function StatCards({ stats, columns = 4 }: StatCardsProps) {
   };
 
   return (
-    <div className={`grid grid-cols-2 gap-4 ${colsClass}`}>
+    <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${colsClass}`}>
       {stats.map((stat) => (
         <div
           key={stat.label}
-          className="ui-stat-card min-h-[6.5rem]"
+          className="ui-stat-card min-h-[6rem] p-3.5 sm:p-4"
         >
           <p className={`ui-stat-label ${colorClasses[stat.color ?? 'default']}`}>
             {stat.label}

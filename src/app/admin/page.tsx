@@ -125,8 +125,8 @@ function eventHref(event: CalendarEvent) {
 // Components
 function Panel({ eyebrow, title, action, children, className = '' }: { eyebrow?: string; title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm ${className}`}>
-      <div className="flex items-center justify-between gap-4 border-b border-border px-5 py-4">
+    <section className={`min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-sm ${className}`}>
+      <div className="flex items-center justify-between gap-4 border-b border-border/70 px-4 py-3 sm:px-5">
         <div>
           {eyebrow && (
             <p className="text-[10px] font-sans font-semibold uppercase tracking-[0.2em] text-muted-foreground">

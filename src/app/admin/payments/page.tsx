@@ -93,9 +93,10 @@ export default function PaymentsPage() {
     catch (cause) { setFormError(cause instanceof Error ? cause.message : 'Payment could not be recorded.'); } finally { setSaving(false); }
   }
 
-  return <div className="ui-page"><div className="ui-shell">
+  return <main className="admin-data-page">
+    <div className="admin-data-page__content">
     <AdminPageHeader title="Payments" description="Track incoming payments, monitor outstanding balances and keep every client transaction organized." breadcrumb={{ label: 'Dashboard', href: '/admin' }} primaryAction={<Button type="button" onClick={openForm}><Plus className="mr-2 h-4 w-4" />Record payment</Button>} />
-    <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Payment summary">
       <Metric icon={<Wallet className="h-4 w-4" />} label="Received this month" values={currencies.map((currency) => money(summary?.receivedThisMonth?.[currency] ?? 0, currency))} />
       <Metric icon={<CreditCard className="h-4 w-4" />} label="Outstanding balance" values={currencies.map((currency) => money(summary?.outstandingByCurrency?.[currency] ?? 0, currency))} />
       <Metric icon={<CalendarDays className="h-4 w-4" />} label="Awaiting payment" values={[`${summary?.awaitingPayment ?? 0} invoice${summary?.awaitingPayment === 1 ? '' : 's'}`]} />
@@ -125,7 +126,7 @@ export default function PaymentsPage() {
       onClearAll={() => setFilters({ search: '', method: '', status: '', from: '', to: '' })}
       secondaryActions={[
         {
-          label: '',
+          label: 'Refresh payments',
           onClick: () => load(),
           variant: 'outline',
           size: 'sm',
@@ -137,7 +138,7 @@ export default function PaymentsPage() {
       resultLabel="Payments"
       loading={loading}
     />
-    <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 lg:flex-row lg:items-center">
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center" aria-label="Filter payments by date">
       <Label htmlFor="payments-from" className="sr-only">Payments from date</Label>
       <Input id="payments-from" type="date" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} className="w-auto" />
       <Label htmlFor="payments-to" className="sr-only">Payments to date</Label>

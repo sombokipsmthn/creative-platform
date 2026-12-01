@@ -262,10 +262,10 @@ export default function CreatorOnboardingModal({
   if (!user) {
     return (
       <div className="fixed inset-0 z-[99] flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-3xl border border-gray-200 bg-white p-8 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-950 dark:shadow-none">
-          <h1 className="text-2xl font-semibold text-gray-900">Sign in required</h1>
-          <p className="mt-3 text-sm text-gray-500">Please sign in to continue setting up your creator workspace.</p>
-          <button type="button" onClick={() => router.push("/sign-in")} className="mt-6 h-11 rounded-xl bg-primary px-5 text-sm font-medium text-white">Go to sign in</button>
+        <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 text-center text-card-foreground shadow-sm sm:p-8">
+          <h1 className="text-2xl font-semibold text-foreground">Sign in required</h1>
+          <p className="mt-3 text-sm text-muted-foreground">Please sign in to continue setting up your creator workspace.</p>
+          <button type="button" onClick={() => router.push("/sign-in")} className="mt-6 h-11 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground">Go to sign in</button>
         </div>
       </div>
     );
@@ -273,78 +273,81 @@ export default function CreatorOnboardingModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="fixed left-1/2 top-1/2 z-50 flex h-[92dvh] max-h-[900px] w-[96vw] max-w-[1120px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl p-0 sm:w-[96vw] md:w-[94vw] lg:w-[min(94vw,1120px)]">
-        <div className="flex h-full min-h-0 flex-col bg-[#FAFAFA] text-gray-900">
+      <DialogContent className="flex h-[min(92dvh,900px)] w-[96vw] max-w-[1120px] flex-col overflow-hidden rounded-xl border-border bg-background p-0 text-foreground sm:w-[min(96vw,1120px)] sm:rounded-2xl md:w-[94vw]">
+        <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <header className="sticky top-0 z-10 border-b border-gray-100 bg-white">
-              <div className="flex items-center justify-between px-6 py-5 sm:px-10 lg:px-12">
+            <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+              <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4 lg:px-8">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-sm font-bold text-white">K</div>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">K</div>
                   <span className="text-sm font-semibold">KIPSMTHN</span>
                 </div>
-                <span className="hidden text-sm text-gray-400 sm:block">Creator setup</span>
+                <div className="flex items-center gap-2">
+                  <span className="hidden text-sm text-muted-foreground sm:block">Creator setup</span>
+                  {currentStep < 4 && <Button type="button" variant="ghost" size="sm" onClick={dismissOnboarding} disabled={saving} className="min-h-10">Skip for now</Button>}
+                </div>
               </div>
             </header>
 
             <div className="grid min-w-0 grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)]">
-              <aside className="min-w-0 border-b border-gray-100 bg-white px-4 py-5 sm:px-6 sm:py-6 lg:border-b-0 lg:border-r lg:px-7 lg:py-8">
+              <aside className="min-w-0 border-b border-border bg-muted/20 px-4 py-4 sm:px-6 sm:py-5 lg:border-b-0 lg:border-r lg:px-6 lg:py-7">
                 <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">Setup</p>
-                <h1 className="mt-3 text-2xl font-semibold tracking-tight">Build your workspace.</h1>
-                <p className="mt-3 text-sm leading-6 text-gray-500">Complete the essentials first, then add the business details when you&apos;re ready.</p>
-                <div className="mt-10 space-y-2">
+                <h1 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">Build your workspace.</h1>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">Complete the essentials first, then add the business details when you&apos;re ready.</p>
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:mt-8 lg:grid-cols-1 lg:gap-1">
                   {STEPS.map((step) => (
-                    <div key={step.number} className={`flex items-center gap-3 rounded-2xl px-3 py-3 ${step.number === currentStep ? "bg-primary/10" : ""}`}>
-                      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-semibold ${step.number <= currentStep ? "bg-primary text-white" : "bg-gray-100 text-gray-400"}`}>
+                    <div key={step.number} aria-current={step.number === currentStep ? "step" : undefined} className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 lg:gap-3 lg:px-3 lg:py-2.5 ${step.number === currentStep ? "bg-primary/10" : ""}`}>
+                      <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${step.number <= currentStep ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
                         {step.number < currentStep ? <Check className="h-4 w-4" /> : step.number}
                       </div>
-                      <div>
-                        <p className={`text-sm font-medium ${step.number <= currentStep ? "text-gray-900" : "text-gray-400"}`}>{step.title}</p>
-                        <p className="mt-0.5 text-xs text-gray-400">{step.description}</p>
+                      <div className="min-w-0">
+                        <p className={`truncate text-xs font-medium sm:text-sm ${step.number <= currentStep ? "text-foreground" : "text-muted-foreground"}`}>{step.title}</p>
+                        <p className="mt-0.5 hidden text-xs text-muted-foreground lg:block">{step.description}</p>
                       </div>
                     </div>
                   ))}
                 </div>
               </aside>
 
-              <section className="min-w-0 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-8">
+              <section className="min-w-0 px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-7">
                 <div className="mx-auto max-w-2xl">
-                  <div className="mb-8">
+                  <div className="mb-5 sm:mb-7">
                     <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">Step {currentStep} of {STEPS.length}</p>
-                    <h2 className="mt-2 text-3xl font-semibold tracking-tight">{STEPS[currentStep - 1].title}</h2>
-                    <p className="mt-2 text-sm leading-6 text-gray-500">{STEPS[currentStep - 1].description}</p>
+                    <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{STEPS[currentStep - 1].title}</h2>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">{STEPS[currentStep - 1].description}</p>
                   </div>
-                  <div className="mb-8 flex gap-2">
+                  <div className="mb-5 flex gap-2 sm:mb-7" aria-label={`Progress: step ${currentStep} of ${STEPS.length}`}>
                     {STEPS.map((step) => (
-                      <div key={step.number} className={`h-1.5 flex-1 rounded-full ${step.number <= currentStep ? "bg-primary" : "bg-gray-200"}`} />
+                      <div key={step.number} className={`h-1.5 flex-1 rounded-full ${step.number <= currentStep ? "bg-primary" : "bg-muted"}`} />
                     ))}
                   </div>
 
-                  <form onSubmit={handleSubmit} className="rounded-3xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6 lg:p-8">
+                  <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-card p-4 shadow-sm sm:rounded-2xl sm:p-6 lg:p-7">
                     {currentStep === 1 && (
                       <div>
                         <div className="flex items-start gap-3 sm:items-center sm:gap-4">
                           <button type="button" onClick={() => fileInputRef.current?.click()} className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-primary/10" aria-label="Upload profile photo">
                             {avatarUrl ? <Image src={avatarUrl} alt="Your profile" fill unoptimized className="object-cover" /> : <ImagePlus className="mx-auto h-6 w-6 text-primary" />}
-                            <span className="absolute inset-x-0 bottom-0 bg-black/60 py-1 text-[9px] font-medium text-white opacity-0 transition group-hover:opacity-100">Change photo</span>
+                            <span className="absolute inset-x-0 bottom-0 bg-black/60 py-1 text-[9px] font-medium text-primary-foreground opacity-0 transition group-hover:opacity-100">Change photo</span>
                           </button>
                           <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void chooseAvatar(file); event.target.value = ""; }} />
                           <div className="min-w-0">
                             <p className="text-sm font-medium">Profile image</p>
-                            <p className="mt-1 text-xs leading-5 text-gray-500">Upload your own photo. It is automatically cropped square and saved to your creator profile.</p>
+                            <p className="mt-1 text-xs leading-5 text-muted-foreground">Upload your own photo. It is automatically cropped square and saved to your creator profile.</p>
                             <div className="mt-2 flex gap-2">
-                              {avatarUrl && <button type="button" onClick={() => setAvatarUrl(null)} className="inline-flex items-center gap-1 text-xs font-medium text-gray-400 hover:text-gray-700"><X className="h-3 w-3" />Remove</button>}
-                              {avatarBusy && <span className="inline-flex items-center gap-1 text-xs text-gray-400"><Loader2 className="h-3 w-3 animate-spin" />Editing...</span>}
+                              {avatarUrl && <button type="button" onClick={() => setAvatarUrl(null)} className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"><X className="h-3 w-3" />Remove</button>}
+                              {avatarBusy && <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />Editing...</span>}
                             </div>
                           </div>
                         </div>
 
-                        <div className="mt-8"><label htmlFor="name" className="text-sm font-medium">Display name</label><Input id="name" type="text" value={profile.name} onChange={(e) => updateProfile("name", e.target.value)} placeholder="Your name" className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/20" /></div>
+                        <div className="mt-8"><label htmlFor="name" className="text-sm font-medium">Display name</label><Input id="name" type="text" value={profile.name} onChange={(e) => updateProfile("name", e.target.value)} placeholder="Your name" className="mt-2 h-12 w-full rounded-xl border border-border px-4 text-sm outline-none focus:border-ring focus:ring-4 focus:ring-ring/30" /></div>
 
-                        <div className="mt-5"><label htmlFor="handle" className="text-sm font-medium">Username</label><div className="relative mt-2"><span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-400">@</span><Input id="handle" type="text" value={profile.handle} onChange={(e) => updateProfile("handle", e.target.value)} placeholder={suggestedHandle || "your-username"} autoComplete="username" className={`h-12 w-full rounded-xl border bg-white pl-8 pr-28 text-sm outline-none focus:ring-4 focus:ring-primary/20 ${handleStatus === "taken" ? "border-red-300 focus:border-red-400" : handleStatus === "available" ? "border-green-300 focus:border-green-400" : "border-gray-200 focus:border-primary"}`} /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium">{handleStatus === "checking" && "Checking..."}{handleStatus === "available" && <span className="text-green-600">Available</span>}{handleStatus === "taken" && <span className="text-red-500">Taken</span>}</span></div><p className="mt-2 text-xs text-gray-400">Choose your own username. Only letters, numbers, hyphens, and underscores are allowed.</p></div>
+                        <div className="mt-5"><label htmlFor="handle" className="text-sm font-medium">Username</label><div className="relative mt-2"><span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">@</span><Input id="handle" type="text" value={profile.handle} onChange={(e) => updateProfile("handle", e.target.value)} placeholder={suggestedHandle || "your-username"} autoComplete="username" className={`h-12 w-full rounded-xl border bg-background pl-8 pr-28 text-sm outline-none focus:ring-4 focus:ring-ring/30 ${handleStatus === "taken" ? "border-destructive/60 focus:border-destructive" : handleStatus === "available" ? "border-emerald-600/60 focus:border-emerald-600" : "border-border focus:border-ring"}`} /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium">{handleStatus === "checking" && "Checking..."}{handleStatus === "available" && <span className="text-emerald-700 dark:text-emerald-400">Available</span>}{handleStatus === "taken" && <span className="text-destructive">Taken</span>}</span></div><p className="mt-2 text-xs text-muted-foreground">Choose your own username. Only letters, numbers, hyphens, and underscores are allowed.</p></div>
 
-                        <div className="mt-5"><label htmlFor="bio" className="text-sm font-medium">Bio</label><Textarea id="bio" value={profile.bio} onChange={(e) => updateProfile("bio", e.target.value)} placeholder="Tell clients what you create..." rows={4} className="mt-2 w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/20" /></div>
-                        <div className="mt-5"><label htmlFor="website" className="text-sm font-medium">Website <span className="text-xs font-normal text-gray-400">Optional</span></label><Input id="website" type="url" value={profile.website} onChange={(e) => updateProfile("website", e.target.value)} placeholder="https://yourwebsite.com" className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/20" /></div>
-                        <div className="mt-5"><label htmlFor="location" className="text-sm font-medium">Location <span className="text-xs font-normal text-gray-400">Optional</span></label><Input id="location" type="text" value={profile.location} onChange={(e) => updateProfile("location", e.target.value)} placeholder="Nairobi, Kenya" className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/20" /></div>
+                        <div className="mt-5"><label htmlFor="bio" className="text-sm font-medium">Bio</label><Textarea id="bio" value={profile.bio} onChange={(e) => updateProfile("bio", e.target.value)} placeholder="Tell clients what you create..." rows={4} className="mt-2 w-full resize-none rounded-xl border border-border px-4 py-3 text-sm outline-none focus:border-ring focus:ring-4 focus:ring-ring/30" /></div>
+                        <div className="mt-5"><label htmlFor="website" className="text-sm font-medium">Website <span className="text-xs font-normal text-muted-foreground">Optional</span></label><Input id="website" type="url" value={profile.website} onChange={(e) => updateProfile("website", e.target.value)} placeholder="https://yourwebsite.com" className="mt-2 h-12 w-full rounded-xl border border-border px-4 text-sm outline-none focus:border-ring focus:ring-4 focus:ring-ring/30" /></div>
+                        <div className="mt-5"><label htmlFor="location" className="text-sm font-medium">Location <span className="text-xs font-normal text-muted-foreground">Optional</span></label><Input id="location" type="text" value={profile.location} onChange={(e) => updateProfile("location", e.target.value)} placeholder="Nairobi, Kenya" className="mt-2 h-12 w-full rounded-xl border border-border px-4 text-sm outline-none focus:border-ring focus:ring-4 focus:ring-ring/30" /></div>
                       </div>
                     )}
 
@@ -355,7 +358,7 @@ export default function CreatorOnboardingModal({
                             <BriefcaseBusiness className="h-5 w-5 shrink-0 text-primary" />
                             <div>
                               <p className="text-sm font-medium">Add the services you sell</p>
-                              <p className="mt-1 text-xs leading-5 text-gray-500">Quickly add common services, then edit their details.</p>
+                              <p className="mt-1 text-xs leading-5 text-muted-foreground">Quickly add common services, then edit their details.</p>
                             </div>
                           </div>
                         </div>
@@ -363,7 +366,7 @@ export default function CreatorOnboardingModal({
                           <p className="text-sm font-medium">Quick add</p>
                           <div className="mt-3 flex flex-wrap gap-2">
                             {QUICK_ADD_SERVICES.map(([name, category, description]) => (
-                              <button key={name} type="button" disabled={saving} onClick={() => quickAddService(name, category, description)} className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium ${services.some(s => s.name === name) ? "border-primary bg-primary text-white" : "border-gray-200 bg-white text-gray-700 hover:border-primary hover:text-primary"}`}>
+                              <button key={name} type="button" disabled={saving} onClick={() => quickAddService(name, category, description)} className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium ${services.some(s => s.name === name) ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:border-primary hover:text-primary"}`}>
                                 <Plus className="h-3.5 w-3.5" />{name}
                               </button>
                             ))}
@@ -371,24 +374,24 @@ export default function CreatorOnboardingModal({
                         </div>
                         <div className="mt-6 space-y-5">
                           {services.map((service, index) => (
-                            <div key={service.id || `service-${index}`} className="rounded-2xl border border-gray-200 p-5">
+                            <div key={service.id || `service-${index}`} className="rounded-2xl border border-border p-5">
                               <div className="flex items-center justify-between">
                                 <p className="text-sm font-medium">Service {index + 1}</p>
                                 {services.length > 1 && (
-                                  <button type="button" onClick={() => removeService(index)} className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-800">
+                                  <button type="button" onClick={() => removeService(index)} className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
                                     <Trash2 className="h-3.5 w-3.5" />Remove
                                   </button>
                                 )}
                               </div>
                               <label className="mt-4 block text-sm font-medium">Service name
-                                <Input value={service.name} onChange={(e) => updateService(index, "name", e.target.value)} placeholder="Photography" className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm outline-none focus:border-primary" />
+                                <Input value={service.name} onChange={(e) => updateService(index, "name", e.target.value)} placeholder="Photography" className="mt-2 h-12 w-full rounded-xl border border-border px-4 text-sm outline-none focus:border-ring" />
                               </label>
-                              <label className="mt-4 block text-sm font-medium">Description <span className="text-xs font-normal text-gray-400">Optional</span>
-                                <Textarea value={service.description} onChange={(e) => updateService(index, "description", e.target.value)} rows={3} className="mt-2 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-primary" />
+                              <label className="mt-4 block text-sm font-medium">Description <span className="text-xs font-normal text-muted-foreground">Optional</span>
+                                <Textarea value={service.description} onChange={(e) => updateService(index, "description", e.target.value)} rows={3} className="mt-2 w-full rounded-xl border border-border px-4 py-3 text-sm outline-none focus:border-ring" />
                               </label>
                               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                                 <label className="text-sm font-medium">Category
-                                  <Input value={service.category} onChange={(e) => updateService(index, "category", e.target.value)} placeholder="Photography" className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm outline-none" />
+                                  <Input value={service.category} onChange={(e) => updateService(index, "category", e.target.value)} placeholder="Photography" className="mt-2 h-12 w-full rounded-xl border border-border px-4 text-sm outline-none" />
                                 </label>
                                 <label className="text-sm font-medium">Default rate
                                   <div className="mt-2 flex min-w-0 flex-col gap-2 xs:flex-row">
@@ -402,7 +405,7 @@ export default function CreatorOnboardingModal({
                                       <SelectItem value="EUR">EUR</SelectItem>
                                     </SelectContent>
                                   </Select>
-                                  <Input type="number" min="0" value={service.defaultRate} onChange={(e) => updateService(index, "defaultRate", e.target.value)} placeholder="25000" className="h-12 min-w-0 w-full flex-1 rounded-xl border border-gray-200 px-4 text-sm" />
+                                  <Input type="number" min="0" value={service.defaultRate} onChange={(e) => updateService(index, "defaultRate", e.target.value)} placeholder="25000" className="h-12 min-w-0 w-full flex-1 rounded-xl border border-border px-4 text-sm" />
                                   </div>
                                 </label>
                               </div>
@@ -411,11 +414,11 @@ export default function CreatorOnboardingModal({
                                 <div className="mt-2 flex flex-wrap gap-2">
                                   {(["fullDay", "halfDay", "hourly"] as const).map((key) => (
                                     <div key={key} className="flex items-center gap-2">
-                                      <button type="button" onClick={() => toggleServiceRate(index, key)} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${service.rates?.[key] !== undefined ? "border-primary bg-primary text-white" : "border-gray-200 bg-white text-gray-700"}`}>
+                                      <button type="button" onClick={() => toggleServiceRate(index, key)} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${service.rates?.[key] !== undefined ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground"}`}>
                                         {key === "fullDay" ? "Full Day" : key === "halfDay" ? "Half Day" : "Hourly"}
                                       </button>
                                       {service.rates?.[key] !== undefined && (
-                                        <Input type="number" min="0" value={service.rates[key] || ""} onChange={(e) => updateServiceRate(index, key, Number(e.target.value))} placeholder="Amount" className="h-9 w-24 rounded-lg border border-gray-200 px-2 text-sm" />
+                                        <Input type="number" min="0" value={service.rates[key] || ""} onChange={(e) => updateServiceRate(index, key, Number(e.target.value))} placeholder="Amount" className="h-9 w-24 rounded-lg border border-border px-2 text-sm" />
                                       )}
                                     </div>
                                   ))}
@@ -424,7 +427,7 @@ export default function CreatorOnboardingModal({
                             </div>
                           ))}
                         </div>
-                        <button type="button" onClick={addService} className="mt-5 inline-flex h-11 items-center rounded-xl border border-gray-200 px-4 text-sm font-medium">
+                        <button type="button" onClick={addService} className="mt-5 inline-flex h-11 items-center rounded-xl border border-border px-4 text-sm font-medium">
                           <Plus className="mr-2 h-4 w-4" />Add another service
                         </button>
                       </div>
@@ -432,32 +435,32 @@ export default function CreatorOnboardingModal({
 
                     {currentStep === 3 && (
                       <div>
-                        <div className="rounded-2xl bg-gray-50 p-4">
+                        <div className="rounded-2xl bg-muted/40 p-4">
                           <p className="text-sm font-medium">Business details</p>
-                          <p className="mt-1 text-xs leading-5 text-gray-500">These details help prepare your quoting, invoicing, and payment workflows.</p>
+                          <p className="mt-1 text-xs leading-5 text-muted-foreground">These details help prepare your quoting, invoicing, and payment workflows.</p>
                         </div>
-                        <label className="mt-6 block text-sm font-medium">Business name <span className="text-xs font-normal text-gray-400">Optional</span>
-                          <Input value={business.businessName} onChange={(e) => updateBusiness("businessName", e.target.value)} placeholder="Your studio or business name" className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm" />
+                        <label className="mt-6 block text-sm font-medium">Business name <span className="text-xs font-normal text-muted-foreground">Optional</span>
+                          <Input value={business.businessName} onChange={(e) => updateBusiness("businessName", e.target.value)} placeholder="Your studio or business name" className="mt-2 h-12 w-full rounded-xl border border-border px-4 text-sm" />
                         </label>
                         <div className="mt-5 grid gap-5 sm:grid-cols-2">
                           <label className="text-sm font-medium">Phone
-                            <Input value={business.phone} onChange={(e) => updateBusiness("phone", e.target.value)} placeholder="+254..." className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm" />
+                            <Input value={business.phone} onChange={(e) => updateBusiness("phone", e.target.value)} placeholder="+254..." className="mt-2 h-12 w-full rounded-xl border border-border px-4 text-sm" />
                           </label>
                           <label className="text-sm font-medium">KRA PIN
-                            <Input value={business.kraPin} onChange={(e) => updateBusiness("kraPin", e.target.value.toUpperCase())} placeholder="A000000000X" className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm uppercase" />
+                            <Input value={business.kraPin} onChange={(e) => updateBusiness("kraPin", e.target.value.toUpperCase())} placeholder="A000000000X" className="mt-2 h-12 w-full rounded-xl border border-border px-4 text-sm uppercase" />
                           </label>
                         </div>
-                        <div className="mt-5 rounded-2xl border border-gray-200 p-4">
+                        <div className="mt-5 rounded-2xl border border-border p-4">
                           <label className="flex cursor-pointer items-center justify-between">
                             <div>
                               <p className="text-sm font-medium">VAT registered</p>
-                              <p className="mt-1 text-xs text-gray-400">Enable if your business is VAT registered.</p>
+                              <p className="mt-1 text-xs text-muted-foreground">Enable if your business is VAT registered.</p>
                             </div>
                             <input type="checkbox" checked={business.vatRegistered} onChange={(e) => updateBusiness("vatRegistered", e.target.checked)} className="h-4 w-4" />
                           </label>
                           {business.vatRegistered && (
                             <label className="mt-4 block text-sm font-medium">VAT number
-                              <Input value={business.vatNumber} onChange={(e) => updateBusiness("vatNumber", e.target.value)} className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm" />
+                              <Input value={business.vatNumber} onChange={(e) => updateBusiness("vatNumber", e.target.value)} className="mt-2 h-12 w-full rounded-xl border border-border px-4 text-sm" />
                             </label>
                           )}
                         </div>
@@ -475,7 +478,7 @@ export default function CreatorOnboardingModal({
                             </Select>
                           </label>
                           <label className="text-sm font-medium">Deposit %
-                            <Input type="number" min="0" max="100" value={business.depositPercentage} onChange={(e) => updateBusiness("depositPercentage", Number(e.target.value))} className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm" />
+                            <Input type="number" min="0" max="100" value={business.depositPercentage} onChange={(e) => updateBusiness("depositPercentage", Number(e.target.value))} className="mt-2 h-12 w-full rounded-xl border border-border px-4 text-sm" />
                           </label>
                           <label className="text-sm font-medium">WHT rate
                             <Select value={String(business.whtRate)} onValueChange={(value) => updateBusiness("whtRate", Number(value))}>
@@ -490,7 +493,7 @@ export default function CreatorOnboardingModal({
                             </Select>
                           </label>
                         </div>
-                        <button type="button" onClick={skipBusiness} disabled={saving} className="mt-6 text-sm font-medium text-gray-400 hover:text-gray-600">
+                        <button type="button" onClick={skipBusiness} disabled={saving} className="mt-6 text-sm font-medium text-muted-foreground hover:text-muted-foreground">
                           Skip business details for now
                         </button>
                       </div>
@@ -503,42 +506,37 @@ export default function CreatorOnboardingModal({
                             <Check className="h-7 w-7 text-primary" />
                           </div>
                           <h3 className="mt-6 text-2xl font-semibold">You&apos;re ready to go.</h3>
-                          <p className="mt-3 max-w-md text-sm leading-6 text-gray-500">Your creator profile and services are set up. Continue building your workspace from the dashboard.</p>
+                          <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">Your creator profile and services are set up. Continue building your workspace from the dashboard.</p>
                         </div>
                         <div className="space-y-3">
-                          <div className="flex items-center gap-3 rounded-2xl border border-gray-200 p-4">
+                          <div className="flex items-center gap-3 rounded-2xl border border-border p-4">
                             <UserRound className="h-4 w-4 text-primary" />
                             <div>
                               <p className="text-sm font-medium">Profile</p>
-                              <p className="text-xs text-gray-400">@{profile.handle || suggestedHandle}</p>
+                              <p className="text-xs text-muted-foreground">@{profile.handle || suggestedHandle}</p>
                             </div>
                             <Check className="ml-auto h-4 w-4 text-primary" />
                           </div>
-                          <div className="flex items-center gap-3 rounded-2xl border border-gray-200 p-4">
+                          <div className="flex items-center gap-3 rounded-2xl border border-border p-4">
                             <BriefcaseBusiness className="h-4 w-4 text-primary" />
                             <div>
                               <p className="text-sm font-medium">Services</p>
-                              <p className="text-xs text-gray-400">{services.filter(s => s.name).length} service{services.filter(s => s.name).length === 1 ? "" : "s"} added</p>
+                              <p className="text-xs text-muted-foreground">{services.filter(s => s.name).length} service{services.filter(s => s.name).length === 1 ? "" : "s"} added</p>
                             </div>
                             <Check className="ml-auto h-4 w-4 text-primary" />
                           </div>
                         </div>
-                        <button type="button" onClick={skipToFinish} disabled={saving} className="mt-6 w-full text-sm font-medium text-gray-400 hover:text-gray-600">
+                        <button type="button" onClick={skipToFinish} disabled={saving} className="mt-6 w-full text-sm font-medium text-muted-foreground hover:text-muted-foreground">
                           Skip remaining setup
                         </button>
                       </div>
                     )}
 
-                    {error && <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">{error}</div>}
-                    <div className="mt-8 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-gray-100 pt-6 sm:flex-row sm:items-center">
-                      <div>{currentStep > 1 && <button type="button" onClick={() => { setError(null); setCurrentStep((currentStep - 1) as Step); }} disabled={saving} className="inline-flex h-11 items-center rounded-xl px-4 text-sm font-medium text-gray-600"><ArrowLeft className="mr-2 h-4 w-4" />Back</button>}</div>
+                    {error && <div className="mt-6 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm leading-6 text-destructive">{error}</div>}
+                    <div className="mt-6 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-border pt-4 sm:mt-8 sm:flex-row sm:items-center sm:pt-5">
+                      <div>{currentStep > 1 && <Button type="button" onClick={() => { setError(null); setCurrentStep((currentStep - 1) as Step); }} disabled={saving} variant="ghost" className="min-h-11"><ArrowLeft className="mr-2 h-4 w-4" />Back</Button>}</div>
                       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:gap-3">
-                        {currentStep < 4 && (
-                          <button type="button" onClick={dismissOnboarding} disabled={saving} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-gray-300 px-4 text-sm font-medium text-gray-600 hover:bg-gray-50">
-                            Skip for now
-                          </button>
-                        )}
-                        <button type="submit" disabled={saving || avatarBusy} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-white disabled:opacity-60">
+                        <Button type="submit" disabled={saving || avatarBusy} className="min-h-11">
                           {saving ? (
                             <>
                               <Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...
@@ -552,7 +550,7 @@ export default function CreatorOnboardingModal({
                               Continue<ArrowRight className="ml-2 h-4 w-4" />
                             </>
                           )}
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   </form>

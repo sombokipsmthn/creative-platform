@@ -532,15 +532,15 @@ export default function AdminGalleryManagerPage() {
                     return (
                       <div
                         key={gal.id}
-                        className="group ui-card ui-card-interactive flex flex-col overflow-hidden bg-card border-border"
+                        className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-colors hover:border-primary/40"
                       >
                         {/* Cover Photo */}
-                        <div className="relative aspect-[4/3] w-full overflow-hidden ">
+                        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-xl">
                           <Image
                             src={coverSrc}
                             alt={gal.title}
                             fill
-                            className="object-cover group-hover:scale-110 transition-transform duration-700 ease-out opacity-90 group-hover:opacity-100"
+                            className="object-cover transition-opacity duration-200 group-hover:opacity-95"
                             unoptimized
                           />
 
@@ -602,25 +602,25 @@ export default function AdminGalleryManagerPage() {
                         </div>
 
                         {/* Content Area */}
-                        <div className="p-6 flex-1 flex flex-col justify-between space-y-6">
+                        <div className="flex flex-1 flex-col justify-between space-y-4 p-4">
                           {/* Grid Stats */}
-                          <div className="grid grid-cols-4 gap-2">
-                            <div className="p-3 bg-muted rounded-2xl flex flex-col items-center gap-1">
+                          <div className="grid grid-cols-4 gap-2 lg:hidden">
+                            <div className="flex flex-col items-center gap-1 py-2">
                               <ImageIcon className="w-3.5 h-3.5 text-muted-foreground" />
                               <span className="text-[11px] font-bold text-foreground">{gal.photo_count}</span>
                               <span className="ui-meta text-[8px] uppercase">Photos</span>
                             </div>
-                            <div className="p-3 bg-muted rounded-2xl flex flex-col items-center gap-1">
+                            <div className="flex flex-col items-center gap-1 py-2">
                               <Heart className="w-3.5 h-3.5 text-pink-500" />
                               <span className="text-[11px] font-bold text-foreground">{gal.favorites_count || 0}</span>
                               <span className="ui-meta text-[8px] uppercase">Faves</span>
                             </div>
-                            <div className="p-3 bg-muted rounded-2xl flex flex-col items-center gap-1">
+                            <div className="flex flex-col items-center gap-1 py-2">
                               <CheckCircle2 className="w-3.5 h-3.5 text-primary" />
                               <span className="text-[11px] font-bold text-foreground">{gal.selections_count || 0}</span>
                               <span className="ui-meta text-[8px] uppercase">Proofs</span>
                             </div>
-                            <div className="p-3 bg-muted rounded-2xl flex flex-col items-center gap-1">
+                            <div className="flex flex-col items-center gap-1 py-2">
                               <MessageSquare className="w-3.5 h-3.5 text-[var(--color-info)]" />
                               <span className="text-[11px] font-bold text-foreground">{gal.comments_count || 0}</span>
                               <span className="ui-meta text-[8px] uppercase">Chat</span>
@@ -628,7 +628,7 @@ export default function AdminGalleryManagerPage() {
                           </div>
 
                           {/* Operational Metadata */}
-                          <div className="flex items-center justify-between border-t border-border/60 pt-4">
+                          <div className="hidden items-center justify-between border-t border-border/60 pt-3 lg:flex">
                             <div className="flex flex-col">
                               <span className="ui-meta tracking-tighter">Engagement</span>
                               <span className="ui-caption">{gal.views_count || 0} views • {gal.downloads_count || 0} downloads</span>

@@ -73,6 +73,7 @@ export function PortfolioRenderer({
   const { user, profile, portfolio, projects: work } = data;
   const contactEmail = portfolio.contactEmail || user.email;
   const isGrid = portfolio.layout === "grid";
+  const isMosaic = portfolio.layout === "mosaic";
   const isCustomDomain = typeof window !== 'undefined' &&
     !window.location.hostname.includes('localhost') &&
     !window.location.hostname.includes('.vercel.app') &&
@@ -141,15 +142,15 @@ export function PortfolioRenderer({
 
       <section
         aria-label="Selected portfolio projects"
-        className={`mx-auto w-full max-w-[1440px] px-5 pb-20 sm:px-8 sm:pb-28 lg:px-12 lg:pb-36 ${isGrid ? "grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:gap-x-8 lg:gap-y-16" : "space-y-20 sm:space-y-28 lg:space-y-36"}`}
+        className={`mx-auto w-full max-w-[1440px] px-5 pb-20 sm:px-8 sm:pb-28 lg:px-12 lg:pb-36 ${isMosaic ? "columns-1 gap-6 sm:columns-2 lg:columns-3" : isGrid ? "grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:gap-x-8 lg:gap-y-16" : "space-y-20 sm:space-y-28 lg:space-y-36"}`}
       >
         {work.map((project, index) => {
           const media = project.media.filter((item) => !item.isHidden);
           const cover = media.find((item) => item.isCover) || media[0];
 
           return (
-            <article key={project.id} className={isGrid ? "min-w-0" : "grid min-w-0 gap-6 lg:grid-cols-[minmax(220px,0.32fr)_minmax(0,1fr)] lg:gap-12"}>
-              <div className={isGrid ? "mb-4" : "lg:sticky lg:top-10 lg:self-start"}>
+            <article key={project.id} className={isMosaic ? "mb-8 min-w-0 break-inside-avoid" : isGrid ? "min-w-0" : "grid min-w-0 gap-6 lg:grid-cols-[minmax(220px,0.32fr)_minmax(0,1fr)] lg:gap-12"}>
+              <div className={isGrid || isMosaic ? "mb-4" : "lg:sticky lg:top-10 lg:self-start"}>
                 <div className="mb-4 flex items-center gap-3 text-[10px] font-semibold tracking-[0.2em] text-neutral-500 uppercase dark:text-neutral-400">
                   <span>{String(index + 1).padStart(2, "0")}</span>
                   <span className="h-px w-8 bg-neutral-300 dark:bg-neutral-700" />
@@ -169,13 +170,13 @@ export function PortfolioRenderer({
                 )}
               </div>
 
-              <div className={isGrid ? "space-y-3" : "min-w-0 space-y-3 sm:space-y-4"}>
+              <div className={isGrid || isMosaic ? "space-y-3" : "min-w-0 space-y-3 sm:space-y-4"}>
                 {cover && (
                   <MediaItem item={cover} projectName={project.name} projectId={project.id} handle={user.handle || ""} index={0} />
                 )}
                 {media.length > 1 && (
                   <div className={isGrid ? "grid grid-cols-2 gap-3" : "grid grid-cols-2 gap-3 sm:gap-4"}>
-                    {media.slice(1, isGrid ? 5 : 7).map((item, mediaIndex) => (
+                    {media.slice(1, isGrid || isMosaic ? 5 : 7).map((item, mediaIndex) => (
                       <MediaItem key={item.id} item={item} projectName={project.name} projectId={project.id} handle={user.handle || ""} index={mediaIndex + 1} />
                     ))}
                   </div>

@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { creatorPortfolios, creatorProfiles, projectMedia, projects, users } from "@/db/schema";
 import { withCreatorApi } from "@/lib/api/route-boundaries";
 import { getCuratedGalleryMedia } from "@/lib/portfolio/gallery-curation";
+import { getPortfolioUsage, PortfolioGalleryLimitError, withPortfolioGalleryAllowance } from "@/lib/portfolio/entitlements";
 
 const clean = (value: unknown, max: number) =>
   typeof value === "string" ? value.trim().slice(0, max) : null;
@@ -103,6 +104,7 @@ async function readPortfolio(userId: string) {
     user,
     profile,
     portfolio,
+    usage: await getPortfolioUsage(userId),
     projects: projectsWithMedia,
     gallerySelections,
     galleryPreviewProjects,
@@ -159,18 +161,27 @@ export async function PATCH(request: Request) {
         linkedin: clean(body?.socialLinks?.linkedin, 300),
       },
       selectedProjectIds,
-      layout: body?.layout === "grid" ? "grid" : "editorial",
+      layout: body?.layout === "grid" || body?.layout === "mosaic" ? body.layout : "editorial",
       isPublished,
       publishedAt: isPublished ? new Date() : null,
       updatedAt: new Date(),
     };
 
-    const [portfolio] = await db
-      .insert(creatorPortfolios)
-      .values(values)
-      .onConflictDoUpdate({ target: creatorPortfolios.userId, set: values })
-      .returning();
-
-    return NextResponse.json({ portfolio });
+    try {
+      const portfolio = await withPortfolioGalleryAllowance(user.id, async (transaction) => {
+        const [saved] = await transaction
+          .insert(creatorPortfolios)
+          .values(values)
+          .onConflictDoUpdate({ target: creatorPortfolios.userId, set: values })
+          .returning();
+        return saved;
+      });
+      return NextResponse.json({ portfolio });
+    } catch (error) {
+      if (error instanceof PortfolioGalleryLimitError) {
+        return NextResponse.json({ error: error.message, published: error.published, limit: error.limit, upgrade: "Portfolio Pro coming soon" }, { status: 403 });
+      }
+      throw error;
+    }
   });
 }

@@ -553,8 +553,8 @@ export default function AdminGalleryManagerPage() {
                             <span
                               className={`ui-badge px-3 py-1.5 backdrop-blur-md shadow-sm border-none ${
                                 gal.status === 'published'
-                                  ? 'bg-success/25 text-success-foreground'
-                                  : 'bg-warning/25 text-warning-foreground'
+                                  ? 'bg-[var(--color-success-contrast)] text-white'
+                                  : 'bg-[var(--color-warning-contrast)] text-white'
                               }`}
                             >
                               <span className="flex items-center gap-1.5">

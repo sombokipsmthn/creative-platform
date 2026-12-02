@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react'
 import { CircleNotch as Loader2, WarningCircle as AlertCircle } from "@phosphor-icons/react"
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 interface GallerySettingsTabProps {
   galleryId: string
@@ -118,7 +117,8 @@ export default function GallerySettingsTab({ galleryId, gallery, onRefresh }: Ga
       )}
 
       {/* GENERAL SECTION */}
-      <Card><CardHeader><CardTitle>General</CardTitle></CardHeader><CardContent className="space-y-4">
+      <section aria-labelledby="gallery-general-heading" className="space-y-4 border-b border-border/60 pb-5">
+        <h2 id="gallery-general-heading" className="text-base font-semibold">General</h2>
         <div>
           <label className="block text-sm font-medium mb-2">Gallery Name</label>
           <Input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Gallery title" />
@@ -141,9 +141,10 @@ export default function GallerySettingsTab({ galleryId, gallery, onRefresh }: Ga
             <p className="text-xs text-[var(--color-text-muted)] mt-1">Used in the gallery URL</p>
           </div>
         </div>
-      </CardContent></Card>
+      </section>
 
-      <Card><CardHeader><CardTitle>Creator portfolio</CardTitle></CardHeader><CardContent className="space-y-4">
+      <section aria-labelledby="gallery-portfolio-heading" className="space-y-4 border-b border-border/60 pb-5">
+        <h2 id="gallery-portfolio-heading" className="text-base font-semibold">Creator portfolio</h2>
         <p className="text-sm text-muted-foreground">Gallery access, client permissions, and portfolio publication are independent.</p>
         <select value={portfolioPublishMode} onChange={(e) => setPortfolioPublishMode(e.target.value as typeof portfolioPublishMode)} className="ui-select w-full rounded-md border px-3 py-2">
           <option value="none">Unpublished</option>
@@ -151,10 +152,11 @@ export default function GallerySettingsTab({ galleryId, gallery, onRefresh }: Ga
           <option value="all">Publish entire gallery</option>
         </select>
         {collections.length > 0 && <div className="space-y-2">{collections.map((collection) => <div key={collection.id} className="grid gap-2 rounded-md border p-3 sm:grid-cols-3 sm:items-center"><span className="text-sm font-medium">{collection.title}</span><select value={collection.portfolioSelection || 'inherit'} onChange={async (e) => { const value = e.target.value; setCollections((current) => current.map((item) => item.id === collection.id ? { ...item, portfolioSelection: value } : item)); await fetch(`/api/galleries/${galleryId}/collections`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ collectionId: collection.id, portfolioSelection: value }) }) }} className="ui-select rounded-md border px-2 py-1 text-sm"><option value="inherit">Follow gallery</option><option value="include">Publish set</option><option value="exclude">Exclude set</option></select><select value={collection.clientVisibility || 'all'} onChange={async (e) => { const value = e.target.value; setCollections((current) => current.map((item) => item.id === collection.id ? { ...item, clientVisibility: value } : item)); await fetch(`/api/galleries/${galleryId}/collections`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ collectionId: collection.id, clientVisibility: value }) }) }} className="ui-select rounded-md border px-2 py-1 text-sm"><option value="all">All visitors</option><option value="authorized">Authorized clients</option><option value="guest">Guests only</option><option value="none">Hidden from clients</option></select></div>)}</div>}
-      </CardContent></Card>
+      </section>
 
       {/* CLIENT PERMISSIONS SECTION */}
-      <Card><CardHeader><CardTitle>Client Permissions</CardTitle></CardHeader><CardContent className="space-y-4">
+      <section aria-labelledby="gallery-permissions-heading" className="space-y-4">
+        <h2 id="gallery-permissions-heading" className="text-base font-semibold">Client Permissions</h2>
         <div className="space-y-3">
           <label className="flex items-start gap-3 cursor-pointer">
             <input
@@ -201,7 +203,7 @@ export default function GallerySettingsTab({ galleryId, gallery, onRefresh }: Ga
             </div>
           </label>
         </div>
-      </CardContent></Card>
+      </section>
 
       {/* SAVE BUTTON */}
       <Button onClick={() => void handleSave()} disabled={saving} variant="primary">

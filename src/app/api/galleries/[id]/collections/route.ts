@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { getLocalUser } from "@/lib/auth/get-local-user";
+import { PortfolioGalleryLimitError, withPortfolioGalleryAllowance } from "@/lib/portfolio/entitlements";
 
 type Context = {
   params: Promise<{
@@ -231,7 +232,8 @@ export async function PATCH(
     const sortOrder =
       typeof body.sortOrder === "number" ? body.sortOrder : undefined;
 
-    const result = await db.execute(sql`
+    const changesPortfolioExposure = portfolioSelection !== undefined || clientVisibility !== undefined;
+    const updateCollection = (executor: typeof db) => executor.execute(sql`
       UPDATE gallery_collections
       SET
         title = COALESCE(${title ?? null}, title),
@@ -245,16 +247,18 @@ export async function PATCH(
       RETURNING *
     `);
 
-    if (!result.rows[0]) {
-      return NextResponse.json(
-        { error: "Collection not found." },
-        { status: 404 }
-      );
+    try {
+      const result = changesPortfolioExposure
+        ? await withPortfolioGalleryAllowance(creator.id, updateCollection)
+        : await updateCollection(db);
+      if (!result.rows[0]) return NextResponse.json({ error: "Collection not found." }, { status: 404 });
+      return NextResponse.json({ collection: result.rows[0] });
+    } catch (error) {
+      if (error instanceof PortfolioGalleryLimitError) {
+        return NextResponse.json({ error: error.message, published: error.published, limit: error.limit, upgrade: "Portfolio Pro coming soon" }, { status: 403 });
+      }
+      throw error;
     }
-
-    return NextResponse.json({
-      collection: result.rows[0],
-    });
   } catch (error) {
     console.error("PATCH collections", error);
 

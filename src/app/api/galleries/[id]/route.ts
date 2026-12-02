@@ -15,6 +15,7 @@ import { getLocalUser } from "@/lib/auth/get-local-user";
 import { hashPin } from "@/lib/gallery/pin";
 
 import { getGalleryStorage } from "@/lib/gallery/storage";
+import { PortfolioGalleryLimitError, withPortfolioGalleryAllowance } from "@/lib/portfolio/entitlements";
 
 import { galleries, galleryCollections, galleryPhotos, galleryApprovals, galleryDownloadPresets, galleryWatermarks, clients, projects } from "@/db/schema";
 
@@ -763,8 +764,10 @@ export async function PATCH(
 
 
 
-    const result = await db
-
+    const changesPortfolioExposure =
+      status !== undefined || portfolioPublishMode !== undefined ||
+      body.accessPin !== undefined || body.expiresAt !== undefined || body.projectId !== undefined;
+    const operation = (executor: typeof db) => executor
       .update(galleries)
 
       .set({
@@ -811,11 +814,17 @@ export async function PATCH(
 
 
 
-    return NextResponse.json({
-
-      gallery: result,
-
-    });
+    try {
+      const result = changesPortfolioExposure
+        ? await withPortfolioGalleryAllowance(creator.id, async (transaction) => operation(transaction as typeof db))
+        : await operation(db);
+      return NextResponse.json({ gallery: result });
+    } catch (error) {
+      if (error instanceof PortfolioGalleryLimitError) {
+        return NextResponse.json({ error: error.message, published: error.published, limit: error.limit, upgrade: "Portfolio Pro coming soon" }, { status: 403 });
+      }
+      throw error;
+    }
 
   } catch (error) {
 

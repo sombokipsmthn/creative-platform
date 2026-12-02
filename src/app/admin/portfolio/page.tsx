@@ -32,6 +32,12 @@ type ApiData = Omit<PortfolioData, "projects"> & {
   gallerySelections: GallerySelection[];
   galleryPreviewProjects: PortfolioData["projects"];
   hasPublishedContent: boolean;
+  usage: {
+    published: number;
+    publishedGalleryLimit: number | null;
+    isPremium: boolean;
+    features: Record<string, boolean>;
+  };
 };
 
 export default function PortfolioAdminPage() {
@@ -97,8 +103,14 @@ export default function PortfolioAdminPage() {
           isPublished: nextPublished,
         }),
       });
-      const body = await response.json().catch(() => ({})) as { error?: string };
-      if (!response.ok) throw new Error(body.error || "Could not save portfolio.");
+      const body = await response.json().catch(() => ({})) as { error?: string; limit?: number; published?: number };
+      if (!response.ok) {
+        if (body.limit !== undefined && body.published !== undefined) {
+          await loadPortfolio();
+          throw new Error(body.error || `Publishing limit reached: ${body.published} of ${body.limit} galleries. Unpublish an existing gallery, or explore Portfolio Pro coming soon.`);
+        }
+        throw new Error(body.error || "Could not save portfolio.");
+      }
       setPublished(nextPublished);
       setMessage(nextPublished ? "Portfolio published." : "Portfolio saved as draft.");
       await loadPortfolio();
@@ -238,9 +250,10 @@ export default function PortfolioAdminPage() {
         />
 
         <section className="rounded-xl border bg-muted/30 p-4 sm:p-5">
-          <div className="flex items-start gap-3">
-            <Images className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-            <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <Images className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+              <div className="min-w-0 flex-1">
               <h2 className="text-sm font-semibold">Your portfolio starts in Galleries</h2>
               <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
                 Choose whether a gallery contributes all eligible media or only items you explicitly include. You can make item-level choices in each gallery; those choices are reflected here and on your public portfolio.
@@ -253,6 +266,17 @@ export default function PortfolioAdminPage() {
                   Manage galleries <ExternalLink className="h-4 w-4" />
                 </Button>
               </div>
+              </div>
+            </div>
+            <div className="shrink-0 rounded-lg border bg-background px-3 py-2 text-sm" aria-label="Published portfolio gallery usage">
+              <span className="font-semibold">{data.usage.published}</span>
+              <span className="text-muted-foreground"> / {data.usage.publishedGalleryLimit ?? "Unlimited"} published galleries</span>
+              {!data.usage.isPremium && data.usage.published >= (data.usage.publishedGalleryLimit ?? 0) && (
+                <div className="mt-1 max-w-xs text-xs text-muted-foreground">
+                  <p>Free publishing limit reached. Unpublish an existing gallery to make room. Portfolio Pro is coming soon.</p>
+                  {data.gallerySelections.length > 0 && <a className="mt-1 inline-block font-medium text-primary underline underline-offset-4" href={`/admin/galleries/${data.gallerySelections[0].id}`}>Manage a published gallery</a>}
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -278,6 +302,7 @@ export default function PortfolioAdminPage() {
                 <SelectContent>
                   <SelectItem value="editorial">Editorial — large images and project stories</SelectItem>
                   <SelectItem value="grid">Grid — compact visual overview</SelectItem>
+                  <SelectItem value="mosaic">Mosaic — varied image-led composition</SelectItem>
                 </SelectContent>
               </Select>
             </label>

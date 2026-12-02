@@ -8,6 +8,7 @@ import { db } from "@/db";
 import { getLocalUser } from "@/lib/auth/get-local-user";
 import { getGalleryStorage } from "@/lib/gallery/storage";
 import { processImage } from "@/lib/gallery/image-processing";
+import { PortfolioGalleryLimitError, withPortfolioGalleryAllowance } from "@/lib/portfolio/entitlements";
 
 type Context = {
   params: Promise<{
@@ -572,8 +573,11 @@ export async function PATCH(
       return NextResponse.json({ error: "One or more photos were not found in this gallery." }, { status: 404 });
     }
 
-    if (["inherit", "include", "exclude"].includes(body.portfolioSelection)) {
-      await db.execute(sql`
+    const changesPortfolioExposure = ["inherit", "include", "exclude"].includes(body.portfolioSelection) ||
+      body.collectionId !== undefined || body.isHidden !== undefined;
+    const updatePhoto = async (executor: typeof db) => {
+    if (changesPortfolioExposure) {
+      await executor.execute(sql`
         UPDATE gallery_photos
         SET portfolio_selection = ${body.portfolioSelection}, updated_at = now()
         WHERE id IN (${photoIdList}) AND gallery_id = ${galleryId}
@@ -584,7 +588,7 @@ export async function PATCH(
       body.collectionId !==
       undefined
     ) {
-      await db.execute(sql`
+      await executor.execute(sql`
         UPDATE gallery_photos
         SET collection_id = ${body.collectionId || null}, updated_at = now()
         WHERE id IN (${photoIdList}) AND gallery_id = ${galleryId}
@@ -595,7 +599,7 @@ export async function PATCH(
       body.isHidden !==
       undefined
     ) {
-      await db.execute(sql`
+      await executor.execute(sql`
         UPDATE gallery_photos
         SET
           is_hidden = ${Boolean(
@@ -611,7 +615,7 @@ export async function PATCH(
       body.isFavorite !==
       undefined
     ) {
-      await db.execute(sql`
+      await executor.execute(sql`
         UPDATE gallery_photos
         SET
           is_favorite = ${Boolean(
@@ -627,7 +631,7 @@ export async function PATCH(
       body.isSelected !==
       undefined
     ) {
-      await db.execute(sql`
+      await executor.execute(sql`
         UPDATE gallery_photos
         SET
           is_selected = ${Boolean(
@@ -640,31 +644,39 @@ export async function PATCH(
     }
 
     if (body.isCover) {
-      if (photoIds.length !== 1) {
-        return NextResponse.json({ error: "Select exactly one photo to set as cover." }, { status: 400 });
-      }
-      await db.execute(sql`
+      await executor.execute(sql`
         UPDATE galleries
         SET cover_photo_id = ${photoId}, updated_at = now()
         WHERE id = ${galleryId} AND creator_id = ${creator.id}
       `);
     }
 
-    const result = await db.execute(sql`
+    const result = await executor.execute(sql`
       SELECT *
       FROM gallery_photos
       WHERE id IN (${photoIdList}) AND gallery_id = ${galleryId}
       ORDER BY sort_order ASC, created_at ASC
     `);
 
-    if (result.rows.length !== photoIds.length) {
-      return NextResponse.json({ error: "One or more photos were not found in this gallery." }, { status: 404 });
+    return result;
+    };
+
+    if (body.isCover && photoIds.length !== 1) {
+      return NextResponse.json({ error: "Select exactly one photo to set as cover." }, { status: 400 });
     }
 
-    return NextResponse.json({
-      photo: result.rows[0],
-      photos: result.rows,
-    });
+    try {
+      const result = changesPortfolioExposure
+        ? await withPortfolioGalleryAllowance(creator.id, updatePhoto)
+        : await updatePhoto(db);
+      if (result instanceof NextResponse) return result;
+      return NextResponse.json({ photo: result.rows[0], photos: result.rows });
+    } catch (error) {
+      if (error instanceof PortfolioGalleryLimitError) {
+        return NextResponse.json({ error: error.message, published: error.published, limit: error.limit, upgrade: "Portfolio Pro coming soon" }, { status: 403 });
+      }
+      throw error;
+    }
   } catch (error) {
     console.error(
       "PATCH gallery photo",

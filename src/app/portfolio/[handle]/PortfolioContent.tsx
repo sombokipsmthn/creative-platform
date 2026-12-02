@@ -107,7 +107,7 @@ export function PortfolioContent({
 
       {/* Hero Section */}
       <section className="ui-shell relative pt-36 pb-20 text-center space-y-8">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-150 h-100 bg-[var(--color-accent)]/15 blur-3xl pointer-events-none rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-150 h-100 bg-[var(--color-accent)]/15 blur-3xl pointer-events-none rounded-full" />
 
         <p className="ui-eyebrow">
           PUBLIC PORTFOLIO

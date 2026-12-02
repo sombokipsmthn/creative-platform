@@ -27,22 +27,19 @@ export default function Footer() {
             </h2>
             <nav className="mt-5 flex flex-col items-start gap-3 text-sm text-slate-500 dark:text-zinc-400">
               <Link
-                href="#platform"
+                href="/#platform"
                 className="ui-nav-link transition hover:text-primary dark:hover:text-primary"
               >
                 Features
               </Link>
               <Link
-                href="#workflow"
+                href="/#workflow"
                 className="ui-nav-link transition hover:text-primary dark:hover:text-primary"
               >
                 Workflow
               </Link>
-              <Link href="#work" className="ui-nav-link transition hover:text-primary dark:hover:text-primary">
-                Work
-              </Link>
               <Link
-                href="#pricing"
+                href="/sign-up"
                 className="ui-nav-link transition hover:text-primary dark:hover:text-primary"
               >
                 Get started

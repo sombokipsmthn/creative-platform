@@ -344,7 +344,7 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
             Enter the PIN provided by your photographer to access this private gallery.
           </p>
 
-          <Input value={pin} onChange={(e) => { setPin(e.target.value); setPinError(false) }} maxLength={6} placeholder="PIN" type="password" autoFocus className="w-full text-center text-3xl tracking-[0.5em]" />
+          <Input value={pin} onChange={(e) => { setPin(e.target.value); setPinError(false) }} maxLength={6} aria-label="Gallery PIN" placeholder="PIN" inputMode="numeric" type="password" className="w-full text-center text-3xl tracking-[0.5em]" />
 
           {pinError && (
             <p className="text-xs font-sans text-red-500">

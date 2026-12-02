@@ -112,7 +112,7 @@ export default function ServicesPage() {
 
       {/* 1. HERO SECTION */}
       <section className="relative pt-36 pb-16 px-6 max-w-7xl mx-auto text-center space-y-6">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-150 h-100 bg-primary/10 blur-3xl pointer-events-none rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-150 h-100 bg-primary/10 blur-3xl pointer-events-none rounded-full" />
 
         <p className="text-xs font-sans uppercase tracking-widest text-primary dark:text-primary font-bold">
           KIPSMTHN CAPABILITIES
@@ -252,7 +252,7 @@ export default function ServicesPage() {
               <Link href="https://linktr.ee/kipsmthn" target="_blank" className="Button Button--secondary">
                 Linktree
               </Link>
-              <Link href="/portal" className="Button Button--secondary">
+              <Link href="/Portal" className="Button Button--secondary">
                 Client Delivery Portal
               </Link>
             </div>

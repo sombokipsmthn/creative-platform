@@ -1,5 +1,11 @@
 # Changelog
 
+## Mobile experience fixes — 2026-12-02
+
+- Added the public site menu on phones and corrected narrow layouts in public pages, the studio calendar and the new quote form.
+- Made gallery actions available on touch and keyboard focus, enabled inline video, and applied a scrollable dialog to demo downloads.
+- Connected the Work archive to the published-project feed and linked its cards by project slug.
+
 ## Documentation consolidation — 2026-10-21
 
 - Added `docs/PROJECT-HANDBOOK.md` as the canonical consolidated reference for product decisions, Better Auth, database safety, UI consistency, current requirements, and agent workflow.

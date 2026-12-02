@@ -273,7 +273,7 @@ export default function CreatorOnboardingModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="flex h-[min(92dvh,900px)] w-[96vw] max-w-[1120px] flex-col overflow-hidden rounded-xl border-border bg-background p-0 text-foreground sm:w-[min(96vw,1120px)] sm:rounded-2xl md:w-[94vw]">
+      <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-[100vw] max-w-none flex-col overflow-hidden rounded-none border-border bg-background p-0 text-foreground md:h-[min(90dvh,900px)] md:max-h-[900px] md:w-[min(calc(100vw-3rem),1120px)] md:max-w-[1120px] md:rounded-2xl">
         <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
@@ -289,28 +289,27 @@ export default function CreatorOnboardingModal({
               </div>
             </header>
 
-            <div className="grid min-w-0 grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)]">
-              <aside className="min-w-0 border-b border-border bg-muted/20 px-4 py-4 sm:px-6 sm:py-5 lg:border-b-0 lg:border-r lg:px-6 lg:py-7">
+            <div className="grid min-w-0 md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
+              <aside className="hidden min-w-0 border-r border-border bg-muted/20 px-5 py-7 md:block lg:px-6">
                 <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">Setup</p>
-                <h1 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">Build your workspace.</h1>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">Complete the essentials first, then add the business details when you&apos;re ready.</p>
-                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:mt-8 lg:grid-cols-1 lg:gap-1">
+                <h1 className="mt-2 text-xl font-semibold tracking-tight">Build your workspace.</h1>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">Complete the essentials first, then add business details when you&apos;re ready.</p>
+                <div className="mt-7 space-y-1">
                   {STEPS.map((step) => (
-                    <div key={step.number} aria-current={step.number === currentStep ? "step" : undefined} className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 lg:gap-3 lg:px-3 lg:py-2.5 ${step.number === currentStep ? "bg-primary/10" : ""}`}>
+                    <div key={step.number} aria-current={step.number === currentStep ? "step" : undefined} className={`flex min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 ${step.number === currentStep ? "bg-primary/10" : ""}`}>
                       <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${step.number <= currentStep ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
                         {step.number < currentStep ? <Check className="h-4 w-4" /> : step.number}
                       </div>
                       <div className="min-w-0">
-                        <p className={`truncate text-xs font-medium sm:text-sm ${step.number <= currentStep ? "text-foreground" : "text-muted-foreground"}`}>{step.title}</p>
-                        <p className="mt-0.5 hidden text-xs text-muted-foreground lg:block">{step.description}</p>
+                        <p className={`truncate text-sm font-medium ${step.number <= currentStep ? "text-foreground" : "text-muted-foreground"}`}>{step.title}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{step.description}</p>
                       </div>
                     </div>
                   ))}
                 </div>
               </aside>
-
-              <section className="min-w-0 px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-7">
-                <div className="mx-auto max-w-2xl">
+              <section className="min-w-0 px-4 py-4 sm:px-6 sm:py-6 md:px-8 lg:px-10 lg:py-8">
+                <div className="mx-auto max-w-3xl">
                   <div className="mb-5 sm:mb-7">
                     <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">Step {currentStep} of {STEPS.length}</p>
                     <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{STEPS[currentStep - 1].title}</h2>
@@ -322,7 +321,7 @@ export default function CreatorOnboardingModal({
                     ))}
                   </div>
 
-                  <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-card p-4 shadow-sm sm:rounded-2xl sm:p-6 lg:p-7">
+                  <form onSubmit={handleSubmit} className="min-w-0">
                     {currentStep === 1 && (
                       <div>
                         <div className="flex items-start gap-3 sm:items-center sm:gap-4">
@@ -353,13 +352,11 @@ export default function CreatorOnboardingModal({
 
                     {currentStep === 2 && (
                       <div>
-                        <div className="rounded-2xl bg-primary/10 p-4">
-                          <div className="flex gap-3">
-                            <BriefcaseBusiness className="h-5 w-5 shrink-0 text-primary" />
-                            <div>
-                              <p className="text-sm font-medium">Add the services you sell</p>
-                              <p className="mt-1 text-xs leading-5 text-muted-foreground">Quickly add common services, then edit their details.</p>
-                            </div>
+                        <div className="flex gap-3">
+                          <BriefcaseBusiness className="h-5 w-5 shrink-0 text-primary" />
+                          <div>
+                            <p className="text-sm font-medium">Add the services you sell</p>
+                            <p className="mt-1 text-xs leading-5 text-muted-foreground">Quickly add common services, then edit their details.</p>
                           </div>
                         </div>
                         <div className="mt-6">

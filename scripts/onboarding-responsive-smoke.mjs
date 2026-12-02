@@ -2,9 +2,11 @@ import { chromium } from "playwright";
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 const viewports = [
-  { name: "mobile", width: 390, height: 844 },
-  { name: "tablet", width: 768, height: 1024 },
-  { name: "desktop", width: 1440, height: 900 },
+  { name: "mobile", width: 390, height: 844, modalWidth: 374, columns: 1 },
+  { name: "small breakpoint", width: 640, height: 720, modalWidth: 614, columns: 1 },
+  { name: "tablet", width: 768, height: 1024, modalWidth: 722, columns: 1 },
+  { name: "desktop breakpoint", width: 1024, height: 768, modalWidth: 963, columns: 2 },
+  { name: "desktop", width: 1440, height: 900, modalWidth: 1120, columns: 2 },
 ];
 
 const browser = await chromium.launch({ headless: true });
@@ -53,7 +55,17 @@ try {
 
     const modal = page.getByRole("dialog");
     await modal.waitFor({ state: "visible", timeout: 30_000 });
+    await modal.getByRole("button", { name: /continue/i }).waitFor({ state: "visible" });
+    await modal.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
     const bounds = await modal.boundingBox();
+    const layout = await modal.locator("aside").evaluate((aside) => {
+      const grid = aside.parentElement;
+      const scrollArea = grid.parentElement;
+      return {
+        columns: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+        horizontalOverflow: scrollArea.scrollWidth > scrollArea.clientWidth,
+      };
+    });
     const metrics = await page.evaluate(() => ({
       width: window.innerWidth,
       height: window.innerHeight,
@@ -65,7 +77,10 @@ try {
       check(bounds.x >= 0 && bounds.y >= 0, `${viewport.name} modal starts inside viewport`);
       check(bounds.x + bounds.width <= metrics.width + 1, `${viewport.name} modal fits horizontally`);
       check(bounds.y + bounds.height <= metrics.height + 1, `${viewport.name} modal fits vertically`);
+      check(Math.abs(bounds.width - viewport.modalWidth) <= 2, `${viewport.name} modal width=${bounds.width} expected≈${viewport.modalWidth}`);
     }
+    check(layout.columns === viewport.columns, `${viewport.name} step layout columns=${layout.columns} expected=${viewport.columns}`);
+    check(!layout.horizontalOverflow, `${viewport.name} modal content has no horizontal overflow`);
     check(metrics.documentWidth <= metrics.width && metrics.bodyWidth <= metrics.width, `${viewport.name} modal no horizontal overflow`);
     check(await page.getByRole("button", { name: /continue/i }).isVisible(), `${viewport.name} continue action visible`);
     check(await page.getByRole("button", { name: /skip for now/i }).isVisible(), `${viewport.name} skip action visible`);

@@ -393,7 +393,7 @@ export default function WorkIndexPage() {
                 Linktree
               </Link>
               <Link
-                href="/portal"
+                href="/Portal"
                 className="Button Button--secondary"
               >
                 Client Delivery Portal

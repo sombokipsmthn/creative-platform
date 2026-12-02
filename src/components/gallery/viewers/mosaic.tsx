@@ -91,6 +91,7 @@ export function GalleryViewerMosaic({
             {photos.map((photo, idx) => {
               const isFavorite = favorites.has(photo.id) || photo.isFavorite;
               const aspectRatio = getAspectRatio(idx);
+              const isFirstImage = idx === 0;
 
               const ratio = theme.preset.aspectRatio === 'auto'
                 ? ({ square: '1 / 1', landscape: '3 / 2', portrait: '2 / 3' } as const)[aspectRatio]
@@ -110,16 +111,19 @@ export function GalleryViewerMosaic({
                       fill
                       className="object-cover"
                       sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                      loading={isFirstImage ? 'eager' : 'lazy'}
                     />
 
                     {/* Overlay on Hover */}
-                    <div className="absolute inset-0 flex items-end justify-between bg-gradient-to-t from-black/60 to-transparent p-3 opacity-0 transition-opacity group-hover:opacity-100">
+                    <div className="gallery-photo-actions absolute inset-0 flex items-end justify-between bg-gradient-to-t from-black/60 to-transparent p-3 transition-opacity" data-video={photo.mimeType?.startsWith('video/') || undefined}>
                       <p className="flex-1 text-xs font-light text-white truncate">
                         {photo.filename}
                       </p>
                       <div className="ml-2 flex gap-2 shrink-0">
                         {allowFavorites && (
                           <Button
+                            aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+                            aria-pressed={isFavorite}
                             variant="ghost"
                             size="icon"
                             onClick={() => handleFavorite(photo.id)}
@@ -134,6 +138,7 @@ export function GalleryViewerMosaic({
                         )}
                         {allowDownloads && (
                           <Button
+                            aria-label="Download media"
                             variant="ghost"
                             size="icon"
                             onClick={() => onPhotoDownload?.(photo.id)}

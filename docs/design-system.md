@@ -33,6 +33,10 @@ Use `@/components/ui/<lowercase-name>` in new code. Do not create case-only dupl
 9. Run `npm run design-system:check`, lint, TypeScript, tests, and the production build before committing.
 10. Update this document when the canonical tokens or shared component conventions change.
 
+## Phone layouts
+
+Use the shared Dialog with `scrollable` for content that can exceed a short viewport. Keep full-screen media viewers and editors in control of their own layout and scrolling. Coarse-pointer dialog close buttons and gallery actions use 44 CSS pixel targets. Gallery actions remain available on touch and keyboard focus, and video playback stays inline with download deferred until playback.
+
 ## Automated versus review checks
 
 `npm run design-system:check` verifies the token declarations, canonical lowercase component set, uppercase compatibility exports, duplicate primitive files, competing UI package imports, obsolete global stylesheet imports, hardcoded theme colors in admin/shared components, and legacy class usage in admin. ESLint, TypeScript, tests, and the build catch implementation regressions. Reviewers must still inspect representative marketing, dashboard, admin, and client portal screens in light and dark themes, including keyboard focus and responsive layouts; the repository does not claim automated visual protection.

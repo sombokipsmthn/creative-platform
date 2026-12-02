@@ -15,6 +15,7 @@ export function GalleryMedia({
   priority = false,
   unoptimized = false,
   style,
+  loading,
 }: {
   src?: string | null;
   poster?: string | null;
@@ -28,6 +29,7 @@ export function GalleryMedia({
   priority?: boolean;
   unoptimized?: boolean;
   style?: React.CSSProperties;
+  loading?: 'eager' | 'lazy';
 }) {
   // Media records can be incomplete while uploads/thumbnails are processing.
   // Never pass an empty, missing, or non-string URL to the browser or Next Image.
@@ -67,7 +69,9 @@ export function GalleryMedia({
         src={mediaSrc}
         poster={posterSrc || undefined}
         controls
-        preload="metadata"
+        playsInline
+        preload="none"
+        onClick={(event) => event.stopPropagation()}
         aria-label={alt}
         width={width}
         height={height}
@@ -103,6 +107,7 @@ export function GalleryMedia({
       sizes={sizes}
       priority={priority}
       unoptimized={unoptimized || isProtectedGalleryMedia}
+      loading={priority ? undefined : loading}
       style={style}
     />
   );

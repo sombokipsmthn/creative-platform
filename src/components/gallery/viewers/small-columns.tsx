@@ -140,8 +140,9 @@ export function GalleryViewerSmallColumns({
           className="columns-2 sm:columns-3 md:columns-4 lg:columns-5"
           style={{ columnGap: theme.preset.gridSpacing === 'tight' ? 8 : theme.preset.gridSpacing === 'wide' ? 24 : 16 }}
         >
-          {photos.map((photo) => {
+          {photos.map((photo, index) => {
             const isFavorite = favorites.has(photo.id) || photo.isFavorite;
+            const isFirstImage = index === 0;
             return (
               <figure
                 key={photo.id}
@@ -161,15 +162,18 @@ export function GalleryViewerSmallColumns({
                     fill
                     className="object-cover transition-transform duration-300 group-hover:scale-105"
                     sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 20vw"
+                    loading={isFirstImage ? 'eager' : 'lazy'}
                   />
                   {/* Hover overlay */}
-                  <div className="absolute inset-0 flex items-end justify-between bg-gradient-to-t from-black/60 to-transparent p-3 opacity-0 transition-opacity group-hover:opacity-100">
+                  <div className="gallery-photo-actions absolute inset-0 flex items-end justify-between bg-gradient-to-t from-black/60 to-transparent p-3 transition-opacity" data-video={photo.mimeType?.startsWith('video/') || undefined}>
                     <p className="flex-1 truncate text-xs font-light text-white">
                       {photo.filename}
                     </p>
                     <div className="ml-2 flex gap-2">
                       {allowFavorites && (
                         <Button
+                          aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+                          aria-pressed={isFavorite}
                           variant="ghost"
                           size="icon"
                           onClick={(e) => { e.stopPropagation(); handleFavorite(photo.id); }}
@@ -184,6 +188,7 @@ export function GalleryViewerSmallColumns({
                       )}
                       {allowDownloads && (
                         <Button
+                          aria-label="Download media"
                           variant="ghost"
                           size="icon"
                           onClick={(e) => { e.stopPropagation(); onPhotoDownload?.(photo.id); }}

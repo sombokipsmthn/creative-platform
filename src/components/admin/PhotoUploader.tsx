@@ -54,17 +54,25 @@ interface UploadItem {
 interface PhotoUploaderProps {
   galleryId: string;
   onUploadComplete: () => void;
+  triggerUpload?: number;
+  compact?: boolean;
 }
 
 export default function PhotoUploader({
   galleryId,
   onUploadComplete,
+  triggerUpload = 0,
+  compact = false,
 }: PhotoUploaderProps) {
   const [uploadItems, setUploadItems] = useState<UploadItem[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrlsRef = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (triggerUpload > 0) fileInputRef.current?.click();
+  }, [triggerUpload]);
 
   const generateId = () => Math.random().toString(36).substring(2, 9);
 
@@ -272,7 +280,7 @@ export default function PhotoUploader({
       />
 
       {/* Drop Zone - Compact */}
-      <div
+      {!compact && <div
         onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
         onDragOver={handleDragOver}
@@ -287,30 +295,20 @@ export default function PhotoUploader({
           }
         }}
         aria-label="Upload gallery media: drag and drop or press Enter to browse files"
-        className={`relative flex min-h-[6rem] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-4 text-center transition-colors ${
+        className={`relative flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           isDragging
-            ? 'border-[var(--color-accent)] bg-[var(--color-accent-light)]'
-            : 'border-[var(--color-border-subtle)] hover:border-[var(--color-accent)] hover:bg-[var(--color-bg-soft)]'
+            ? 'bg-[var(--color-accent-light)] text-[var(--color-accent)]'
+            : 'text-[var(--color-text-muted)] hover:bg-[var(--color-bg-soft)] hover:text-[var(--color-text-primary)]'
         }`}
       >
-        <Upload
-          className={`mb-2 h-6 w-6 ${
-            isDragging ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-muted)]'
-          }`}
-        />
+        <Upload className="h-4 w-4 shrink-0" />
         <p className="text-sm font-medium">
-          {isDragging
-            ? 'Drop photos to upload'
-            : 'Drag & drop photos here'}
+          {isDragging ? 'Drop media to upload' : 'Add media'}
         </p>
-        <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-          or{' '}
-          <span className="font-medium text-[var(--color-accent)]">
-            browse files
-          </span>{' '}
-          &mdash; JPEG, PNG, WebP, HEIC, HEIF, MP4, MOV, AVI, MKV, WebM, FLV, WMV (max 100MB each)
+        <p className="truncate text-xs text-[var(--color-text-muted)]">
+          or browse files · Images and video (max 100MB each)
         </p>
-      </div>
+      </div>}
 
       {/* Upload Queue */}
       {uploadItems.length > 0 && (

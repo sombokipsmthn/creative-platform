@@ -226,6 +226,7 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
   const [showResetDialog, setShowResetDialog] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
   const [showMobileSheet, setShowMobileSheet] = useState(false)
+  const [inspectorOpen, setInspectorOpen] = useState(true)
   const [creatorBranding, setCreatorBranding] = useState<CreatorBranding | null>(null)
   const [canUseBranding, setCanUseBranding] = useState(false)
 
@@ -484,9 +485,9 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Draft actions */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-card)] p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">Gallery designer</h3>
@@ -580,10 +581,13 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
         </DialogContent>
       </Dialog>
 
-      {/* TWO-COLUMN DESIGN WORKSPACE */}
-      <div className="flex flex-col lg:flex-row gap-6">
-        {/* LEFT COLUMN: Theme Selector & Settings (25-30%) */}
-        <aside className="lg:w-[30%] flex-shrink-0 space-y-6">
+      {/* Canvas preview with an optional, narrow inspector */}
+      <div className="flex min-h-[72vh] flex-col gap-3 lg:flex-row">
+        <aside className={`order-2 shrink-0 space-y-4 border-t border-border/60 pt-3 lg:order-1 lg:border-r lg:border-t-0 lg:pr-3 lg:pt-0 ${inspectorOpen ? 'lg:w-80' : 'lg:w-12'}`} aria-label="Design inspector">
+          <button type="button" onClick={() => setInspectorOpen((open) => !open)} aria-expanded={inspectorOpen} aria-label={inspectorOpen ? 'Collapse design inspector' : 'Expand design inspector'} title={inspectorOpen ? 'Collapse inspector' : 'Expand inspector'} className="flex h-9 w-full items-center justify-between rounded-md px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span className={inspectorOpen ? '' : 'sr-only'}>Design inspector</span><span aria-hidden="true">{inspectorOpen ? '−' : '+'}</span>
+          </button>
+          {inspectorOpen && <div className="space-y-4">
           {/* THEME SECTION */}
           {activeSection === 'theme' && (
             <div className="space-y-4" ref={themeSelectorRef}>
@@ -1205,13 +1209,14 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
               </div>
             </div>
           )}
+          </div>}
         </aside>
 
-        {/* RIGHT COLUMN: Live Gallery Preview (70-75%) */}
-        <main className="flex-1 min-w-0 lg:w-[70%]">
-          <div className="bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] rounded-xl overflow-hidden">
+        {/* Live preview remains the primary canvas */}
+        <main className="order-1 min-w-0 flex-1 lg:order-2">
+          <div className="relative min-h-[72vh] overflow-hidden">
             {/* Preview Header */}
-            <div className="p-4 border-b border-[var(--color-border-subtle)] flex items-center justify-between">
+            <div className="flex items-center justify-between border-b border-border/60 px-2 py-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-medium text-[var(--color-text-primary)] uppercase tracking-wider">
                   Live Preview
@@ -1230,8 +1235,8 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
             </div>
 
             {/* Live Gallery Preview */}
-            <div className="relative min-h-[60vh] max-h-[80vh] overflow-auto bg-[var(--color-bg-soft)] p-3">
-              <div className={previewDevice === 'mobile' ? 'mx-auto max-w-[390px] overflow-hidden rounded-[1.75rem] border border-black/10 bg-white shadow-xl' : 'w-full overflow-hidden'}>
+            <div className="relative min-h-[68vh] max-h-[calc(100vh-14rem)] overflow-auto bg-background">
+              <div className={previewDevice === 'mobile' ? 'mx-auto min-h-[68vh] max-w-[390px] overflow-hidden border-x border-border/40 bg-background' : 'min-h-[68vh] w-full overflow-hidden'}>
               {mergedTheme && (
                 <GalleryViewer
                   id={galleryId}
@@ -1253,7 +1258,7 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
                 />
               )}
               {!mergedTheme && (
-                <div className="flex items-center justify-center h-[60vh] text-[var(--color-text-muted)]">
+                <div className="flex h-[60vh] items-center justify-center text-[var(--color-text-muted)]">
                   Select a theme to see preview
                 </div>
               )}
@@ -1262,8 +1267,8 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
 
             {/* Preview Mode Notice */}
             {isPreviewMode && (
-              <div className="p-4 border-t border-[var(--color-border-subtle)] bg-amber-50">
-                <div className="flex items-center gap-2 text-xs text-amber-800">
+              <div className="border-t border-border/60 px-2 py-3 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="w-4 h-4 flex-shrink-0">ℹ</span>
                   <span>
                     This preview uses sample images. Upload your own photos to see them with the selected theme.
@@ -1274,7 +1279,7 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
 
             {/* Loading/Saving Overlay */}
             {isSaving && (
-              <div className="absolute inset-0 bg-white/80 dark:bg-black/60 flex items-center justify-center z-10">
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/80">
                 <div className="flex items-center gap-2 text-[var(--color-text-muted)]">
                   <Loader2 className="w-5 h-5 animate-spin" />
                   <span className="text-sm">Saving theme...</span>

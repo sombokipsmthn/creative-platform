@@ -452,11 +452,11 @@ export default function AdminSettingsPage() {
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Current account</p>
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Current account</p>
                     <h3 className="mt-1 truncate text-2xl font-semibold tracking-tight">{profile.name || 'Creator'}</h3>
-                    <p className="text-sm text-muted-foreground">{profile.email || 'No email available'}</p>
+                    <p className="text-sm text-[var(--color-text-primary)]">{profile.email || 'No email available'}</p>
                     {profile.handle && (
-                      <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground mt-1">@{profile.handle}</p>
+                      <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-secondary)] mt-1">@{profile.handle}</p>
                     )}
                   </div>
                 </div>
@@ -484,8 +484,9 @@ export default function AdminSettingsPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium leading-none">Email address</label>
+                    <label htmlFor="profile-email" className="text-sm font-medium leading-none">Email address</label>
                     <Input
+                      id="profile-email"
                       type="email"
                       value={profile.email}
                       readOnly
@@ -627,8 +628,8 @@ export default function AdminSettingsPage() {
                     </div>
                   )}
                   {(!profile.onboardingStatus || profile.onboardingStatus === "pending") && (
-                    <div className="flex items-center gap-3 rounded-xl border border-border bg-muted p-4 dark:border-border dark:bg-muted">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground">
+                    <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 p-4 dark:border-border dark:bg-muted/40">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground dark:bg-muted/60 dark:text-muted-foreground">
                         <BriefcaseBusiness className="h-5 w-5" />
                       </div>
                       <div className="flex-1">

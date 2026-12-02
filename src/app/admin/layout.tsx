@@ -54,6 +54,7 @@ const navSections: NavSection[] = [
     items: [
       { name: "Clients", href: "/admin/clients", icon: Users },
       { name: "Projects", href: "/admin/projects", icon: FolderKanban },
+      { name: "Calendar", href: "/admin/calendar", icon: Calendar },
       { name: "Galleries", href: "/admin/galleries", icon: GalleryHorizontalEnd },
       { name: "Quotes", href: "/admin/quotes", icon: FileText },
       { name: "Invoices", href: "/admin/invoices", icon: Receipt },
@@ -89,17 +90,17 @@ function NavLink({
   disabled?: boolean;
 }) {
   const Icon = item.icon;
-  const className = `group relative flex min-h-10 items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
+  const className = `group relative flex min-h-10 items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
     disabled
       ? "cursor-not-allowed text-sidebar-foreground/35"
       : isActive
-        ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-none before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-sidebar-primary"
-        : "text-sidebar-foreground/75 hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground"
+        ? "bg-sidebar-foreground/10 text-sidebar-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-sidebar-primary"
+        : "text-sidebar-foreground/75 hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground"
   }`;
   const content = (
     <>
       <div className="flex items-center gap-3">
-        <Icon className={`h-4 w-4 shrink-0 transition-colors ${disabled ? "text-sidebar-foreground/30" : isActive ? "text-sidebar-primary" : "text-sidebar-foreground/60 group-hover:text-sidebar-accent-foreground"}`} />
+        <Icon className={`h-4 w-4 shrink-0 transition-colors ${disabled ? "text-sidebar-foreground/30" : isActive ? "text-sidebar-primary" : "text-sidebar-foreground/60 group-hover:text-sidebar-foreground"}`} />
         <span>{item.name}</span>
       </div>
       {badgeCount > 0 && (
@@ -118,7 +119,7 @@ function NavLink({
   }
 
   return (
-    <Link href={item.href} onClick={onClick} className={className}>
+    <Link href={item.href} onClick={onClick} className={className} aria-current={isActive ? "location" : undefined}>
       {content}
     </Link>
   );
@@ -159,7 +160,7 @@ function SidebarContent({
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-6 flex flex-col gap-6">
         {navSections.map((section) => (
           <div key={section.label} className="space-y-2">
-            <p className="px-3 text-[10px] font-semibold tracking-[0.12em] uppercase text-sidebar-foreground/45">
+            <p className="px-3 text-[10px] font-semibold tracking-[0.12em] uppercase text-sidebar-foreground/60">
               {section.label}
             </p>
             <div className="space-y-1">
@@ -185,15 +186,14 @@ function SidebarContent({
 
       {/* Footer Info */}
       <div className="space-y-2 border-t border-sidebar-border p-3">
-        <div className="flex items-center justify-between rounded-lg px-2 py-2">
+        <div className="flex items-center rounded-lg px-2 py-2">
           <Link
             href="/"
-            className="flex min-h-9 items-center gap-2 rounded-md px-2 text-xs font-medium text-sidebar-foreground/65 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            className="flex min-h-9 items-center gap-2 rounded-md px-2 text-xs font-medium text-sidebar-foreground/65 transition-colors hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             <span>Public Website</span>
           </Link>
-          <ThemeToggle compact />
         </div>
       </div>
     </div>

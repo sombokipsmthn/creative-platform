@@ -56,10 +56,13 @@ try {
         });
 
         try {
-          const bootstrap = await page.request.post(`${baseURL}/api/dev-auth/bootstrap`);
-          if (!bootstrap.ok()) {
-            throw new Error(`Local auth bootstrap failed: ${bootstrap.status()} ${await bootstrap.text()}`);
-          }
+          await page.context().addCookies([{
+            name: "local-auth-bypass",
+            value: "1",
+            url: baseURL,
+            httpOnly: true,
+            sameSite: "Lax",
+          }]);
           const response = await page.goto(`${baseURL}${route}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
           await page.evaluate((selectedTheme) => {
             document.documentElement.classList.remove("light", "dark");

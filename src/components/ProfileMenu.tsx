@@ -75,7 +75,7 @@ export default function ProfileMenu({ showLabel = false }: { showLabel?: boolean
       ref={menuRef}
       className="relative"
     >
-      <Button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-haspopup="menu" aria-label="Open profile menu" variant="ghost" className="h-auto gap-2 rounded-lg px-1.5 py-1">
+      <Button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-haspopup="menu" aria-label={showLabel ? undefined : "Open profile menu"} variant="ghost" className="h-auto gap-2 rounded-lg px-1.5 py-1">
         {avatarUrl ? (
           <Image
             src={avatarUrl}

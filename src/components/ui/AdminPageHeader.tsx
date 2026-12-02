@@ -33,9 +33,9 @@ export function AdminPageHeader({
   className = '',
 }: AdminPageHeaderProps) {
   return (
-    <header className={`mb-6 min-w-0 w-full border-b border-border pb-6 sm:mb-8 ${className}`}>
-      <div className="flex w-full min-w-0 flex-col gap-5">
-        <div className="flex w-full min-w-0 flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-6">
+    <header className={`mb-4 min-w-0 w-full border-b border-border/70 pb-4 sm:mb-5 ${className}`}>
+      <div className="flex w-full min-w-0 flex-col gap-4">
+        <div className="flex w-full min-w-0 flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6">
           <div className="mb-1 min-w-0 flex-1 md:mb-0">
             {breadcrumb && (
               <Link

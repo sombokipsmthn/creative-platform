@@ -156,7 +156,7 @@ export default function AdminProfilePage() {
       <main className="min-h-screen flex min-h-[70vh] items-center justify-center">
         <div className="os-pulse flex items-center gap-3">
           <span className="os-icon-box h-9 w-9" />
-          <p className="text-sm text-muted-foreground uppercase">
+          <p className="text-sm text-foreground uppercase tracking-wide">
             Loading creator profile
           </p>
         </div>

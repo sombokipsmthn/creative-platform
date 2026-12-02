@@ -1411,7 +1411,7 @@ export default function NewQuotePage() {
               </p>
             </div>
 
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <Link
                 href="/admin/quotes"
                 className="px-5 py-3 rounded-xl border border-border text-xs font-sans uppercase tracking-widest text-muted-foreground"
@@ -1816,7 +1816,7 @@ export default function NewQuotePage() {
                   </p>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={
@@ -2615,7 +2615,7 @@ export default function NewQuotePage() {
                         discountType ===
                         "none"
                       }
-                      className="flex-1 px-4 py-3 rounded-xl border border-border bg-white dark:bg-muted text-sm text-foreground outline-none"
+                      className="min-w-0 flex-1 px-4 py-3 rounded-xl border border-border bg-white dark:bg-muted text-base text-foreground outline-none sm:text-sm"
                     />
                   </div>
                 </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useSyncExternalStore } from 'react';
 
 interface DesignSystemContextType {
   theme: 'light' | 'dark';
@@ -11,34 +11,17 @@ interface DesignSystemContextType {
 const DesignSystemContext = createContext<DesignSystemContextType | undefined>(undefined);
 
 export function DesignSystemProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
-
-  // Initialize theme from localStorage or system preference
-  useEffect(() => {
-    const storedTheme = localStorage.getItem('gallery-theme') as 'light' | 'dark' | null;
-    if (storedTheme) {
-      setTheme(storedTheme);
-    } else {
-      // Check system preference
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      setTheme(prefersDark ? 'dark' : 'light');
-    }
-  }, []);
-
-  // Update localStorage when theme changes
-  useEffect(() => {
-    localStorage.setItem('gallery-theme', theme);
-    // Apply theme class to document element
-    if (theme === 'dark') {
-      document.documentElement.setAttribute('data-theme', 'dark');
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-    }
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme(prev => prev === 'light' ? 'dark' : 'light');
+  const theme = useSyncExternalStore(
+    (callback) => { window.addEventListener('storage', callback); return () => window.removeEventListener('storage', callback); },
+    () => localStorage.getItem('theme') === 'light' ? 'light' : 'dark',
+    () => 'dark' as const,
+  );
+  const setTheme = (next: 'light' | 'dark') => {
+    localStorage.setItem('theme', next);
+    document.documentElement.classList.toggle('dark', next === 'dark');
+    window.dispatchEvent(new Event('storage'));
   };
+  const toggleTheme = () => setTheme(theme === 'light' ? 'dark' : 'light');
 
   return (
     <DesignSystemContext.Provider value={{ theme, toggleTheme, setTheme }}>

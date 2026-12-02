@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDots as CalendarDays, CheckCircle as CheckCircle2, CreditCard, CircleNotch as Loader2, Plus, Wallet, ArrowsClockwise as RefreshCw } from "@phosphor-icons/react";
+import { CircleNotch as Loader2, Plus, ArrowsClockwise as RefreshCw } from "@phosphor-icons/react";
 import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import StatCards from '@/components/admin/StatCards';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -106,12 +106,17 @@ export default function PaymentsPage() {
   return <main className="admin-data-page">
     <div className="admin-data-page__content">
     <AdminPageHeader title="Payments" description="Track incoming payments, monitor outstanding balances and keep every client transaction organized." breadcrumb={{ label: 'Dashboard', href: '/admin' }} primaryAction={<Button type="button" onClick={openForm}><Plus className="mr-2 h-4 w-4" />Record payment</Button>} />
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Payment summary">
-      <Metric icon={<Wallet className="h-4 w-4" />} label="Received this month" values={currencies.map((currency) => money(summary?.receivedThisMonth?.[currency] ?? 0, currency))} />
-      <Metric icon={<CreditCard className="h-4 w-4" />} label="Outstanding balance" values={currencies.map((currency) => money(summary?.outstandingByCurrency?.[currency] ?? 0, currency))} />
-      <Metric icon={<CalendarDays className="h-4 w-4" />} label="Awaiting payment" values={[`${summary?.awaitingPayment ?? 0} invoice${summary?.awaitingPayment === 1 ? '' : 's'}`]} />
-      <Metric icon={<CheckCircle2 className="h-4 w-4" />} label="Payments recorded" values={[`${summary?.paymentsRecorded ?? 0} this month`]} />
-    </div>
+    <section aria-label="Payment summary">
+      <StatCards
+        columns={4}
+        stats={[
+          { label: 'Received this month', value: currencies.map((currency) => money(summary?.receivedThisMonth?.[currency] ?? 0, currency)).join(' · '), color: 'default' },
+          { label: 'Outstanding balance', value: currencies.map((currency) => money(summary?.outstandingByCurrency?.[currency] ?? 0, currency)).join(' · '), color: 'default' },
+          { label: 'Awaiting payment', value: String(summary?.awaitingPayment ?? 0), detail: `invoice${summary?.awaitingPayment === 1 ? '' : 's'}`, color: 'warning' },
+          { label: 'Payments recorded', value: String(summary?.paymentsRecorded ?? 0), detail: 'This month', color: 'success' },
+        ]}
+      />
+    </section>
     <AdminResourceToolbar
       search={filters.search}
       onSearchChange={(value) => setFilters({ ...filters, search: value })}
@@ -148,33 +153,46 @@ export default function PaymentsPage() {
       resultLabel="Payments"
       loading={loading}
     />
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-center" aria-label="Filter payments by date">
+    <div className="grid min-w-0 grid-cols-2 gap-3" aria-label="Filter payments by date">
       <Label htmlFor="payments-from" className="sr-only">Payments from date</Label>
-      <Input id="payments-from" type="date" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} className="w-auto" />
+      <Input id="payments-from" type="date" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} className="w-full min-w-0" />
       <Label htmlFor="payments-to" className="sr-only">Payments to date</Label>
-      <Input id="payments-to" type="date" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} className="w-auto" />
+      <Input id="payments-to" type="date" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} className="w-full min-w-0" />
     </div>
-    <Card><CardContent className="p-0">{loading ? <div className="grid gap-3 p-6"><Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" /></div> : error ? <div className="p-10 text-center"><p className="font-medium">Payments unavailable</p><p className="mt-1 text-sm text-muted-foreground">{error}</p><Button variant="secondary" className="mt-4" onClick={() => void load()}>Retry</Button></div> : rows.length === 0 ? <div className="p-12 text-center"><Wallet className="mx-auto h-10 w-10 text-muted-foreground" /><h2 className="mt-4 text-lg font-semibold">Start tracking payments</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Record payments received through M-Pesa, bank transfer, cash or another channel. The ledger keeps confirmed receipts separate from payments awaiting verification.</p><Button className="mt-5" onClick={openForm}><Plus className="mr-2 h-4 w-4" />Record payment</Button></div>  : <AdminDataTable<Row>
-          rows={rows}
-          getRowLabel={({ payment }) => payment.reference}
-          columns={[
-            { id: 'date', header: 'Date', cell: ({ payment }) => new Date(payment.paidAt).toLocaleDateString('en-KE'), accessor: ({ payment }) => payment.paidAt },
-            { id: 'client', header: 'Client', cell: ({ client }) => client.company || client.name, accessor: ({ client }) => client.company || client.name },
-            { id: 'invoice', header: 'Invoice', cell: ({ invoice }) => invoice ? invoice.invoiceNumber : <span className="text-muted-foreground">Standalone</span> },
-            { id: 'method', header: 'Method', cell: ({ payment }) => label(payment.method), accessor: ({ payment }) => payment.method },
-            { id: 'reference', header: 'Reference', cell: ({ payment }) => payment.transactionReference || payment.reference, hideOnMobile: true },
-            { id: 'amount', header: 'Amount', align: 'right', cell: ({ payment }) => money(payment.amount, payment.currency), accessor: ({ payment }) => payment.amount },
-            { id: 'status', header: 'Status', cell: ({ payment }) => <StatusBadge status={payment.status} /> },
-          ]}
-          rowActions={[
-            { label: 'Verify', hidden: ({ payment }) => payment.status !== 'pending_verification', onSelect: ({ payment }) => void paymentAction(payment.id, 'verify') },
-            { label: 'Refund', hidden: ({ payment }) => payment.status !== 'confirmed', onSelect: ({ payment }) => void paymentAction(payment.id, 'refund') },
-            { label: 'Reverse', hidden: ({ payment }) => payment.status !== 'confirmed', onSelect: ({ payment }) => void paymentAction(payment.id, 'reverse') },
-          ]}
-        />}</CardContent></Card>
+    {error ? (
+      <div className="admin-list-state rounded-xl border bg-card" role="alert">
+        <p className="font-medium">Payments unavailable</p>
+        <p className="text-sm text-muted-foreground">{error}</p>
+        <Button variant="secondary" className="mt-2" onClick={() => void load()}>Retry</Button>
+      </div>
+    ) : (
+      <AdminDataTable<Row>
+        rows={rows}
+        loading={loading}
+        getRowLabel={({ payment }) => payment.reference}
+        emptyTitle="Start tracking payments"
+        emptyDescription="Record payments received through M-Pesa, bank transfer, cash or another channel. The ledger keeps confirmed receipts separate from payments awaiting verification."
+        emptyAction={<Button onClick={openForm}><Plus className="mr-2 h-4 w-4" />Record payment</Button>}
+        mobileCard={(row, actions) => <div className="flex min-w-0 items-start justify-between gap-3"><div className="min-w-0 flex-1"><div className="flex min-w-0 items-start justify-between gap-2"><p className="truncate font-medium">{row.client.company || row.client.name}</p><p className="shrink-0 text-right font-medium tabular-nums">{money(row.payment.amount, row.payment.currency)}</p></div><p className="mt-1 text-sm text-muted-foreground">{row.invoice?.invoiceNumber ?? 'Standalone'} · {label(row.payment.method)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><StatusBadge status={row.payment.status} /><span className="text-xs text-muted-foreground">{new Date(row.payment.paidAt).toLocaleDateString('en-KE')}</span></div><p className="mt-1 break-all text-xs text-muted-foreground">{row.payment.transactionReference || row.payment.reference}</p></div>{actions}</div>}
+        columns={[
+          { id: 'date', header: 'Date', cell: ({ payment }) => new Date(payment.paidAt).toLocaleDateString('en-KE'), accessor: ({ payment }) => payment.paidAt },
+          { id: 'client', header: 'Client', cell: ({ client }) => client.company || client.name, accessor: ({ client }) => client.company || client.name },
+          { id: 'invoice', header: 'Invoice', cell: ({ invoice }) => invoice ? invoice.invoiceNumber : <span className="text-muted-foreground">Standalone</span> },
+          { id: 'method', header: 'Method', cell: ({ payment }) => label(payment.method), accessor: ({ payment }) => payment.method },
+          { id: 'reference', header: 'Reference', cell: ({ payment }) => payment.transactionReference || payment.reference, hideOnMobile: true },
+          { id: 'amount', header: 'Amount', align: 'right', cell: ({ payment }) => money(payment.amount, payment.currency), accessor: ({ payment }) => payment.amount },
+          { id: 'status', header: 'Status', cell: ({ payment }) => <StatusBadge status={payment.status} /> },
+        ]}
+        rowActions={[
+          { label: 'Verify', hidden: ({ payment }) => payment.status !== 'pending_verification', onSelect: ({ payment }) => void paymentAction(payment.id, 'verify') },
+          { label: 'Refund', hidden: ({ payment }) => payment.status !== 'confirmed', onSelect: ({ payment }) => void paymentAction(payment.id, 'refund') },
+          { label: 'Reverse', hidden: ({ payment }) => payment.status !== 'confirmed', onSelect: ({ payment }) => void paymentAction(payment.id, 'reverse') },
+        ]}
+      />
+    )}
     {formOpen && (
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-h-[90vh] w-full max-w-2xl">
+        <DialogContent scrollable className="w-full max-w-2xl">
           <DialogHeader>
             <DialogTitle>Record payment</DialogTitle>
             <DialogDescription>Manual tracking only. No transaction is initiated.</DialogDescription>
@@ -285,4 +303,3 @@ export default function PaymentsPage() {
   </main>;
 }
 function Field({ label: fieldLabel, required, children }: { label: string; required?: boolean; children: React.ReactNode }) { return <label className="grid gap-1.5 text-sm"><span className="font-medium">{fieldLabel}{required && <span className="text-destructive"> *</span>}</span>{children}</label>; }
-function Metric({ icon, label: metricLabel, values }: { icon: React.ReactNode; label: string; values: string[] }) { return <Card><CardContent className="p-5"><div className="flex items-center gap-2 text-muted-foreground"><span className="rounded-lg bg-muted p-2">{icon}</span><span className="text-xs font-medium uppercase tracking-wider">{metricLabel}</span></div><div className="mt-4 space-y-1">{values.map((value) => <p key={value} className="text-xl font-semibold tabular-nums">{value}</p>)}</div></CardContent></Card>; }

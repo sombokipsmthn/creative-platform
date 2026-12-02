@@ -7,13 +7,13 @@ export async function GET(request: NextRequest) {
     try {
       const searchParams = request.nextUrl.searchParams;
       const [stats, contractResults, templateResults] = await Promise.all([
-        fetchContractStats(),
+        fetchContractStats(user.id),
         fetchContracts({
           search: searchParams.get('search') || undefined,
           status: searchParams.get('status') || undefined,
           clientId: searchParams.get('clientId') || undefined,
-        }),
-        fetchContractTemplates({}),
+        }, user.id),
+        fetchContractTemplates({}, user.id),
       ]);
 
       return NextResponse.json({

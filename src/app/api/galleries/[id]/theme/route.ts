@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { getCurrentSession } from "@/lib/auth";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { getLocalUser } from "@/lib/auth/get-local-user";
+import { getCurrentUserFromRequest } from "@/lib/auth/get-current-user";
 import { getGalleryTheme, isValidThemeId } from "@/lib/gallery/themes";
 import { creatorBranding } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -15,17 +14,8 @@ type Context = {
 
 type ThemeRow = Record<string, unknown>;
 
-async function getCreator() {
-  const session = await getCurrentSession();
-    const userId = session?.user?.id ?? null;
-  if (!userId) return null;
-
-  try {
-    return await getLocalUser(userId);
-  } catch (error) {
-    console.error("Creator not found for gallery theme route:", error);
-    return null;
-  }
+async function getCreator(request: Request) {
+  return getCurrentUserFromRequest(request);
 }
 
 async function normalizeTheme(row: ThemeRow | undefined, creatorId: string) {
@@ -169,9 +159,9 @@ async function ensureTheme(galleryId: string) {
   return created.rows[0] as ThemeRow;
 }
 
-export async function GET(_request: Request, context: Context) {
+export async function GET(request: Request, context: Context) {
   try {
-    const creator = await getCreator();
+    const creator = await getCreator(request);
     if (!creator) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -208,7 +198,7 @@ export async function GET(_request: Request, context: Context) {
 
 export async function PATCH(request: Request, context: Context) {
   try {
-    const creator = await getCreator();
+    const creator = await getCreator(request);
     if (!creator) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

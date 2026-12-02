@@ -44,10 +44,9 @@ export async function fetchContracts({ search, status, clientId, limit = 50, off
   clientId?: string;
   limit?: number;
   offset?: number;
-}) {
-      const user = await getCurrentUser();
-    if (!user) throw new Error("Unauthenticated");
-    const userId = user.id;
+}, authenticatedUserId?: string) {
+  const userId = authenticatedUserId ?? (await getCurrentUser())?.id;
+  if (!userId) throw new Error("Unauthenticated");
   if (!userId) throw new Error('Unauthenticated');
 
   let where = and(eq(contracts.creatorId, userId));
@@ -277,10 +276,9 @@ export async function saveContractAsTemplate(id: string, data: ContractTemplateI
   return newTemplate;
 }
 
-export async function fetchContractStats() {
-      const user = await getCurrentUser();
-    if (!user) throw new Error("Unauthenticated");
-    const userId = user.id;
+export async function fetchContractStats(authenticatedUserId?: string) {
+  const userId = authenticatedUserId ?? (await getCurrentUser())?.id;
+  if (!userId) throw new Error("Unauthenticated");
   if (!userId) throw new Error('Unauthenticated');
 
   const stats = await db.select({
@@ -303,10 +301,9 @@ export async function fetchContractTemplates({ search, category, limit = 50, off
   category?: string;
   limit?: number;
   offset?: number;
-}) {
-      const user = await getCurrentUser();
-    if (!user) throw new Error("Unauthenticated");
-    const userId = user.id;
+}, authenticatedUserId?: string) {
+  const userId = authenticatedUserId ?? (await getCurrentUser())?.id;
+  if (!userId) throw new Error("Unauthenticated");
   if (!userId) throw new Error('Unauthenticated');
 
   let where = and(

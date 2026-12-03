@@ -29,7 +29,8 @@ export default function ImageCard({
               alt={alt}
               fill
               className="object-cover"
-              priority
+              loading="lazy"
+              sizes="(max-width: 768px) 100vw, 50vw"
             />
           </div>
         </a>
@@ -40,7 +41,8 @@ export default function ImageCard({
             alt={alt}
             fill
             className="object-cover"
-            priority
+            loading="lazy"
+            sizes="(max-width: 768px) 100vw, 50vw"
           />
         </div>
       )}

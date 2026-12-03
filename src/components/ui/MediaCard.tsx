@@ -25,7 +25,8 @@ const MediaCard: React.FC<MediaCardProps> = ({ src, type, alt, caption, href, cl
             alt={alt ?? ''}
             fill
             className="object-cover"
-            priority
+            loading="lazy"
+            sizes="(max-width: 768px) 100vw, 50vw"
           />
         </div>
       )}

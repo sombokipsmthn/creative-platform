@@ -101,6 +101,10 @@ export interface AdminResourceToolbarProps {
   onClearAll?: () => void;
   /** Secondary actions (refresh, export, etc.) - primary creation actions should live in page header */
   secondaryActions?: AdminToolbarAction[];
+  /** Optional trailing action nodes used by compatibility adapters. */
+  trailingActions?: React.ReactNode;
+  /** Optional primary action node for compatibility adapters and specialized lists. */
+  primaryAction?: React.ReactNode;
   /** Selection/bulk action state */
   selection?: AdminToolbarSelectionState;
   /** Total result count (when available) */
@@ -155,6 +159,8 @@ export function AdminResourceToolbar({
   onFilterChange,
   onClearAll,
   secondaryActions = [],
+  trailingActions,
+  primaryAction,
   selection,
   resultCount,
   filteredCount,
@@ -564,7 +570,8 @@ export function AdminResourceToolbar({
           </Button>
         ))}
 
-        {/* No primary action - it belongs in the page header */}
+        {primaryAction}
+        {trailingActions}
       </div>
 
       {/* Active filters display */}

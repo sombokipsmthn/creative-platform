@@ -20,11 +20,22 @@ const canonical = [
   "alert", "avatar", "badge", "button", "card", "dialog", "dropdown-menu", "input",
   "label", "select", "separator", "sheet", "skeleton", "table", "tabs", "textarea",
 ];
+
+const sharedFoundation = {
+  header: 'src/components/ui/AdminPageHeader.tsx',
+  stats: 'src/components/admin/StatCards.tsx',
+  toolbar: 'src/components/admin/AdminResourceToolbar.tsx',
+  table: 'src/components/admin/AdminDataTable.tsx',
+  media: 'src/components/ui/MediaImage.tsx',
+};
+for (const [name, relativePath] of Object.entries(sharedFoundation)) {
+  if (!existsSync(join(root, relativePath))) errors.push(`Missing shared ${name} primitive at ${relativePath}`);
+}
 for (const name of canonical) {
   if (!existsSync(join(uiDir, `${name}.tsx`))) errors.push(`Missing canonical UI component ${name}.tsx`);
 }
 
-const domainSpecific = new Set(["AdminPageHeader.tsx", "DesignSystemProvider.tsx", "GalleryTopNav.tsx", "ImageCard.tsx", "MediaCard.tsx", "SettingsNavigation.tsx", "VideoPlayer.tsx"]);
+const domainSpecific = new Set(["AdminPageHeader.tsx", "DesignSystemProvider.tsx", "GalleryTopNav.tsx", "ImageCard.tsx", "MediaCard.tsx", "MediaImage.tsx", "MobileKeyboardAware.tsx", "SettingsNavigation.tsx", "VideoPlayer.tsx", "share-url.tsx"]);
 for (const file of readdirSync(uiDir).filter((name) => /^[A-Z].*\.tsx$/.test(name) && !domainSpecific.has(name))) {
   const source = readFileSync(join(uiDir, file), "utf8");
   if (!source.includes("Compatibility export")) {
@@ -43,6 +54,10 @@ function walk(dir) {
   }
 }
 walk(join(root, "src"));
+const legacyTokenStylesheet = join(uiDir, "design-tokens.css");
+if (existsSync(legacyTokenStylesheet)) {
+  errors.push("Unreferenced parallel token stylesheet remains at src/components/ui/design-tokens.css; keep global tokens in src/app/globals.css.");
+}
 for (const path of sourceFiles) {
   const source = readFileSync(path, "utf8");
   if (/from ["'](?:@mui|@chakra-ui|antd|bootstrap)["']/.test(source)) {
@@ -102,6 +117,15 @@ for (const path of sourceFiles) {
       errors.push(`Legacy class pattern "${pattern}" found in ${path.replace(root + "/", "")}`);
       break;
     }
+  }
+}
+
+// Verify the canonical mobile-first stats grid starts with one column before 360px.
+const statsPath = join(root, "src/components/admin/StatCards.tsx");
+if (existsSync(statsPath)) {
+  const statsSource = readFileSync(statsPath, "utf8");
+  if (!/grid-cols-1\s+min-\[360px\]:grid-cols-2/.test(statsSource)) {
+    errors.push("StatCards must stack below 360px and use two columns at 360px and above.");
   }
 }
 

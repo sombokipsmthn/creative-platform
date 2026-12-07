@@ -437,18 +437,73 @@ html.dark {
   }
 
   html {
+    min-height: 100%;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
     @apply font-sans;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+
   body {
+    min-height: 100%;
     background-color: var(--color-bg-page);
     color: var(--color-text-primary);
     font-family: var(--font-sans);
     line-height: 1.6;
     @apply bg-background text-foreground;
+  }
+
+  @media (max-width: 767px) {
+    :where(input, textarea, select, [contenteditable="true"]) {
+      font-size: max(16px, 1em);
+      scroll-margin-block: max(1rem, env(safe-area-inset-top));
+    }
+
+    :where(input, textarea, select, [contenteditable="true"]) {
+      font-size: 16px !important;
+    }
+  }
+
+  :where(button, a, input, select, textarea, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])) {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where(button, a, input, select, textarea, [role="button"], [role="link"]) {
+    touch-action: manipulation;
+  }
+
+  @media (pointer: coarse) {
+    :where(button, [role="button"], [role="tab"], summary, input, select) {
+      min-height: 2.75rem;
+    }
+
+    :where(button[data-slot="button"][data-size="icon"], button[data-slot="button"][data-size="icon-sm"], [role="tab"]) {
+      min-width: 2.75rem;
+    }
+
+    :where(button[data-size="icon"], button[data-size="icon-sm"], [aria-label="Toggle navigation menu"], [aria-label="Show keyboard shortcuts"]) {
+      min-width: 2.75rem;
+    }
+
+    .admin-app-shell [data-slot="sheet-content"] a,
+    .admin-app-shell [aria-label="Primary workspace navigation"] a {
+      min-height: 2.75rem;
+    }
   }
 
   h1 {
@@ -493,7 +548,7 @@ html.dark {
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
     border-radius: var(--radius-sm);
   }
@@ -508,6 +563,7 @@ html.dark {
   /* Layout */
   .ui-page {
     min-height: 100vh;
+    min-height: 100dvh;
     background-color: var(--color-bg-page);
     color: var(--color-text-primary);
   }

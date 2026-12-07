@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { makeAvatarDataUrl } from "@/lib/auth/prepare-profile-photo";
 import { authClient } from "@/lib/auth-client";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, Briefcase as BriefcaseBusiness, Check, ImageSquare as ImagePlus, CircleNotch as Loader2, Plus, Trash as Trash2, UserCircle as UserRound, X } from "@phosphor-icons/react";
@@ -11,6 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui/dialog";
 
 type Step = 1 | 2 | 3 | 4;
@@ -80,6 +84,7 @@ export default function CreatorOnboardingModal({
   const { data: session, isPending } = authClient.useSession();
   const user = session?.user ?? null;
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const [currentStep, setCurrentStep] = useState<Step>(1);
   const [profile, setProfile] = useState<ProfileData>({
@@ -115,6 +120,10 @@ export default function CreatorOnboardingModal({
     setSuggestedHandle(suggestion);
     setProfile((p) => ({ ...p, handle: suggestion, name: user.name }));
   }, [user]);
+
+  useEffect(() => {
+    stepHeadingRef.current?.focus({ preventScroll: true });
+  }, [currentStep]);
 
   useEffect(() => {
     if (!profile.handle) return;
@@ -186,15 +195,9 @@ export default function CreatorOnboardingModal({
     setAvatarBusy(true);
     setError(null);
     try {
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch("/api/upload/avatar", { method: "POST", body: form });
-      if (!res.ok) throw new Error("Upload failed");
-      const data = await res.json();
-      setAvatarUrl(data.url);
-      updateProfile("avatarUrl", data.url);
-    } catch {
-      setError("Failed to upload avatar. Try again.");
+      setAvatarUrl(await makeAvatarDataUrl(file));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Unable to edit that image.");
     } finally {
       setAvatarBusy(false);
     }
@@ -223,37 +226,25 @@ export default function CreatorOnboardingModal({
     setError(null);
     setSaving(true);
     try {
-      const responses = await Promise.all([
-        fetch("/api/profile", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            user: { name: profile.name.trim(), handle: profile.handle.trim() },
-            profile: { bio: profile.bio, avatarUrl: avatarUrl || undefined, website: profile.website, location: profile.location },
-            businessProfile: business,
-          }),
-        }),
-        currentStep === 1 && fetch("/api/onboarding", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ section: "profile", name: profile.name.trim(), handle: profile.handle.trim(), bio: profile.bio, website: profile.website, location: profile.location, avatarUrl }),
-        }),
-        currentStep === 2 && fetch("/api/onboarding", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ section: "services", services: services.filter(s => s.name).map(s => ({ name: s.name, description: s.description, category: s.category, defaultRate: s.defaultRate, currency: s.currency })) }),
-        }),
-        currentStep === 3 && fetch("/api/onboarding", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ section: "business", business: { businessName: business.businessName, phone: business.phone, kraPin: business.kraPin, vatRegistered: business.vatRegistered, vatNumber: business.vatNumber, currency: business.currency, depositPercentage: business.depositPercentage, whtRate: business.whtRate } }),
-        }),
-      ].filter(Boolean));
-      if (responses.some((response) => response && !response.ok)) throw new Error("Unable to save onboarding");
+      const sections = {
+        1: { section: "profile", name: profile.name.trim(), handle: profile.handle.trim(), bio: profile.bio, website: profile.website, location: profile.location, avatarUrl: avatarUrl || undefined },
+        2: { section: "services", services: services.filter((service) => service.name).map(({ name, description, category, defaultRate, currency }) => ({ name, description, category, defaultRate, currency })) },
+        3: { section: "business", business: { ...business } },
+        4: { section: "finish" },
+      } satisfies Record<Step, unknown>;
+      const response = await fetch("/api/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sections[currentStep]),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data?.error || "Unable to save onboarding.");
+      }
       if (currentStep < 4) setCurrentStep((s) => (s + 1) as Step);
       else { onComplete?.(); onClose(); }
-    } catch {
-      setError("Failed to save. Try again.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Failed to save. Try again.");
     } finally {
       setSaving(false);
     }
@@ -261,36 +252,50 @@ export default function CreatorOnboardingModal({
 
   if (!user) {
     return (
-      <div className="fixed inset-0 z-[99] flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 text-center text-card-foreground shadow-sm sm:p-8">
-          <h1 className="text-2xl font-semibold text-foreground">Sign in required</h1>
-          <p className="mt-3 text-sm text-muted-foreground">Please sign in to continue setting up your creator workspace.</p>
-          <button type="button" onClick={() => router.push("/sign-in")} className="mt-6 h-11 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground">Go to sign in</button>
-        </div>
-      </div>
+      <Dialog open={isOpen} onOpenChange={onClose}>
+        <DialogContent scrollable className="w-[calc(100%-2rem)] max-w-md">
+          <DialogHeader>
+            <DialogTitle>Sign in required</DialogTitle>
+            <DialogDescription>Please sign in to continue setting up your creator workspace.</DialogDescription>
+          </DialogHeader>
+          <Button type="button" onClick={() => router.push("/sign-in")}>Go to sign in</Button>
+        </DialogContent>
+      </Dialog>
     );
   }
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-[100vw] max-w-none flex-col overflow-hidden rounded-none border-border bg-background p-0 text-foreground md:h-[min(90dvh,900px)] md:max-h-[900px] md:w-[min(calc(100vw-3rem),1120px)] md:max-w-[1120px] md:rounded-2xl">
+      <DialogContent
+        showCloseButton={false}
+        wide
+        aria-describedby="creator-onboarding-description"
+        className="flex h-[100dvh] max-h-[100dvh] w-[calc(100%-1rem)] max-w-none flex-col overflow-hidden rounded-none border-border bg-background p-0 text-foreground md:h-[min(90dvh,900px)] md:max-h-[900px] md:w-[calc(100%-3rem)] md:max-w-[1120px] md:rounded-2xl"
+      >
+        <DialogHeader className="sr-only">
+          <DialogTitle>Creator setup · {STEPS[currentStep - 1].title}</DialogTitle>
+          <DialogDescription id="creator-onboarding-description">Step {currentStep} of {STEPS.length}: {STEPS[currentStep - 1].description}</DialogDescription>
+        </DialogHeader>
         <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-              <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4 lg:px-8">
+          <header className="z-20 shrink-0 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+            <div className="flex min-h-14 items-center justify-between gap-2 px-4 py-2 sm:px-6 sm:py-3 lg:px-8">
                 <div className="flex items-center gap-3">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">K</div>
                   <span className="text-sm font-semibold">KIPSMTHN</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-center gap-1 sm:gap-2">
                   <span className="hidden text-sm text-muted-foreground sm:block">Creator setup</span>
                   {currentStep < 4 && <Button type="button" variant="ghost" size="sm" onClick={dismissOnboarding} disabled={saving} className="min-h-10">Skip for now</Button>}
+                  <Button type="button" variant="ghost" size="icon" aria-label="Close onboarding" onClick={dismissOnboarding} disabled={saving} className="pointer-coarse:size-11">
+                    <X className="h-4 w-4" />
+                  </Button>
                 </div>
-              </div>
-            </header>
+            </div>
+          </header>
 
-            <div className="grid min-w-0 md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
-              <aside className="hidden min-w-0 border-r border-border bg-muted/20 px-5 py-7 md:block lg:px-6">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="grid min-w-0 lg:grid-cols-[260px_minmax(0,1fr)]">
+              <aside className="hidden min-w-0 border-r border-border bg-muted/20 px-5 py-7 lg:block lg:px-6">
                 <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">Setup</p>
                 <h1 className="mt-2 text-xl font-semibold tracking-tight">Build your workspace.</h1>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">Complete the essentials first, then add business details when you&apos;re ready.</p>
@@ -308,11 +313,11 @@ export default function CreatorOnboardingModal({
                   ))}
                 </div>
               </aside>
-              <section className="min-w-0 px-4 py-4 sm:px-6 sm:py-6 md:px-8 lg:px-10 lg:py-8">
+              <section className="min-w-0 px-4 py-4 pb-6 sm:px-6 sm:py-6 md:px-8 lg:px-10 lg:py-8">
                 <div className="mx-auto max-w-3xl">
                   <div className="mb-5 sm:mb-7">
                     <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">Step {currentStep} of {STEPS.length}</p>
-                    <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{STEPS[currentStep - 1].title}</h2>
+                    <h2 ref={stepHeadingRef} tabIndex={-1} className="mt-2 text-2xl font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-3xl">{STEPS[currentStep - 1].title}</h2>
                     <p className="mt-2 text-sm leading-6 text-muted-foreground">{STEPS[currentStep - 1].description}</p>
                   </div>
                   <div className="mb-5 flex gap-2 sm:mb-7" aria-label={`Progress: step ${currentStep} of ${STEPS.length}`}>
@@ -530,7 +535,7 @@ export default function CreatorOnboardingModal({
                     )}
 
                     {error && <div className="mt-6 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm leading-6 text-destructive">{error}</div>}
-                    <div className="mt-6 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-border pt-4 sm:mt-8 sm:flex-row sm:items-center sm:pt-5">
+                    <div className="sticky bottom-0 z-10 -mx-4 mt-6 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-border bg-background/95 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-6 sm:mt-8 sm:flex-row sm:items-center sm:px-6 sm:pt-5 md:-mx-8 md:px-8 lg:-mx-10 lg:px-10">
                       <div>{currentStep > 1 && <Button type="button" onClick={() => { setError(null); setCurrentStep((currentStep - 1) as Step); }} disabled={saving} variant="ghost" className="min-h-11"><ArrowLeft className="mr-2 h-4 w-4" />Back</Button>}</div>
                       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:gap-3">
                         <Button type="submit" disabled={saving || avatarBusy} className="min-h-11">

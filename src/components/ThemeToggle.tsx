@@ -45,7 +45,7 @@ export default function ThemeToggle({ compact = false }: { compact?: boolean }) 
       size={compact ? 'icon' : 'default'}
       aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
       title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
-      className={compact ? 'border border-[var(--color-border-subtle)] bg-[var(--color-bg-card)] text-[var(--color-text-muted)]' : undefined}
+      className={compact ? 'pointer-coarse:min-h-11 pointer-coarse:min-w-11 border border-[var(--color-border-subtle)] bg-[var(--color-bg-card)] text-[var(--color-text-muted)]' : undefined}
     >
       {isDark ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
       {!compact && <span>{isDark ? 'Light mode' : 'Dark mode'}</span>}

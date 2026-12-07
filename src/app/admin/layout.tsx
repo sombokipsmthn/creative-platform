@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { SquaresFour as LayoutDashboard, Users, FolderSimple as FolderKanban, Images as GalleryHorizontalEnd, FileText, Receipt, Wallet as WalletCards, Calendar, Signature as FileSignature, SlidersHorizontal as Settings2, Sparkle as Sparkles, ArrowSquareOut as ExternalLink, List as Menu } from "@phosphor-icons/react";
+import { SquaresFour as LayoutDashboard, Users, FolderSimple as FolderKanban, Images as GalleryHorizontalEnd, FileText, Receipt, Wallet as WalletCards, Calendar, Signature as FileSignature, SlidersHorizontal as Settings2, Sparkle as Sparkles, ArrowSquareOut as ExternalLink, List as Menu, DotsThree as More } from "@phosphor-icons/react";
 import type { Icon } from '@phosphor-icons/react';
 
 import { authClient } from '@/lib/auth-client';
@@ -41,6 +41,13 @@ interface NavSection {
   label: string;
   items: NavItem[];
 }
+
+const mobilePrimaryItems: NavItem[] = [
+  { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
+  { name: "Projects", href: "/admin/projects", icon: FolderKanban },
+  { name: "Clients", href: "/admin/clients", icon: Users },
+  { name: "Galleries", href: "/admin/galleries", icon: GalleryHorizontalEnd },
+];
 
 const workspaceHeaderClassName =
   "flex min-h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-center border-b border-border/70 pt-[env(safe-area-inset-top)]";
@@ -199,6 +206,7 @@ function SidebarContent({
           </Link>
         </div>
       </div>
+
     </div>
   );
 }
@@ -291,6 +299,9 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
     };
   }, [isAuthenticated, session?.user?.id]);
 
+  const activeMobileItem = mobilePrimaryItems.find((item) => pathname === item.href || (item.href !== "/admin" && pathname.startsWith(`${item.href}/`)));
+  const showMobileNavigation = !["/admin/login", "/admin/onboarding"].includes(pathname);
+
   return (
     <div className="admin-app-shell flex min-h-dvh bg-background text-foreground selection:bg-primary/20">
       {/* Desktop Fixed Sidebar */}
@@ -357,7 +368,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
         <div className="flex-1 flex">
           <main
             data-admin-content
-            className={`min-w-0 flex-1 ${
+            className={`min-w-0 flex-1 ${showMobileNavigation ? "pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0" : ""} ${
               splitViewContent ? "lg:w-[65%]" : "w-full"
             }`}
           >
@@ -371,6 +382,25 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
           )}
         </div>
       </div>
+
+      {showMobileNavigation && <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Primary workspace navigation">
+        <div className="grid h-14 grid-cols-5">
+          {mobilePrimaryItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeMobileItem?.href === item.href;
+            return (
+              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium ${active ? "text-primary" : "text-muted-foreground"}`}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                <span className="max-w-full truncate">{item.name}</span>
+              </Link>
+            );
+          })}
+          <Button type="button" variant="ghost" aria-label="More workspace navigation" aria-haspopup="dialog" onClick={() => setMobileOpen(true)} className="flex h-full min-w-0 flex-col items-center justify-center gap-1 rounded-none px-1 text-[10px] font-medium text-muted-foreground">
+            <More className="h-5 w-5" aria-hidden="true" />
+            <span>More</span>
+          </Button>
+        </div>
+      </nav>}
     </div>
   );
 }

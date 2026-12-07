@@ -28,7 +28,7 @@ export default function StatCards({ stats, columns = 4 }: StatCardsProps) {
   };
 
   return (
-    <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${colsClass}`}>
+    <div className={`grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 sm:gap-4 ${colsClass}`}>
       {stats.map((stat) => (
         <div
           key={stat.label}

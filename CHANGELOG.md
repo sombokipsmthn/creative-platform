@@ -3,6 +3,12 @@
 ## Gallery storage — 2026-12-07
 
 - Added opt-in private Cloudflare R2 storage for gallery media and watermark uploads, with shared caps on stored bytes and daily requests.
+- Routed creator profile photo uploads through the same R2 caps and added a photo picker in account settings.
+
+## Gallery portfolio curation — 2026-12-07
+
+- Moved gallery portfolio actions under More and put set and media selection in Photos & Videos.
+- Preserved gallery settings on portfolio saves and surfaced why a gallery has no eligible media in Portfolio Management.
 
 ## Gallery and workspace styling — 2026-12-07
 

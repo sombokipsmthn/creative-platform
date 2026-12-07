@@ -1,5 +1,9 @@
 # Changelog
 
+## Gallery and workspace styling — 2026-12-07
+
+- Improved gallery cover label contrast in both themes, simplified the selected sidebar item to a green outline, and aligned the workspace header divider with the sidebar divider.
+
 ## Mobile experience fixes — 2026-12-02
 
 - Added the public site menu on phones and corrected narrow layouts in public pages, the studio calendar and the new quote form.

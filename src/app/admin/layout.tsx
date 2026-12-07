@@ -42,6 +42,9 @@ interface NavSection {
   items: NavItem[];
 }
 
+const workspaceHeaderClassName =
+  "flex min-h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-center border-b border-border/70 pt-[env(safe-area-inset-top)]";
+
 const navSections: NavSection[] = [
   {
     label: "Overview",
@@ -90,22 +93,22 @@ function NavLink({
   disabled?: boolean;
 }) {
   const Icon = item.icon;
-  const className = `group relative flex min-h-10 items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
+  const className = `group flex min-h-10 items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
     disabled
       ? "cursor-not-allowed text-sidebar-foreground/35"
       : isActive
-        ? "bg-sidebar-foreground/10 text-sidebar-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-sidebar-primary"
+        ? "text-sidebar-foreground/75 outline -outline-offset-1 outline-sidebar-primary/90 hover:text-sidebar-foreground dark:outline-sidebar-primary/65"
         : "text-sidebar-foreground/75 hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground"
   }`;
   const content = (
     <>
       <div className="flex items-center gap-3">
-        <Icon className={`h-4 w-4 shrink-0 transition-colors ${disabled ? "text-sidebar-foreground/30" : isActive ? "text-sidebar-primary" : "text-sidebar-foreground/60 group-hover:text-sidebar-foreground"}`} />
+        <Icon className={`h-4 w-4 shrink-0 transition-colors ${disabled ? "text-sidebar-foreground/30" : "text-sidebar-foreground/60 group-hover:text-sidebar-foreground"}`} />
         <span>{item.name}</span>
       </div>
       {badgeCount > 0 && (
         <Badge
-          variant={isActive ? "secondary" : "outline"}
+          variant="outline"
           className="ml-auto h-5 min-w-5 rounded-md px-1.5 text-[11px] font-medium tabular-nums"
         >
           {badgeCount}
@@ -137,7 +140,7 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       {/* Brand */}
-      <div className="flex h-[4.25rem] items-center border-b border-sidebar-border px-4">
+      <div className={`${workspaceHeaderClassName} px-4`}>
         <Link
           href="/admin"
           onClick={onNavigate}
@@ -301,7 +304,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
       {/* Main Workspace Area */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-[260px]">
         {/* Top Header */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border/70 bg-background/90 px-4 backdrop-blur-xl sm:px-6">
+        <header className={`${workspaceHeaderClassName} sticky top-0 z-20 justify-between bg-background/90 px-4 backdrop-blur-xl sm:px-6`}>
           <div className="flex items-center gap-3">
             {/* Mobile Nav Trigger */}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>

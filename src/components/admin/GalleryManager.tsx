@@ -545,8 +545,7 @@ export default function AdminGalleryManagerPage() {
                             unoptimized
                           />
 
-                          {/* Gradient Overlays */}
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
+                          <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-black/20 to-transparent to-50%" />
                           
                           {/* Top Badges */}
                           <div className="absolute top-4 left-4 flex gap-2">
@@ -584,16 +583,14 @@ export default function AdminGalleryManagerPage() {
                           </DropdownMenu>
 
                           {/* Bottom Info */}
-                          <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end">
-                            <div className="space-y-1">
-                              <p className="ui-meta text-foreground/80 flex items-center gap-2">
-                                <Users className="w-3 h-3 text-primary" />
-                                {gal.client_name || 'Individual Client'}
-                              </p>
-                              <h3 className="text-lg font-medium text-foreground leading-tight">
-                                {gal.title}
-                              </h3>
-                            </div>
+                          <div className="absolute inset-x-0 bottom-0 space-y-1 bg-linear-to-t from-black/75 from-[calc(100%-1.5rem)] to-transparent px-4 pt-6 pb-4">
+                            <p className="ui-meta flex items-center gap-2 text-white">
+                              <Users className="size-3 shrink-0" aria-hidden="true" />
+                              {gal.client_name || 'Individual Client'}
+                            </p>
+                            <h3 className="text-lg font-medium leading-tight text-white">
+                              {gal.title}
+                            </h3>
                           </div>
                         </div>
 

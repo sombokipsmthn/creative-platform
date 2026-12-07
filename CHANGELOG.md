@@ -1,5 +1,9 @@
 # Changelog
 
+## Gallery storage — 2026-12-07
+
+- Added opt-in private Cloudflare R2 storage for gallery media and watermark uploads, with shared caps on stored bytes and daily requests.
+
 ## Gallery and workspace styling — 2026-12-07
 
 - Improved gallery cover label contrast in both themes, simplified the selected sidebar item to a green outline, and aligned the workspace header divider with the sidebar divider.

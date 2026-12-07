@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { withCreatorApi } from "@/lib/api/route-boundaries";
-import { getGalleryStorage } from "@/lib/gallery/storage";
+import { getGalleryStorage, isR2StorageReference } from "@/lib/gallery/storage";
 
 type Context = {
   params: Promise<{ id: string; mediaId: string }>;
@@ -156,6 +156,8 @@ export async function DELETE(_request: Request, context: Context) {
         ].filter((path): path is string => typeof path === 'string' && path.length > 0);
 
         for (const path of paths) {
+          // Project records accept external URLs. R2 objects belong to gallery and watermark records.
+          if (isR2StorageReference(path)) continue;
           await storage.deleteObject(path).catch((e) => console.warn("Storage delete failed:", e));
         }
       } catch (storageError) {

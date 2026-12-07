@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { galleries } from "@/db/schema";
 import { getCurrentUserFromRequest } from "@/lib/auth/get-current-user";
 import { getGalleryStorage } from "@/lib/gallery/storage";
+import { R2BudgetError } from "@/lib/gallery/r2-budget";
 import { processImage } from "@/lib/gallery/image-processing";
 import { processVideo } from "@/lib/gallery/video-processing";
 import { IMAGE_MIME_TYPES, VIDEO_MIME_TYPES, validateGalleryMedia } from "./security";
@@ -220,6 +221,7 @@ export async function POST(request: Request) {
     console.error("POST /api/galleries/upload", { stage, error: error instanceof Error ? error.message : error, ...pgDetails });
 
     const message = error instanceof Error ? error.message : "Upload failed.";
+    if (error instanceof R2BudgetError) return buildErrorResponse(stage, message, 429, pgDetails);
     const status = /ffmpeg|transcod|video stream|thumbnail extraction/i.test(message) ? 415 : 500;
 
     return buildErrorResponse(stage, message, status, pgDetails);

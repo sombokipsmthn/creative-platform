@@ -6,6 +6,7 @@ import { canAccessGalleryMedia, isValidGalleryMediaKey } from "@/lib/gallery/med
 import { getCurrentUserFromRequest } from "@/lib/auth/get-current-user";
 import { getGallerySession } from "@/lib/gallery/session";
 import { getGalleryStorage } from "@/lib/gallery/storage";
+import { R2BudgetError } from "@/lib/gallery/r2-budget";
 
 export const dynamic = "force-dynamic";
 
@@ -98,6 +99,7 @@ export async function GET(request: Request) {
       "Cache-Control": publicPortfolio && !session ? "public, max-age=300" : "private, no-store",
     } });
   } catch (error) {
+    if (error instanceof R2BudgetError) return NextResponse.json({ error: error.message }, { status: 429 });
     console.error("GET /api/public/galleries/media", error);
     return NextResponse.json({ error: "Unable to load media." }, { status: 500 });
   }

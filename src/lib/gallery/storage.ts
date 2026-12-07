@@ -1,3 +1,6 @@
+import { AwsClient } from "aws4fetch";
+import { randomUUID } from "node:crypto";
+import { reserveR2Operation, reserveR2Storage, releaseR2Storage } from "./r2-budget";
 import { del, list, put } from "@vercel/blob";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -17,7 +20,7 @@ function getProvider() {
   if (configured) return configured;
   if (process.env.NODE_ENV !== "production") return "local";
   if (process.env.BLOB_READ_WRITE_TOKEN) return "vercel-blob";
-  throw new Error("Gallery storage is not configured. Set STORAGE_PROVIDER=vercel-blob with BLOB_READ_WRITE_TOKEN, or configure R2_ACCOUNT_ID, R2_BUCKET, and CLOUDFLARE_API_TOKEN.");
+  throw new Error("Gallery storage is not configured. Set STORAGE_PROVIDER=vercel-blob with BLOB_READ_WRITE_TOKEN, or set STORAGE_PROVIDER=r2 with bucket-scoped R2 credentials.");
 }
 
 function safeObjectPath(objectPath: string) {
@@ -85,21 +88,8 @@ class LocalStorage implements GalleryStorage {
   }
 }
 
-function getR2Config() {
-  const accountId = process.env.R2_ACCOUNT_ID;
-  const bucket = process.env.R2_BUCKET;
-  const token = process.env.CLOUDFLARE_API_TOKEN;
-  if (!accountId || !bucket || !token) throw new Error("R2 storage is not configured. Set R2_ACCOUNT_ID, R2_BUCKET and CLOUDFLARE_API_TOKEN.");
-  return { accountId, bucket, token };
-}
-
-function r2ObjectUrl(objectPath: string) {
-  const { accountId, bucket } = getR2Config();
-  return `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${bucket}/objects/${safeObjectPath(objectPath).split("/").map(encodeURIComponent).join("/")}`;
-}
-
-function r2PublicUrl(objectPath: string) {
-  return `/api/public/galleries/media?key=${encodeURIComponent(safeObjectPath(objectPath))}`;
+export function isR2StorageReference(pathOrUrl: string) {
+  return pathFromPathOrUrl(pathOrUrl).replaceAll("\\", "/").startsWith("r2/");
 }
 
 class VercelBlobStorage implements GalleryStorage {
@@ -145,27 +135,58 @@ class VercelBlobStorage implements GalleryStorage {
 }
 
 class R2Storage implements GalleryStorage {
-  async putObject(input: { path: string; body: Buffer | Uint8Array; contentType: string }) {
-    const { token } = getR2Config();
-    const body = Buffer.isBuffer(input.body) ? input.body : Buffer.from(input.body);
-    const response = await fetch(r2ObjectUrl(input.path), { method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": input.contentType }, body: body as unknown as BodyInit });
-    if (!response.ok) throw new Error(`R2 upload failed (${response.status}): ${await response.text()}`);
-    return { path: safeObjectPath(input.path), url: r2PublicUrl(input.path), size: body.byteLength, contentType: input.contentType };
+  private readonly client: AwsClient;
+  private readonly endpoint: string;
+  private readonly bucketId: string;
+
+  constructor() {
+    const { R2_ACCOUNT_ID: accountId, R2_BUCKET: bucket, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey } = process.env;
+    if (!accountId || !/^[a-f0-9]{32}$/.test(accountId) || !bucket || !/^[a-z0-9-]{3,63}$/.test(bucket) || !accessKeyId || !secretAccessKey) {
+      throw new Error("Configure R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY for the private R2 bucket.");
+    }
+    this.bucketId = `${accountId}/${bucket}`;
+    this.endpoint = `https://${accountId}.r2.cloudflarestorage.com/${bucket}`;
+    this.client = new AwsClient({ accessKeyId, secretAccessKey, region: "auto", service: "s3", retries: 0 });
   }
 
-  async deleteObject(pathOrUrl: string) {
-    const rawPath = pathFromPathOrUrl(pathOrUrl);
-    const objectPath = rawPath.startsWith("http") ? decodeURIComponent(new URL(rawPath).pathname.split("/objects/")[1] || "") : rawPath;
-    if (!objectPath) return;
-    safeObjectPath(objectPath);
-    const { token } = getR2Config();
-    const response = await fetch(r2ObjectUrl(objectPath), { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
-    if (!response.ok && response.status !== 404) throw new Error(`R2 delete failed (${response.status}).`);
+  private async request(method: "PUT" | "GET" | "DELETE", key: string, init?: RequestInit) {
+    const encodedKey = key.split("/").map(encodeURIComponent).join("/");
+    return this.client.fetch(`${this.endpoint}/${encodedKey}`, {
+      ...init,
+      method,
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+    });
+  }
+
+  async putObject(input: { path: string; body: Buffer | Uint8Array; contentType: string }) {
+    const objectPath = safeObjectPath(input.path);
+    const directory = path.posix.dirname(objectPath);
+    // Never reuse object keys. A late or retried delete cannot release a new upload's reservation.
+    const key = `r2/${directory}/${randomUUID()}/${path.posix.basename(objectPath)}`;
+    await reserveR2Operation(this.bucketId, "put");
+    await reserveR2Storage(this.bucketId, key, input.body.byteLength);
+    // Keep the reservation if the write outcome is unknown. R2 may have committed it.
+    const response = await this.request("PUT", key, {
+      headers: { "Content-Type": input.contentType, "x-amz-storage-class": "STANDARD" },
+      body: input.body as BodyInit,
+    });
+    if (!response.ok) throw new Error(`R2 upload failed (${response.status}).`);
+    return { path: key, url: `/api/public/galleries/media?key=${encodeURIComponent(key)}`, size: input.body.byteLength, contentType: input.contentType };
+  }
+
+  async deleteObject(objectPath: string) {
+    const key = safeObjectPath(pathFromPathOrUrl(objectPath));
+    const response = await this.request("DELETE", key);
+    if (!response.ok) throw new Error(`R2 delete failed (${response.status}).`);
+    await releaseR2Storage(this.bucketId, key);
   }
 
   async getObject(objectPath: string) {
-    const normalizedPath = pathFromPathOrUrl(objectPath);
-    const response = await fetch(r2ObjectUrl(safeObjectPath(normalizedPath)), { headers: { Authorization: `Bearer ${getR2Config().token}` }, cache: "no-store" });
+    const key = safeObjectPath(pathFromPathOrUrl(objectPath));
+    await reserveR2Operation(this.bucketId, "get");
+    const response = await this.request("GET", key);
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`R2 read failed (${response.status}).`);
     return { body: Buffer.from(await response.arrayBuffer()), contentType: response.headers.get("content-type") || "application/octet-stream" };
@@ -174,10 +195,18 @@ class R2Storage implements GalleryStorage {
 
 export function getGalleryStorage(): GalleryStorage {
   const provider = getProvider();
-  if (provider === "local") return new LocalStorage();
-  if (provider === "r2") return new R2Storage();
-  if (provider === "vercel-blob") return new VercelBlobStorage();
-  throw new Error(`Unsupported storage provider: ${provider}`);
+  if (!["local", "r2", "vercel-blob"].includes(provider)) {
+    throw new Error(`Unsupported storage provider: ${provider}`);
+  }
+  const legacy = provider === "local" || (provider === "r2" && process.env.NODE_ENV !== "production" && !process.env.BLOB_READ_WRITE_TOKEN)
+    ? new LocalStorage()
+    : new VercelBlobStorage();
+  const storageForPath = (objectPath: string) => isR2StorageReference(objectPath) ? new R2Storage() : legacy;
+  return {
+    putObject: async (input) => provider === "r2" ? new R2Storage().putObject(input) : legacy.putObject(input),
+    getObject: async (objectPath) => storageForPath(objectPath).getObject(objectPath),
+    deleteObject: async (objectPath) => storageForPath(objectPath).deleteObject(objectPath),
+  };
 }
 
 export function getGalleryStorageProvider() { return getProvider(); }

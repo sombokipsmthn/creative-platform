@@ -20,6 +20,8 @@ const standard = {
 describe("gallery media authorization", () => {
   it("rejects traversal, malformed, and empty path segments", () => {
     expect(isValidGalleryMediaKey("galleries/g-1/p-1/display.jpg")).toBe(true);
+    expect(isValidGalleryMediaKey("r2/galleries/g-1/p-1/object/display.jpg")).toBe(true);
+    expect(isValidGalleryMediaKey("r2/watermarks/creator/preset/image.png")).toBe(false);
     expect(isValidGalleryMediaKey("galleries/g-1/../display.jpg")).toBe(false);
     expect(isValidGalleryMediaKey("galleries\\g-1\\display.jpg")).toBe(false);
     expect(isValidGalleryMediaKey("galleries/g-1//display.jpg")).toBe(false);

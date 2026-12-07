@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { getLocalUser } from "@/lib/auth/get-local-user";
 import { getGalleryStorage } from "@/lib/gallery/storage";
+import { R2BudgetError } from "@/lib/gallery/r2-budget";
 import { processImage } from "@/lib/gallery/image-processing";
 import { PortfolioGalleryLimitError, withPortfolioGalleryAllowance } from "@/lib/portfolio/entitlements";
 
@@ -377,37 +378,24 @@ export async function POST(
       const basePath =
         `galleries/${galleryId}/${photoId}`;
 
-      const original =
-        await storage.putObject({
-          path: `${basePath}/original.jpg`,
-          body: processed.original,
-          contentType:
-            "image/jpeg",
-        });
-
-      const display =
-        await storage.putObject({
-          path: `${basePath}/display.jpg`,
-          body: processed.display,
-          contentType:
-            "image/jpeg",
-        });
-
-      const thumbnail =
-        await storage.putObject({
-          path: `${basePath}/thumbnail.jpg`,
-          body: processed.thumbnail,
-          contentType:
-            "image/jpeg",
-        });
-
-      const watermarked =
-        await storage.putObject({
-          path: `${basePath}/watermark.jpg`,
-          body: processed.watermark,
-          contentType:
-            "image/jpeg",
-        });
+      const variants = [
+        ["original", processed.original],
+        ["display", processed.display],
+        ["thumbnail", processed.thumbnail],
+        ["watermark", processed.watermark],
+      ] as const;
+      const uploads = await Promise.allSettled(variants.map(async ([variant, buffer]) => storage.putObject({
+        path: `${basePath}/${variant}.jpg`,
+        body: buffer,
+        contentType: "image/jpeg",
+      })));
+      const stored = uploads.flatMap((upload) => upload.status === "fulfilled" ? [upload.value] : []);
+      const failed = uploads.find((upload) => upload.status === "rejected");
+      if (failed) {
+        await Promise.allSettled(stored.map((object) => storage.deleteObject(object.path)));
+        throw failed.reason;
+      }
+      const [original, display, thumbnail, watermarked] = stored;
 
       const result =
         await db.execute(sql`
@@ -482,6 +470,7 @@ export async function POST(
       },
     );
   } catch (error) {
+    if (error instanceof R2BudgetError) return NextResponse.json({ error: error.message }, { status: 429 });
     console.error(
       "POST gallery photos",
       error,

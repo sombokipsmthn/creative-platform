@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { galleries, galleryPhotos } from "@/db/schema";
 import { getCurrentUserFromRequest } from "@/lib/auth/get-current-user";
 import { getGalleryStorage } from "@/lib/gallery/storage";
+import { R2BudgetError } from "@/lib/gallery/r2-budget";
 import { IMAGE_MIME_TYPES, validateGalleryMedia } from "../security";
 
 const sharp = Sharp as any;
@@ -101,6 +102,6 @@ export async function POST(request: Request) {
     console.error("POST /api/galleries/upload/original", error);
     return NextResponse.json({
       error: error instanceof Error ? error.message : "Original upload failed.",
-    }, { status: 500 });
+    }, { status: error instanceof R2BudgetError ? 429 : 500 });
   }
 }

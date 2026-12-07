@@ -4,10 +4,8 @@ import { NextResponse } from "next/server";
 import { sql, inArray } from "drizzle-orm";
 
 import { db } from "@/db";
-import {
-  getGalleryStorage,
-  getGalleryStorageProvider,
-} from "@/lib/gallery/storage";
+import { getGalleryStorage } from "@/lib/gallery/storage";
+import { R2BudgetError } from "@/lib/gallery/r2-budget";
 import { getGallerySession } from "@/lib/gallery/session";
 import { renderDownloadVariant } from "@/lib/gallery/image-processing";
 import { createZip } from "@/lib/gallery/zip";
@@ -224,10 +222,6 @@ async function getSource(
   >,
   variant: Preset["variant"],
 ) {
-  const isR2 =
-    getGalleryStorageProvider() ===
-    "r2";
-
   const keyMap: Record<
     Preset["variant"],
     string
@@ -737,6 +731,7 @@ export async function POST(
       },
     );
   } catch (error) {
+    if (error instanceof R2BudgetError) return NextResponse.json({ error: error.message }, { status: 429 });
     console.error(
       "POST public gallery download",
       error,

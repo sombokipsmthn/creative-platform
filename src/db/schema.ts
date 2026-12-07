@@ -11,6 +11,16 @@ import {
   index,
 } from "drizzle-orm/pg-core";
 
+export const r2UsageCounters = pgTable("r2_usage_counters", {
+  key: text("key").primaryKey(),
+  used: bigint("used", { mode: "number" }).notNull(),
+});
+
+export const r2StoredObjects = pgTable("r2_stored_objects", {
+  key: text("key").primaryKey(),
+  bytes: bigint("bytes", { mode: "number" }).notNull(),
+});
+
 export const users = pgTable("users", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
   authUserId: text("auth_user_id").unique(),

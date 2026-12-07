@@ -110,6 +110,16 @@ Client galleries should support private access and a clear delivery/proofing wor
 
 Storage is behind the existing application abstraction where present. Preserve original assets and generated display/preview/thumbnail variants according to the active implementation. Do not invent storage URLs or claim that local development and production use the same provider. Verify the current adapter and environment configuration before changing uploads or deletes.
 
+### Cloudflare R2 for gallery media
+
+Production can opt in to R2 for new gallery images, videos, originals, generated variants, and watermark preset uploads. Gallery delivery, downloads, and cleanup use the provider recorded in each storage key. Keep `BLOB_READ_WRITE_TOKEN` available for pre-existing Blob assets.
+
+Use the private Standard bucket `creative-platfom-media` and one production database for its quota counters. Apply the `0009_r2_storage_budget` migration before enabling R2. Set `R2_ACCOUNT_ID`, `R2_BUCKET=creative-platfom-media`, and a bucket-scoped Object Read & Write credential in `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` on the server. Then set `STORAGE_PROVIDER=r2` and verify a small creator upload, authorized read, and delete. Use dedicated credentials, bucket, and database for any separate test environment. Keep bucket public access disabled and route production media access through the app.
+
+The app reserves capacity in PostgreSQL before sending R2 requests. It caps storage at 8 GB, uploads at 20,000 per UTC day, and reads at 200,000 per UTC day. Confirmed deletes release storage capacity. Ambiguous uploads retain their reservation until reconciled against the bucket. For rollback, set `STORAGE_PROVIDER=vercel-blob` to switch new writes while keeping the R2 credentials and quota tables for existing R2 media.
+
+The free allowances are shared across the Cloudflare account. Direct bucket access, additional buckets, lifecycle transitions, and other integrations can consume that allowance outside the app's counters. If the database is restored or replaced, reconcile the quota tables against the bucket before resuming R2 access. See [R2 pricing](https://developers.cloudflare.com/r2/pricing/) and [Cloudflare spending limits](https://developers.cloudflare.com/billing/manage/spend-management/).
+
 ## 9. Business workflows and domain rules
 
 - Multiple projects may belong to one client; project-specific quotes, invoices, contracts, payments, calendar events, and galleries should retain correct associations.

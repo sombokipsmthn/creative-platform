@@ -5,7 +5,7 @@ export function galleryMediaProxyUrl(objectPath: string | null | undefined) {
 }
 
 export function isValidGalleryMediaKey(key: string) {
-  return key.startsWith("galleries/") && !key.startsWith("/") && !key.includes("\\") && !key.split("/").some((part) => !part || part === "." || part === "..") && !/[\u0000-\u001f]/.test(key);
+  return (key.startsWith("galleries/") || key.startsWith("r2/galleries/")) && !key.includes("\\") && !key.split("/").some((part) => !part || part === "." || part === "..") && !/[\u0000-\u001f]/.test(key);
 }
 
 export function canAccessGalleryMedia(input: {

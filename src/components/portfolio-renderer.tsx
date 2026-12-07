@@ -2,6 +2,7 @@
 import type { creatorPortfolios, creatorProfiles, projectMedia, projects, users } from "@/db/schema";
 import { useEffect, useRef } from "react";
 import { trackPortfolioView, trackProjectClick, trackContactClick, trackWebsiteClick, trackVideoPlay, useScrollDepthTracking } from "@/lib/portfolio/analytics";
+import Image from "next/image";
 
 export type PortfolioData = {
   user: typeof users.$inferSelect;
@@ -40,18 +41,20 @@ function MediaItem({
           controls
           preload="metadata"
           playsInline
-          className="block h-auto max-h-[720px] w-full object-contain"
+          className="block h-auto max-h-[min(80dvh,720px)] w-full object-contain"
           aria-label={alt}
           onPlay={handleVideoPlay}
         />
       ) : (
-        // Gallery media can be served through the platform's protected media proxy,
-        // so use a regular img rather than requiring a remote next/image host entry.
-        <img
+        <Image
           src={src}
           alt={alt}
+          width={item.width || 1600}
+          height={item.height || 1200}
+          priority={index < 2}
           loading={index < 2 ? "eager" : "lazy"}
-          className="block h-auto max-h-[780px] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.015]"
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 90vw, 70vw"
+          className="block h-auto max-h-[min(80dvh,780px)] w-full object-contain"
         />
       )}
       {item.caption && (
@@ -93,7 +96,7 @@ export function PortfolioRenderer({
   useScrollDepthTracking(handleForTracking);
 
   return (
-    <main className="min-h-screen bg-[#faf9f6] text-[#191919] dark:bg-[#111110] dark:text-[#f4f1eb]">
+    <main className="min-h-[100svh] bg-[#faf9f6] text-[#191919] dark:bg-[#111110] dark:text-[#f4f1eb]">
       <header className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-4 px-5 py-5 sm:px-8 sm:py-7 lg:px-12">
         <a href={preview ? undefined : `/p/${user.handle}`} className="min-w-0 truncate text-sm font-semibold tracking-[0.12em] uppercase">
           {user.name}
@@ -140,10 +143,18 @@ export function PortfolioRenderer({
         </div>
       </section>
 
-      <section
-        aria-label="Selected portfolio projects"
-        className={`mx-auto w-full max-w-[1440px] px-5 pb-20 sm:px-8 sm:pb-28 lg:px-12 lg:pb-36 ${isMosaic ? "columns-1 gap-6 sm:columns-2 lg:columns-3" : isGrid ? "grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:gap-x-8 lg:gap-y-16" : "space-y-20 sm:space-y-28 lg:space-y-36"}`}
-      >
+      {work.length === 0 ? (
+        <section className="mx-auto w-full max-w-[1440px] px-5 pb-24 sm:px-8 lg:px-12" aria-label="Portfolio work">
+          <div className="rounded-2xl border border-dashed border-neutral-300 p-8 text-center dark:border-neutral-700 sm:p-12">
+            <h2 className="text-lg font-medium">Selected work is being prepared</h2>
+            <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-600 dark:text-neutral-300">No public gallery media or published projects are currently available for this portfolio.</p>
+          </div>
+        </section>
+      ) : (
+        <section
+          aria-label="Selected portfolio projects"
+          className={`mx-auto w-full max-w-[1440px] px-5 pb-20 sm:px-8 sm:pb-28 lg:px-12 lg:pb-36 ${isMosaic ? "columns-1 gap-6 sm:columns-2 lg:columns-3" : isGrid ? "grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:gap-x-8 lg:gap-y-16" : "space-y-20 sm:space-y-28 lg:space-y-36"}`}
+        >
         {work.map((project, index) => {
           const media = project.media.filter((item) => !item.isHidden);
           const cover = media.find((item) => item.isCover) || media[0];
@@ -190,7 +201,8 @@ export function PortfolioRenderer({
             </article>
           );
         })}
-      </section>
+        </section>
+      )}
 
       <footer className="border-t border-neutral-200 dark:border-neutral-800">
         <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-5 py-8 text-xs text-neutral-500 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">

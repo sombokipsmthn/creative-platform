@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull, isNotNull, or } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, isNotNull, or } from "drizzle-orm";
 
 import { db } from "@/db";
 
@@ -6,11 +6,9 @@ import { galleries, galleryCollections, galleryPhotos, projects } from "@/db/sch
 
 
 
-export type PortfolioMode = "none" | "all" | "selected";
+import { isPortfolioPhotoIncluded, type PortfolioMode, type SelectionOverride } from "./gallery-selection";
 
-export type SelectionOverride = "inherit" | "include" | "exclude";
-
-
+export { isPortfolioPhotoIncluded, type PortfolioMode, type SelectionOverride } from "./gallery-selection";
 
 export function galleryMediaProxyUrl(objectPath: string | null | undefined) {
 
@@ -34,29 +32,10 @@ export function isClientPhotoVisible(visibility: "all" | "authorized" | "guest" 
 
 
 
-export function isPortfolioPhotoIncluded(
-
-  mode: PortfolioMode,
-
-  collectionSelection: SelectionOverride | null | undefined,
-
-  photoSelection: SelectionOverride | null | undefined,
-
-) {
-
-  if (photoSelection === "exclude") return false;
-
-  if (photoSelection === "include") return true;
-
-  if (collectionSelection === "exclude") return false;
-
-  if (collectionSelection === "include") return true;
-
-  return mode === "all";
-
+export function orderSelectedIds<T extends string>(selectedIds: readonly T[], eligibleIds: readonly T[]) {
+  const eligible = new Set(eligibleIds);
+  return selectedIds.filter((id, index) => eligible.has(id) && selectedIds.indexOf(id) === index);
 }
-
-
 
 export async function getCuratedGalleryMedia(creatorId: string) {
 
@@ -74,7 +53,7 @@ export async function getCuratedGalleryMedia(creatorId: string) {
 
     .from(galleries)
 
-    .innerJoin(projects, eq(galleries.projectId, projects.id))
+    .leftJoin(projects, eq(galleries.projectId, projects.id))
 
     .innerJoin(galleryPhotos, eq(galleryPhotos.galleryId, galleries.id))
 
@@ -88,13 +67,15 @@ export async function getCuratedGalleryMedia(creatorId: string) {
 
       isNotNull(galleries.publishedAt),
 
-      eq(projects.creatorId, creatorId),
-
-      eq(projects.visibility, "public"),
-
-      eq(projects.status, "published"),
-
-      isNotNull(projects.publishedAt),
+      or(
+        and(isNull(galleries.projectId), inArray(galleries.portfolioPublishMode, ["all", "selected"])),
+        and(
+          eq(projects.creatorId, creatorId),
+          eq(projects.visibility, "public"),
+          eq(projects.status, "published"),
+          isNotNull(projects.publishedAt),
+        ),
+      ),
 
       isNull(galleries.accessPin),
 
@@ -102,7 +83,10 @@ export async function getCuratedGalleryMedia(creatorId: string) {
 
       eq(galleryPhotos.isHidden, false),
 
-      or(eq(galleryCollections.clientVisibility, "all"), isNull(galleryCollections.id)), 
+      or(
+        and(eq(galleryCollections.clientVisibility, "all"), eq(galleryCollections.galleryId, galleries.id)),
+        isNull(galleryPhotos.collectionId),
+      ),
 
     ))
 

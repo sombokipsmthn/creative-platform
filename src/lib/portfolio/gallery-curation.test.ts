@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isClientPhotoVisible, isPortfolioPhotoIncluded } from "./gallery-curation";
+import { isClientPhotoVisible, isPortfolioPhotoIncluded, orderSelectedIds } from "./gallery-curation";
 
 describe("gallery portfolio curation precedence", () => {
   it("publishes an entire gallery by default", () => {
@@ -16,6 +16,16 @@ describe("gallery portfolio curation precedence", () => {
     expect(isPortfolioPhotoIncluded("all", "include", "exclude")).toBe(false);
     expect(isPortfolioPhotoIncluded("selected", "include", "exclude")).toBe(false);
     expect(isPortfolioPhotoIncluded("all", "exclude", "include")).toBe(true);
+  });
+
+  it("hides every selection when the gallery is turned off", () => {
+    expect(isPortfolioPhotoIncluded("off", "include", "include")).toBe(false);
+    expect(isPortfolioPhotoIncluded("off", "include", "inherit")).toBe(false);
+  });
+
+  it("preserves selected project ordering while removing stale and duplicate ids", () => {
+    expect(orderSelectedIds(["b", "a", "b", "stale"], ["a", "b"])).toEqual(["b", "a"]);
+    expect(orderSelectedIds([], ["a"])).toEqual([]);
   });
 
   it("keeps client visibility independent from portfolio visibility", () => {

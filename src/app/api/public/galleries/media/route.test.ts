@@ -6,7 +6,7 @@ const { mockDb, mockGetUser, mockGetSession, mockStorage } = vi.hoisted(() => {
   const galleryFind = vi.fn();
   const projectFind = vi.fn();
   return {
-    mockDb: { select: vi.fn(() => query), query: { galleries: { findFirst: galleryFind }, projects: { findFirst: projectFind } } },
+    mockDb: { select: vi.fn(() => query), query: { galleries: { findFirst: galleryFind }, projects: { findFirst: projectFind }, creatorPortfolios: { findFirst: vi.fn() } } },
     mockGetUser: vi.fn(),
     mockGetSession: vi.fn(),
     mockStorage: { getObject: vi.fn() },
@@ -49,7 +49,7 @@ function setupMedia(media: MockMedia = baseMedia) {
   const query = mockDb.select();
   query.limit.mockResolvedValue([media]);
   mockDb.query.galleries.findFirst.mockResolvedValue(baseGallery);
-  mockDb.query.projects.findFirst.mockResolvedValue({ id: "project-1", creatorId: "creator-1", visibility: "public", publishedAt: new Date("2025-01-01") });
+  mockDb.query.projects.findFirst.mockResolvedValue({ id: "project-1", creatorId: "creator-1", visibility: "public", status: "published", publishedAt: new Date("2025-01-01") });
   mockStorage.getObject.mockResolvedValue({ body: Buffer.from("media"), contentType: "image/jpeg" });
 }
 
@@ -67,6 +67,27 @@ describe("public gallery media authorization route", () => {
     expect(response.headers.get("Content-Type")).toBe("image/jpeg");
     expect(response.headers.get("Cache-Control")).toContain("public");
     expect(mockStorage.getObject).toHaveBeenCalledWith("galleries/gallery-1/photo-1/display.jpg");
+  });
+
+  it("serves selected standalone media only from a published portfolio", async () => {
+    setupMedia({ ...baseMedia, projectId: null });
+    mockDb.query.creatorPortfolios.findFirst.mockResolvedValueOnce(undefined);
+    expect((await GET(mediaRequest())).status).toBe(401);
+    mockDb.query.creatorPortfolios.findFirst.mockResolvedValueOnce({ userId: "creator-1" });
+    expect((await GET(mediaRequest())).status).toBe(200);
+    expect(mockDb.query.projects.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("keeps unpublished and private linked projects out of the public portfolio", async () => {
+    for (const project of [
+      { creatorId: "creator-1", visibility: "private", status: "published" },
+      { creatorId: "creator-1", visibility: "public", status: "draft" },
+      { creatorId: "different-creator", visibility: "public", status: "published" },
+    ]) {
+      mockDb.query.projects.findFirst.mockResolvedValueOnce({ ...project, publishedAt: new Date() });
+      expect((await GET(mediaRequest())).status).toBe(401);
+    }
+    expect(mockStorage.getObject).not.toHaveBeenCalled();
   });
 
   it("denies private, hidden, uncurated, PIN-protected, or expired media", async () => {

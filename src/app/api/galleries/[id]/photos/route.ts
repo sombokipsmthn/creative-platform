@@ -562,10 +562,10 @@ export async function PATCH(
       return NextResponse.json({ error: "One or more photos were not found in this gallery." }, { status: 404 });
     }
 
-    const changesPortfolioExposure = ["inherit", "include", "exclude"].includes(body.portfolioSelection) ||
-      body.collectionId !== undefined || body.isHidden !== undefined;
+    const changesPortfolioSelection = ["inherit", "include", "exclude"].includes(body.portfolioSelection);
+    const changesPortfolioExposure = changesPortfolioSelection || body.collectionId !== undefined || body.isHidden !== undefined;
     const updatePhoto = async (executor: typeof db) => {
-    if (changesPortfolioExposure) {
+    if (changesPortfolioSelection) {
       await executor.execute(sql`
         UPDATE gallery_photos
         SET portfolio_selection = ${body.portfolioSelection}, updated_at = now()

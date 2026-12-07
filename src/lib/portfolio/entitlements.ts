@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { entitlements, subscriptions, subscriptionPlans, users } from "@/db/schema";
+import { getPortfolioAccessState } from "@/lib/portfolio/access";
 
 export const PORTFOLIO_FEATURES = {
   portfolioPro: "portfolio_pro",
@@ -26,14 +27,15 @@ export function portfolioDowngradeGraceDays() {
 }
 
 async function getGrantedPortfolioFeatures(userId: string) {
-  if (process.env.NODE_ENV === "development" && process.env.PORTFOLIO_PRO_DEV_ACCESS === "true") {
-    return new Set<string>(Object.values(PORTFOLIO_FEATURES));
-  }
-
   try {
     const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
     const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-    if (adminEmail && user?.email.toLowerCase() === adminEmail) {
+    const isAuthorizedDeveloper = Boolean(adminEmail && user?.email.toLowerCase() === adminEmail);
+    const developmentAccess = getPortfolioAccessState({ commercialAccess: false, authorizedDeveloper: isAuthorizedDeveloper });
+    if (developmentAccess.authorizedDevelopmentAccess) {
+      return new Set<string>(Object.values(PORTFOLIO_FEATURES));
+    }
+    if (isAuthorizedDeveloper) {
       return new Set<string>(Object.values(PORTFOLIO_FEATURES));
     }
 
@@ -78,7 +80,12 @@ export async function hasPortfolioFeatureAccess(userId: string, featureKey: stri
 export async function getPortfolioFeatureAccess(userId: string) {
   const features = await getGrantedPortfolioFeatures(userId);
   const isPremium = features.has(PORTFOLIO_FEATURES.portfolioPro);
+  const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const authorizedDeveloper = Boolean(adminEmail && user?.email.toLowerCase() === adminEmail);
+  const access = getPortfolioAccessState({ commercialAccess: isPremium, authorizedDeveloper });
   return {
+    ...access,
     isPremium,
     publishedGalleryLimit: isPremium ? null : portfolioFreeGalleryLimit(),
     features: Object.fromEntries(
@@ -93,7 +100,7 @@ export async function countPublishedPortfolioGalleries(executor: { execute: (que
     SELECT COUNT(DISTINCT g.id)::int AS count
     FROM galleries g
     INNER JOIN creator_portfolios cp ON cp.user_id = g.creator_id AND cp.is_published = true
-    INNER JOIN projects p ON p.id = g.project_id
+    LEFT JOIN projects p ON p.id = g.project_id
     INNER JOIN gallery_photos photo ON photo.gallery_id = g.id
     LEFT JOIN gallery_collections collection ON collection.id = photo.collection_id
     WHERE g.creator_id = ${creatorId}
@@ -101,12 +108,13 @@ export async function countPublishedPortfolioGalleries(executor: { execute: (que
       AND g.published_at IS NOT NULL
       AND g.access_pin IS NULL
       AND (g.expires_at IS NULL OR g.expires_at > now())
-      AND p.creator_id = ${creatorId}
-      AND p.visibility = 'public'
-      AND p.status = 'published'
-      AND p.published_at IS NOT NULL
+      AND (
+        (g.project_id IS NULL AND g.portfolio_publish_mode IN ('all', 'selected'))
+        OR (p.creator_id = ${creatorId} AND p.visibility = 'public' AND p.status = 'published' AND p.published_at IS NOT NULL)
+      )
+      AND g.portfolio_publish_mode <> 'off'
       AND photo.is_hidden = false
-      AND (collection.id IS NULL OR collection.client_visibility = 'all')
+      AND (photo.collection_id IS NULL OR (collection.gallery_id = g.id AND collection.client_visibility = 'all'))
       AND (
         COALESCE(photo.portfolio_selection, 'inherit') = 'include'
         OR (COALESCE(photo.portfolio_selection, 'inherit') <> 'exclude' AND COALESCE(collection.portfolio_selection, 'inherit') = 'include')

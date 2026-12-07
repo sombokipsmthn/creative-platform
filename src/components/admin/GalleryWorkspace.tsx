@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
-import { Heart, Stack as Layers, CircleNotch as Loader2, Palette, Plus, PencilSimple, Gear as Settings, Upload, X, Trash as Trash2, Video, Check, MinusCircle, CaretLeft, CaretRight, Circle, FolderSimple, Eye, EyeSlash, ImageSquare, ArrowsOut as Expand, ArrowsIn as Collapse } from "@phosphor-icons/react"
+import { Heart, Stack as Layers, CircleNotch as Loader2, Palette, Plus, PencilSimple, Gear as Settings, Upload, X, Trash as Trash2, Video, Check, CaretLeft, CaretRight, Circle, FolderSimple, Eye, EyeSlash, ImageSquare, ArrowsOut as Expand, ArrowsIn as Collapse } from "@phosphor-icons/react"
 import { useParams } from 'next/navigation'
 import Image from 'next/image'
 import { transformGalleryResponse } from '@/lib/gallery/transform'
@@ -12,6 +12,8 @@ import GalleryDesignTab from '@/components/gallery/GalleryDesignTab'
 import GallerySettingsTab from '@/components/gallery/GallerySettingsTab'
 import GalleryActivityTab from '@/components/gallery/GalleryActivityTab'
 import PhotoUploader from '@/components/admin/PhotoUploader'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { isPortfolioPhotoIncluded, type PortfolioMode, type SelectionOverride } from '@/lib/portfolio/gallery-selection'
 import { SelectCompat } from '@/components/ui/select-compat';
 
 interface GalleryCollection {
@@ -21,7 +23,7 @@ interface GalleryCollection {
   description: string | null
   sortOrder: number
   photo_count?: number
-  portfolioSelection?: 'inherit' | 'include' | 'exclude'
+  portfolioSelection?: SelectionOverride
   createdAt: string
 }
 
@@ -39,7 +41,7 @@ interface GalleryPhoto {
   audioCodec: string | null
   sortOrder: number
   isHidden: boolean
-  portfolioSelection?: 'inherit' | 'include' | 'exclude'
+  portfolioSelection?: SelectionOverride
   isFavorite: boolean
   isSelected: boolean
   createdAt: string
@@ -56,7 +58,7 @@ interface GalleryData {
   slug: string
   status: string
   coverPhotoId?: string | null
-  portfolioPublishMode?: 'none' | 'all' | 'selected'
+  portfolioPublishMode?: PortfolioMode
   allowDownloads?: boolean
   allowFavorites?: boolean
   allowSelections?: boolean
@@ -81,7 +83,7 @@ export default function GalleryWorkspacePage() {
   const [thumbnailFit, setThumbnailFit] = useState<'cover' | 'contain'>('cover')
   const [focusMode, setFocusMode] = useState(false)
   const [uploadTrigger, setUploadTrigger] = useState(0)
-  const [portfolioMode, setPortfolioMode] = useState<'none' | 'all' | 'selected'>('none')
+  const [savingPortfolio, setSavingPortfolio] = useState(false)
   const [gallery, setGallery] = useState<GalleryData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -125,25 +127,13 @@ export default function GalleryWorkspacePage() {
       presets: Array.isArray(transformed.presets) ? transformed.presets : [],
       watermark: transformed.watermark || null,
     } as unknown as GalleryData)
-    setPortfolioMode((transformed.gallery?.portfolioPublishMode as 'none' | 'all' | 'selected') || 'none')
   }, [id])
 
   useEffect(() => {
     const fetchGallery = async () => {
       try {
         setLoading(true)
-        const response = await fetch(`/api/galleries/${id}`)
-        if (!response.ok) throw new Error('Failed to load gallery')
-        const rawData = await response.json() as Record<string, unknown>
-        const transformed = transformGalleryResponse(rawData)
-        setGallery({
-          ...(transformed.gallery || {}),
-          photos: Array.isArray(transformed.photos) ? transformed.photos : [],
-          collections: Array.isArray(transformed.collections) ? transformed.collections : [],
-          approval: transformed.approval || null,
-          presets: Array.isArray(transformed.presets) ? transformed.presets : [],
-          watermark: transformed.watermark || null,
-        } as unknown as GalleryData)
+        await refreshGallery()
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load gallery')
       } finally {
@@ -151,8 +141,8 @@ export default function GalleryWorkspacePage() {
       }
     }
 
-    fetchGallery()
-  }, [id])
+    void fetchGallery()
+  }, [refreshGallery])
 
   const handlePhotoToggle = (photoId: string) => {
     setSelectedPhotos((prev) => {
@@ -287,36 +277,48 @@ export default function GalleryWorkspacePage() {
     () => new Map((gallery?.collections || []).map((item) => [item.id, item.portfolioSelection])),
     [gallery?.collections],
   )
-  const isPortfolioIncluded = useCallback((photo: GalleryPhoto) => {
-    if (photo.portfolioSelection === 'exclude') return false
-    if (photo.portfolioSelection === 'include') return true
-    const collectionSelection = photo.collectionId
-      ? collectionSelectionById.get(photo.collectionId)
-      : undefined
-    if (collectionSelection === 'exclude') return false
-    if (collectionSelection === 'include') return true
-    return gallery?.portfolioPublishMode === 'all'
-  }, [collectionSelectionById, gallery?.portfolioPublishMode])
+  useEffect(() => {
+    if (!loading && activeTab === 'photos' && window.location.hash === '#portfolio-curation') {
+      document.getElementById('portfolio-curation')?.scrollIntoView()
+    }
+  }, [activeTab, loading])
 
-  const updatePortfolioSelection = async (photoIds: string[], selection: 'include' | 'exclude') => {
-    if (!photoIds.length) return
+  const portfolioMode = gallery?.portfolioPublishMode ?? 'none'
+  const isPortfolioIncluded = useCallback((photo: GalleryPhoto) => (
+    isPortfolioPhotoIncluded(
+      portfolioMode,
+      photo.collectionId ? collectionSelectionById.get(photo.collectionId) : undefined,
+      photo.portfolioSelection,
+    )
+  ), [collectionSelectionById, portfolioMode])
+
+  const savePortfolioSelection = async (resource: '' | '/photos' | '/collections', values: Record<string, unknown>) => {
+    if (savingPortfolio) return
+    setSavingPortfolio(true)
     setError(null)
     try {
-      const responses = await Promise.all(photoIds.map((photoId) => fetch(`/api/galleries/${id}/photos`, {
+      const response = await fetch(`/api/galleries/${id}${resource}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photoId, portfolioSelection: selection }),
-      })))
-      if (responses.some((response) => !response.ok)) throw new Error('Unable to update portfolio selection')
+        body: JSON.stringify(values),
+      })
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { error?: string } | null
+        throw new Error(body?.error || 'Unable to update portfolio selection')
+      }
       await refreshGallery()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update portfolio selection')
+    } finally {
+      setSavingPortfolio(false)
     }
   }
 
-  const handlePortfolioToggle = async (photo: GalleryPhoto) => {
-    await updatePortfolioSelection([photo.id], isPortfolioIncluded(photo) ? 'exclude' : 'include')
-  }
+  const updatePortfolioSelection = (photoIds: string[], selection: SelectionOverride) =>
+    savePortfolioSelection('/photos', { photoIds, portfolioSelection: selection })
+
+  const handlePortfolioToggle = (photo: GalleryPhoto) =>
+    updatePortfolioSelection([photo.id], isPortfolioIncluded(photo) ? 'exclude' : 'include')
 
   const handleToggleHidden = async (photoId: string, isHidden: boolean) => {
     setError(null)
@@ -646,29 +648,23 @@ export default function GalleryWorkspacePage() {
 
                 {/* COMPACT BULK-ACTION TOOLBAR */}
                 {selectedPhotos.size > 0 && (
-                  <div className="sticky top-2 z-10 ui-card flex items-center justify-between gap-2 rounded-xl border border-[var(--color-border-subtle)] px-3 py-2 shadow-sm">
+                  <div className="sticky top-2 z-10 ui-card flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-border-subtle)] px-3 py-2 shadow-sm">
                     <span className="shrink-0 text-xs font-semibold tabular-nums">
                       {selectedPhotos.size} selected
                     </span>
-                    <div className="flex min-w-0 items-center justify-end gap-1">
-                      <button
-                        type="button"
-                        onClick={() => void updatePortfolioSelection(Array.from(selectedPhotos), 'include')}
-                        aria-label="Add selected items to portfolio"
-                        title="Add to portfolio"
-                        className="rounded-lg p-2 transition hover:bg-[var(--color-bg-soft)]"
-                      >
-                        <Check className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void updatePortfolioSelection(Array.from(selectedPhotos), 'exclude')}
-                        aria-label="Remove selected items from portfolio"
-                        title="Remove from portfolio"
-                        className="rounded-lg p-2 transition hover:bg-[var(--color-bg-soft)]"
-                      >
-                        <MinusCircle className="h-4 w-4" />
-                      </button>
+                    <div className="flex min-w-0 flex-wrap items-center gap-1">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button type="button" variant="ghost" size="sm" className="min-h-10" disabled={savingPortfolio || portfolioMode === 'off'}>
+                            Portfolio
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => void updatePortfolioSelection(Array.from(selectedPhotos), 'include')}>Include selected media</DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => void updatePortfolioSelection(Array.from(selectedPhotos), 'exclude')}>Exclude selected media</DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => void updatePortfolioSelection(Array.from(selectedPhotos), 'inherit')}>Follow set or gallery</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                       <button
                         type="button"
                         onClick={() => {
@@ -791,12 +787,34 @@ export default function GalleryWorkspacePage() {
                   </div>
                 )}
 
+                <section id="portfolio-curation" aria-labelledby="portfolio-curation-title" className="flex scroll-mt-20 flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 id="portfolio-curation-title" className="text-sm font-semibold">Portfolio curation</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {portfolioMode === 'off'
+                        ? 'Choose an inclusion option to restore your saved set and media selections.'
+                        : 'Choose sets below or select individual photos and videos and open Portfolio.'}
+                    </p>
+                  </div>
+                  <SelectCompat
+                    aria-label="Gallery portfolio inclusion"
+                    value={portfolioMode}
+                    onChange={(event) => void savePortfolioSelection('', { portfolioPublishMode: event.target.value })}
+                    className="min-h-11 w-full sm:w-60"
+                    disabled={savingPortfolio}
+                  >
+                    {portfolioMode === 'none' && <option value="none">Choose portfolio inclusion</option>}
+                    <option value="selected">Selected sets and media</option>
+                    <option value="all">Entire gallery</option>
+                    <option value="off">Hidden from portfolio</option>
+                  </SelectCompat>
+                </section>
+
                 {/* PHOTOS GRID */}
                 <section className="space-y-3">
                   <div className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <h2 className="text-base font-semibold">Photos & Videos</h2>
-                      <p className="text-xs text-[var(--color-text-muted)]">Select images to feature on your public portfolio.</p>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <label className="sr-only" htmlFor="gallery-thumbnail-size">Thumbnail size</label>
@@ -905,7 +923,24 @@ export default function GalleryWorkspacePage() {
                       </nav>
                       {photoGroups.filter((group) => activeCollectionId === '__all__' || group.id === activeCollectionId).map((group) => (
                         <section key={group.id} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'move' }} onDrop={(event) => { event.preventDefault(); const photoId = event.dataTransfer.getData('text/plain') || draggedPhotoId; if (photoId) void handleDropPhotoIntoCollection(photoId, group.id === '__unassigned__' ? null : group.id) }} className={cn('border-b border-border/40 pb-4 transition-colors', draggedPhotoId && 'border-dashed border-primary/60')}>
-                          <div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="text-sm font-medium">{group.title}</h3><p className="text-xs text-[var(--color-text-muted)]">{group.photos.length} {group.photos.length === 1 ? 'item' : 'items'} · Drop media here to move</p></div>{draggedPhotoId && <span className="text-xs text-[var(--color-accent)]">Drop to move</span>}</div>
+                          <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-medium">{group.title}</h3><p className="text-xs text-[var(--color-text-muted)]">{group.photos.length} {group.photos.length === 1 ? 'item' : 'items'} · Drop media here to move</p></div>{draggedPhotoId && <span className="text-xs text-[var(--color-accent)]">Drop to move</span>}
+                            {group.id !== '__unassigned__' && (
+                              <SelectCompat
+                                aria-label={`Portfolio inclusion for ${group.title}`}
+                                value={collectionSelectionById.get(group.id) ?? 'inherit'}
+                                onChange={(event) => void savePortfolioSelection('/collections', {
+                                  collectionId: group.id,
+                                  portfolioSelection: event.target.value,
+                                })}
+                                className="min-h-11 w-auto max-w-full"
+                                disabled={savingPortfolio || portfolioMode === 'off'}
+                              >
+                                <option value="inherit">Follow gallery</option>
+                                <option value="include">Include set</option>
+                                <option value="exclude">Exclude set</option>
+                              </SelectCompat>
+                            )}
+                          </div>
                           {group.photos.length > 0 ? (
                     <div className={cn(
                       'admin-media-grid grid',
@@ -1049,7 +1084,7 @@ export default function GalleryWorkspacePage() {
                         </div>
                         <aside aria-label="Media details and actions" className="flex shrink-0 flex-col gap-3 overflow-y-auto rounded-xl border border-white/15 bg-white/5 p-4 text-white lg:w-72">
                           <div><p className="text-xs font-medium uppercase tracking-wide text-white/60">Media details</p><p className="mt-1 break-all text-sm">{previewPhoto.filename}</p><p className="mt-2 text-sm text-white/70">{isPortfolioIncluded(previewPhoto) ? 'Included in portfolio' : 'Not included in portfolio'}</p><p className="text-sm text-white/70">{previewPhoto.isHidden ? 'Hidden from gallery' : 'Visible in gallery'}</p><p className="text-sm text-white/70">{previewPhoto.createdAt ? new Date(previewPhoto.createdAt).toLocaleDateString('en-KE') : ''}</p></div>
-                          <Button type="button" variant={isPortfolioIncluded(previewPhoto) ? 'secondary' : 'primary'} className="min-h-11 justify-start" onClick={() => void handlePortfolioToggle(previewPhoto)}>{isPortfolioIncluded(previewPhoto) && <Check className="h-4 w-4" />}{isPortfolioIncluded(previewPhoto) ? 'Remove from portfolio' : 'Add to portfolio'}</Button>
+                          <Button type="button" variant={isPortfolioIncluded(previewPhoto) ? 'secondary' : 'primary'} className="min-h-11 justify-start" disabled={savingPortfolio || portfolioMode === 'off'} onClick={() => void handlePortfolioToggle(previewPhoto)}>{isPortfolioIncluded(previewPhoto) && <Check className="h-4 w-4" />}{isPortfolioIncluded(previewPhoto) ? 'Remove from portfolio' : 'Add to portfolio'}</Button>
                           <Button type="button" variant="secondary" className="min-h-11 justify-start" onClick={() => void handleToggleHidden(previewPhoto.id, previewPhoto.isHidden)}>{previewPhoto.isHidden ? 'Show in gallery' : 'Hide from gallery'}</Button>
                         </aside>
                       </div>

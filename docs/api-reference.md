@@ -285,6 +285,13 @@ Fetch calendar events from all entities within a date range.
 
 ---
 
+### Gallery portfolio curation
+
+- `GET /api/portfolio` lists the creator’s galleries, including those with zero eligible items. `gallerySelections` reports their mode, eligible media count, and status. `galleryPreviewProjects` contains eligible media for the portfolio preview.
+- `PATCH /api/galleries/[id]` accepts `portfolioPublishMode`. Use `all` to include eligible media by default, `selected` to include explicit selections, or `off` to hide the entire gallery while keeping its saved selections. Existing `none` galleries retain explicit selections for eligible linked projects. Fields omitted from a patch retain their values.
+- Set and media overrides are saved through `PATCH /api/galleries/[id]/collections` and `PATCH /api/galleries/[id]/photos`. An individual media override takes precedence over its set. The gallery’s inclusion mode applies when both inherit.
+- A gallery must be published, unexpired, and free of PIN protection. Linked galleries require a published public project owned by the creator. Standalone galleries require `all` or `selected` mode. Hidden media and client-restricted sets are excluded.
+
 ### Gallery Access API
 
 #### POST /api/public/galleries/[slug]/access

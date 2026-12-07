@@ -1,7 +1,8 @@
-import { Metadata } from 'next';
-import { notFound } from 'next/navigation';
-import { getPublicCreatorByHandle, getPublicProjects } from '@/lib/portfolio/public-content';
-import { PortfolioContent } from './PortfolioContent';
+import type { Metadata } from 'next';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { getPublishedPortfolio } from '@/app/p/[handle]/data';
+import { getPublicCreatorByHandle } from '@/lib/portfolio/public-content';
+import { PortfolioRenderer } from '@/components/portfolio-renderer';
 
 interface PageProps {
   params: Promise<{ handle: string }>;
@@ -18,8 +19,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
 
-  const projects = await getPublicProjects(creator.id);
-  const firstProjectCover = projects[0]?.cover?.displayUrl;
+  const published = await getPublishedPortfolio(handle);
+  if (!published) return { title: 'Portfolio Not Found', description: 'The requested portfolio is not published.' };
+  const firstProjectCover = published.projects[0]?.media?.[0]?.displayUrl;
 
   return {
     title: `${creator.headline || `Portfolio of ${creator.name}`} | ${creator.name}`,
@@ -49,27 +51,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       images: firstProjectCover ? [firstProjectCover] : ['/og-image.svg'],
     },
     alternates: {
-      canonical: `/portfolio/${handle}`,
+      canonical: `/p/${handle}`,
     },
   };
 }
 
 export default async function PortfolioPage({ params }: PageProps) {
   const { handle } = await params;
-  const creator = await getPublicCreatorByHandle(handle);
-
-  if (!creator) {
-    notFound();
-  }
-
-  const projects = await getPublicProjects(creator.id);
-
-  return (
-    <PortfolioContent
-      user={creator}
-      profile={creator}
-      portfolio={creator}
-      projects={projects}
-    />
-  );
+  const published = await getPublishedPortfolio(handle);
+  if (!published) notFound();
+  permanentRedirect(`/p/${handle}`);
 }

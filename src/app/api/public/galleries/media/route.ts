@@ -1,10 +1,11 @@
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, or, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { galleries, galleryCollections, galleryPhotos, projects } from "@/db/schema";
+import { creatorPortfolios, galleries, galleryCollections, galleryPhotos, projects } from "@/db/schema";
 import { canAccessGalleryMedia, isValidGalleryMediaKey } from "@/lib/gallery/media-access";
 import { getCurrentUserFromRequest } from "@/lib/auth/get-current-user";
 import { getGallerySession } from "@/lib/gallery/session";
+import type { PortfolioMode, SelectionOverride } from "@/lib/portfolio/gallery-selection";
 import { getGalleryStorage } from "@/lib/gallery/storage";
 import { R2BudgetError } from "@/lib/gallery/r2-budget";
 
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
           eq(galleryPhotos.thumbnailPath, key),
           eq(galleryPhotos.watermarkPath, key),
         ),
-        sql`(${galleryCollections.id} IS NULL OR ${galleryCollections.galleryId} = ${galleryPhotos.galleryId})`,
+        or(isNull(galleryPhotos.collectionId), eq(galleryCollections.galleryId, galleryPhotos.galleryId)),
       ))
       .limit(1);
     const media = rows[0];
@@ -57,6 +58,12 @@ export async function GET(request: Request) {
     const project = !owned && !expired && media.projectId
       ? await db.query.projects.findFirst({ where: eq(projects.id, media.projectId) })
       : null;
+    const standalonePublished = !owned && !session && !expired && !media.projectId
+      && (media.portfolioMode === "all" || media.portfolioMode === "selected")
+      && Boolean(await db.query.creatorPortfolios.findFirst({
+        columns: { userId: true },
+        where: and(eq(creatorPortfolios.userId, gallery.creatorId), eq(creatorPortfolios.isPublished, true)),
+      }));
     const publicPortfolio = !owned && !session && canAccessGalleryMedia({
       owner: false,
       hasSession: false,
@@ -66,11 +73,12 @@ export async function GET(request: Request) {
       galleryStatus: media.galleryStatus,
       galleryPublishedAt: media.galleryPublishedAt,
       accessPin: media.accessPin,
-      projectPublic: Boolean(project && project.creatorId === gallery.creatorId && project.visibility === "public"),
+      projectPublic: Boolean(project && project.creatorId === gallery.creatorId && project.visibility === "public" && project.status === "published"),
       projectPublishedAt: project?.publishedAt ?? null,
-      portfolioMode: media.portfolioMode as "none" | "all" | "selected",
-      collectionSelection: media.collectionSelection as "inherit" | "include" | "exclude" | null,
-      photoSelection: media.photoSelection as "inherit" | "include" | "exclude" | null,
+      standalonePublished,
+      portfolioMode: media.portfolioMode as PortfolioMode,
+      collectionSelection: media.collectionSelection as SelectionOverride | null,
+      photoSelection: media.photoSelection as SelectionOverride | null,
     });
     const authorizedSession = !owned && Boolean(session && canAccessGalleryMedia({
       owner: false,

@@ -696,7 +696,7 @@ export async function PATCH(
 
     const portfolioPublishMode =
 
-      body.portfolioPublishMode === "all" || body.portfolioPublishMode === "selected" || body.portfolioPublishMode === "none"
+      body.portfolioPublishMode === "all" || body.portfolioPublishMode === "selected" || body.portfolioPublishMode === "off" || body.portfolioPublishMode === "none"
 
         ? body.portfolioPublishMode
 
@@ -778,17 +778,17 @@ export async function PATCH(
 
         category: category ?? undefined,
 
-        clientId: clientId ?? null,
+        clientId,
 
-        projectId: projectId ?? null,
+        projectId,
 
         slug: slug ?? undefined,
 
-        accessPin: accessPin ?? undefined,
+        accessPin,
 
         status: status ?? undefined,
 
-        coverPhotoId: coverPhotoId ?? null,
+        coverPhotoId,
 
         allowDownloads: allowDownloads ?? undefined,
 
@@ -798,11 +798,11 @@ export async function PATCH(
 
         portfolioPublishMode: portfolioPublishMode ?? undefined,
 
-        expiresAt: expiresAt ?? undefined,
+        expiresAt,
 
         expiryBehavior: expiryBehavior ?? undefined,
 
-        publishedAt: status === "published" ? (publishedAt ?? new Date()) : null,
+        publishedAt: status === undefined ? undefined : publishedAt,
 
         updatedAt: new Date(),
 

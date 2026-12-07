@@ -141,11 +141,22 @@ class R2Storage implements GalleryStorage {
 
   constructor() {
     const { R2_ACCOUNT_ID: accountId, R2_BUCKET: bucket, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey } = process.env;
+    const configuredEndpoint = process.env.R2_ENDPOINT?.trim();
     if (!accountId || !/^[a-f0-9]{32}$/.test(accountId) || !bucket || !/^[a-z0-9-]{3,63}$/.test(bucket) || !accessKeyId || !secretAccessKey) {
       throw new Error("Configure R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY for the private R2 bucket.");
     }
     this.bucketId = `${accountId}/${bucket}`;
-    this.endpoint = `https://${accountId}.r2.cloudflarestorage.com/${bucket}`;
+    const endpointUrl = configuredEndpoint || `https://${accountId}.r2.cloudflarestorage.com`;
+    let parsedEndpoint: URL;
+    try {
+      parsedEndpoint = new URL(endpointUrl);
+    } catch {
+      throw new Error("R2_ENDPOINT must be an HTTPS Cloudflare R2 endpoint URL.");
+    }
+    if (parsedEndpoint.protocol !== "https:" || parsedEndpoint.username || parsedEndpoint.password || !parsedEndpoint.hostname.endsWith(".r2.cloudflarestorage.com") || parsedEndpoint.pathname !== "/" || parsedEndpoint.search || parsedEndpoint.hash) {
+      throw new Error("R2_ENDPOINT must be an HTTPS Cloudflare R2 endpoint URL without credentials, a path, query or fragment.");
+    }
+    this.endpoint = `${parsedEndpoint.origin}/${bucket}`;
     this.client = new AwsClient({ accessKeyId, secretAccessKey, region: "auto", service: "s3", retries: 0 });
   }
 
@@ -198,7 +209,7 @@ export function getGalleryStorage(): GalleryStorage {
   if (!["local", "r2", "vercel-blob"].includes(provider)) {
     throw new Error(`Unsupported storage provider: ${provider}`);
   }
-  const legacy = provider === "local" || (provider === "r2" && process.env.NODE_ENV !== "production" && !process.env.BLOB_READ_WRITE_TOKEN)
+  const legacy = provider === "local" || (provider === "r2" && process.env.NODE_ENV !== "production")
     ? new LocalStorage()
     : new VercelBlobStorage();
   const storageForPath = (objectPath: string) => isR2StorageReference(objectPath) ? new R2Storage() : legacy;
@@ -210,3 +221,7 @@ export function getGalleryStorage(): GalleryStorage {
 }
 
 export function getGalleryStorageProvider() { return getProvider(); }
+
+export function isR2WriteEnabled() {
+  return process.env.STORAGE_PROVIDER?.trim().toLowerCase() === "r2";
+}

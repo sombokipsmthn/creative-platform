@@ -3,6 +3,8 @@ import { auth } from "@/lib/auth/auth";
 import { and, eq, ne } from "drizzle-orm";
 
 import { db } from "@/db";
+import { ApiError } from "@/lib/api/route-boundaries";
+import { saveCreatorProfile } from "@/lib/auth/creator-profile-media";
 import {
   creatorBusinessProfiles,
   creatorProfiles,
@@ -215,25 +217,11 @@ export async function POST(request: Request) {
       const email = session?.user?.email || localUser!.email;
       const name = cleanString(body.name) || localUser.name;
       const handle = normaliseHandle(body.handle);
-      const avatarUrl = body.avatarUrl === null ? null : cleanString(body.avatarUrl) || null;
+      const avatarUrl = body.avatarUrl === undefined ? undefined : cleanString(body.avatarUrl) || null;
 
       if (!email) return NextResponse.json({ error: "No email found." }, { status: 400 });
       if (!name) return NextResponse.json({ error: "Name required." }, { status: 400 });
       if (!handle) return NextResponse.json({ error: "Handle required." }, { status: 400 });
-
-      if (avatarUrl && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(avatarUrl)) {
-        return NextResponse.json(
-          { error: "Profile image must be a valid JPEG, PNG, or WebP image." },
-          { status: 400 }
-        );
-      }
-
-      if (avatarUrl && avatarUrl.length > 900_000) {
-        return NextResponse.json(
-          { error: "Profile image is too large. Please choose a smaller image." },
-          { status: 413 }
-        );
-      }
 
       const conflictingUser = await db
         .select({ id: users.id })
@@ -244,6 +232,13 @@ export async function POST(request: Request) {
       if (conflictingUser.length > 0) {
         return NextResponse.json({ error: "That username is already taken." }, { status: 409 });
       }
+
+      const profile = await saveCreatorProfile(localUser.id, {
+        bio: cleanString(body.bio) || null,
+        website: cleanString(body.website) || null,
+        location: cleanString(body.location) || null,
+        avatarUrl,
+      });
 
       const [updatedUser] = await db
         .update(users)
@@ -257,35 +252,6 @@ export async function POST(request: Request) {
         })
         .where(eq(users.id, localUser.id))
         .returning();
-
-      const [existingProfile] = await db
-        .select()
-        .from(creatorProfiles)
-        .where(eq(creatorProfiles.userId, localUser.id))
-        .limit(1);
-
-      const profileValues = {
-        bio: cleanString(body.bio) || null,
-        website: cleanString(body.website) || null,
-        location: cleanString(body.location) || null,
-        avatarUrl,
-        updatedAt: new Date(),
-      };
-
-      const profile = existingProfile
-        ? (
-            await db
-              .update(creatorProfiles)
-              .set(profileValues)
-              .where(eq(creatorProfiles.id, existingProfile.id))
-              .returning()
-          )[0]
-        : (
-            await db
-              .insert(creatorProfiles)
-              .values({ userId: localUser.id, ...profileValues })
-              .returning()
-          )[0];
 
       return NextResponse.json({ success: true, section, user: updatedUser ?? localUser, profile: profile ?? null });
     }
@@ -390,6 +356,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ error: "Invalid onboarding section." }, { status: 400 });
   } catch (error) {
+    if (error instanceof ApiError) return NextResponse.json({ error: error.message }, { status: error.statusCode });
     console.error("POST /api/onboarding FAILED:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Unable to save onboarding." },

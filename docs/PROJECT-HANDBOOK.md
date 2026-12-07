@@ -112,7 +112,7 @@ Storage is behind the existing application abstraction where present. Preserve o
 
 ### Cloudflare R2 for gallery media
 
-Production can opt in to R2 for new gallery images, videos, originals, generated variants, and watermark preset uploads. Gallery delivery, downloads, and cleanup use the provider recorded in each storage key. Keep `BLOB_READ_WRITE_TOKEN` available for pre-existing Blob assets.
+Production can opt in to R2 for new gallery images, videos, originals, generated variants, watermark preset uploads, and creator profile photos. Gallery delivery, downloads, and cleanup use the provider recorded in each storage key. Profile photo delivery uses the current profile record and permits public access when the creator has a published portfolio. Existing inline profile photos and externally hosted image URLs remain supported. Keep `BLOB_READ_WRITE_TOKEN` available for pre-existing Blob assets.
 
 Use the private Standard bucket `creative-platfom-media` and one production database for its quota counters. Apply the `0009_r2_storage_budget` migration before enabling R2. Set `R2_ACCOUNT_ID`, `R2_BUCKET=creative-platfom-media`, and a bucket-scoped Object Read & Write credential in `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` on the server. Then set `STORAGE_PROVIDER=r2` and verify a small creator upload, authorized read, and delete. Use dedicated credentials, bucket, and database for any separate test environment. Keep bucket public access disabled and route production media access through the app.
 

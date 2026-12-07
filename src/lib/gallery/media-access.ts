@@ -19,6 +19,7 @@ export function canAccessGalleryMedia(input: {
   galleryPublishedAt: Date | string | null;
   accessPin: string | null;
   projectPublic: boolean;
+  standalonePublished?: boolean;
   projectPublishedAt: Date | string | null;
   portfolioMode: PortfolioMode;
   collectionSelection: SelectionOverride | null;
@@ -28,6 +29,7 @@ export function canAccessGalleryMedia(input: {
   if (input.expired) return false;
   if (input.hasSession && input.galleryStatus === "published" && input.galleryPublishedAt && !input.isHidden && isClientPhotoVisible(input.clientVisibility, input.sessionClientId ?? null)) return true;
   if (input.isHidden || input.galleryStatus !== "published" || !input.galleryPublishedAt || input.accessPin) return false;
-  if (!input.projectPublic || !input.projectPublishedAt || input.clientVisibility !== "all") return false;
+  if (input.clientVisibility !== "all") return false;
+  if (!input.standalonePublished && (!input.projectPublic || !input.projectPublishedAt)) return false;
   return isPortfolioPhotoIncluded(input.portfolioMode, input.collectionSelection, input.photoSelection);
 }

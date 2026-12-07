@@ -88,6 +88,27 @@ describe("private R2 storage", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("uses the configured jurisdiction-specific S3 endpoint", async () => {
+    configureR2();
+    vi.stubEnv("R2_ENDPOINT", "https://6d183252a841f7d3a31f37a43540af6b.r2.cloudflarestorage.com");
+    const fetch = vi.fn(async (_request: Request) => new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", fetch);
+    const storage = (await import("./storage")).getGalleryStorage();
+
+    await expect(storage.putObject({ path: "galleries/gallery/photo/display.jpg", body: Buffer.from("abc"), contentType: "image/jpeg" }))
+      .rejects.toThrow("R2 upload failed (503).");
+    expect(fetch.mock.calls[0][0].url).toMatch(/^https:\/\/6d183252a841f7d3a31f37a43540af6b\.r2\.cloudflarestorage\.com\/creative-media\/r2\//);
+  });
+
+  it("rejects non-Cloudflare or malformed R2 endpoint overrides", async () => {
+    configureR2();
+    vi.stubEnv("R2_ENDPOINT", "http://localhost:9000");
+    const storage = (await import("./storage")).getGalleryStorage();
+
+    await expect(storage.putObject({ path: "galleries/gallery/photo/display.jpg", body: Buffer.from("abc"), contentType: "image/jpeg" }))
+      .rejects.toThrow(/R2_ENDPOINT must be an HTTPS Cloudflare R2 endpoint URL/);
+  });
+
   it("signs a single Standard upload and retains the reservation when R2 fails", async () => {
     configureR2();
     const fetch = vi.fn(async (_request: Request) => new Response(null, { status: 503 }));
@@ -119,7 +140,7 @@ describe("private R2 storage", () => {
   it("routes existing untagged objects to legacy storage after enabling R2", async () => {
     vi.stubEnv("NODE_ENV", "test");
     vi.stubEnv("STORAGE_PROVIDER", "local");
-    vi.stubEnv("BLOB_READ_WRITE_TOKEN", undefined);
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "unused-blob-token");
     const { getGalleryStorage } = await import("./storage");
     const object = await getGalleryStorage().putObject({
       path: "galleries/r2-legacy-test/display.jpg",

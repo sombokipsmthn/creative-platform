@@ -1,0 +1,135 @@
+{
+  "recorded_at": "2026-12-07",
+  "branch": "audit/platform-performance-review",
+  "commit": "8c4213a140f53c04167579a383bdcb733f06f283",
+  "working_tree_at_start": "dirty; extensive pre-existing modified and untracked implementation/audit files; none overwritten by this verification",
+  "current_environment": {
+    "next_dev_server": "Turbopack server failed with instrumentation errors in the previous run. R01 was rerun using webpack mode; it served routes initially but repeatedly hit its memory threshold/restarted during inventory load. Health became unresponsive afterward; the server was stopped.",
+    "database_safety": "User explicitly authorized use of the configured Neon DB for testing and plans cleanup before deployment. DEMO_DATABASE_URL and DATABASE_URL resolve to the same Neon host, database, and user. Demo seed reused existing labeled records. An audit-only seed attempt created a new Better Auth identity and labeled client, then stopped at an existing global demo project slug conflict; no cleanup or deletion was run.",
+    "auth_fixtures": "A separate audit creator was created through Better Auth sign-up, verified as a test-only fixture, and used for real Better Auth sessions. A seeded contract token was exercised. No client bearer/gallery token fixture was created. The original demo creator's configured password returned 401.",
+    "runtime_node": "24.21.0; package.json declares Node 22.x. Current checks passed, but runtime mismatch remains a reproducibility caveat.",
+    "production_auth": "no production auth code/config was modified and no production bypass was used"
+  },
+  "current_regression_checks": {
+    "npm_test": { "status": "PASS", "evidence": "32 test files, 136 tests passed in this run" },
+    "npm_run_lint": { "status": "PASS", "evidence": "completed with exit code 0" },
+    "npx_tsc --noEmit": { "status": "PASS", "evidence": "completed with exit code 0" },
+    "npm_run_design-system:check": { "status": "PASS", "evidence": "Design-system guardrails passed" },
+    "npm_run_build": { "status": "PASS", "evidence": "production build compiled, ran TypeScript, and generated 92 static pages" },
+    "node scripts/ios-web-readiness-smoke.mjs": { "status": "PASS_WITH_LIMITS", "evidence": "46 assertions passed in Chromium simulated viewport contexts; explicitly not Safari/VoiceOver or real-device verification; no offline service-worker support detected" },
+    "ONBOARDING_SMOKE_MOCK=1 node scripts/onboarding-responsive-smoke.mjs": { "status": "FAIL", "evidence": "Initial mock run timed out waiting for dialog while local bypass configuration caused navigation churn; mocks are not auth evidence." },
+    "authenticated_admin_route_sweep": { "status": "PASS", "evidence": "Earlier focused run: using a real Better Auth creator session with LOCAL_AUTH_BYPASS=false, 13 admin routes × two viewport simulations (390px, 1440px) × two themes returned HTTP 200, had no horizontal overflow, and recorded zero page errors (52/52). Screenshots/results are under artifacts/authenticated-regression/." },
+    "r01_inventory_rerun": { "status": "PARTIAL_WITH_ENVIRONMENT_FAILURES", "evidence": "New artifacts/r01-baseline/rerun-2026-12-07/results.json: 58 executed checks, 44 passed, 14 failed, 10 dynamic paths skipped; zero browser page errors. Thirteen failures were connection resets/refusals after dev-server restarts; one mobile More-sheet visibility assertion failed. 44 passes include the valid Better Auth session, public/creator route responses, and portal/contract route responses. Unit suite (136) and design-system check passed in this turn." },
+    "r01_responsive_route_matrix": { "status": "PARTIAL", "evidence": "An earlier pre-restart route sweep passed 28 creator workspace routes including all listed workspace routes at single layout contexts; it did not repeat all routes at all breakpoints/themes. Existing previous-turn sweep passed 52 combinations across 13 admin routes at 390/1440 and both themes. Screenshots currently added for Clients desktop/light; prior 390px samples remain unchanged." },
+    "authenticated_onboarding_api": { "status": "PASS", "evidence": "For a separate audit-only Better Auth test account, GET /api/onboarding returned HTTP 200, eligible=true, onboardingStatus=incomplete, step 1; /admin opened the Profile dialog in a direct smoke check." },
+    "authenticated_onboarding_ui_flow": { "status": "BLOCKED", "evidence": "Follow-up UI flow sign-in timed out after route-sweep traffic; server later failed with Turbopack instrumentation TypeErrors and /api/health returned 500. Server was stopped; onboarding completion/keyboard result is not verified." },
+    "public_contract_token_smoke": { "status": "PASS", "evidence": "A pre-existing demo draft contract token returned HTTP 200 from the public contract API and /contract/[token] rendered HTTP 200. No new token record was created." },
+    "demo_seed_attempt": { "status": "PARTIAL", "evidence": "Existing demo client/project/quote/invoice/gallery/contract were reused. Audit-specific seed stopped after creating a labeled client because the global fixed demo project slug already existed. Do not rerun until slug is creator-unique; no cleanup was performed." },
+    "database_cleanup": "Not performed. User plans cleanup before deployment; no deletion was run.",
+    "historical_results": "Earlier PASS/FAIL entries in artifacts/r01-baseline/audit-inventory.json and screenshots/visual-regression.json are prior-run evidence, not current regression results."
+  },
+  "roadmap": {
+    "R01": {
+      "implementation_status": "PARTIAL; inventory-based route response checks and a focused authenticated responsive sample are now current",
+      "acceptance_status": "NOT MET",
+      "verified_evidence": "New rerun artifact enumerates all 53 page routes; 44 of 58 executed assertions passed and ten dynamic routes were explicitly skipped for missing fixtures. 13 creator routes had 52 successful focused mobile/desktop × light/dark checks in the prior run; unauthenticated protected page/API requests had returned redirects/401 in this run before the server failed. Current unit tests (136) and design-system validation pass. Historical audit claims remain separate.",
+      "remaining_issues": "Full component interaction/state coverage, repeatable responsive route coverage across all breakpoints/themes, client-role and gallery-token access, dynamic project/invoice/quote/gallery routes, retry/empty/loading/error states, and complete route validation remain incomplete. The R01 route run also triggered server memory restarts, which prevented all remaining checks.",
+      "blockers": "Webpack dev server approached memory threshold and restarted; final health probe timed out. Ten dynamic routes lacked usable records/tokens. The authorized audit creator has no owned projects/galleries/contracts/quotes/invoices; the unrelated seeded contract was not used for creator-owned detail route checks. Client user/token fixtures are absent.",
+      "proposed_minimal_fixes": "Keep application behavior unchanged. Stabilize the local server/test load and fixture setup; classify connection refusals as environment failures. Fix the mobile More-sheet selector/assertion only if reproduced in a stable, isolated browser run.",
+      "changed_files": ["scripts/r01-rerun.mjs", "artifacts/r01-baseline/rerun-2026-12-07/results.json", "artifacts/r01-baseline/rerun-2026-12-07/clients-1440-light.png"],
+      "recommended_next_action": "Rerun in smaller route batches after resolving server memory/restart behavior; provision authorized client and owned dynamic resource fixtures, then finish repeated breakpoint/theme and component interaction/state coverage."
+    },
+    "R02": {
+      "implementation_status": "PARTIAL; shared foundations exist and have consumers",
+      "acceptance_status": "PARTIAL, NOT COMPLETE",
+      "verified_evidence": "Current design-system guardrails pass. Source inspection found AdminPageHeader, StatCards, AdminResourceToolbar, AdminDataTable, and MediaImage imported by real page/component consumers. This confirms usage in source, not rendered appearance or interaction across every consumer.",
+      "remaining_issues": "Consumer-by-consumer visual behavior, both themes, breakpoints, and shared primitive interactions were not browser-verified with valid auth/data.",
+      "blockers": "Authenticated realistic data fixtures are missing.",
+      "proposed_minimal_fixes": "Use existing consumers and primitives; capture focused consumer checks rather than refactoring components.",
+      "changed_files": [],
+      "recommended_next_action": "Verify representative actual consumers across light/dark and mobile/desktop with authorized fixtures."
+    },
+    "R03": {
+      "implementation_status": "PARTIAL; onboarding UI and responsive smoke work exist",
+      "acceptance_status": "NOT MET",
+      "verified_evidence": "Current mocked onboarding smoke failed before dialog visibility; no current keyboard or authenticated onboarding flow passed. artifacts/r03-onboarding/modal-mobile.png is retained prior evidence only.",
+      "remaining_issues": "Authenticated onboarding completion/persistence and keyboard navigation were not verified.",
+      "blockers": "No safe auth fixture; attempted isolated mock route did not reach the dialog.",
+      "proposed_minimal_fixes": "Diagnose the smoke navigation/dialog mismatch after establishing a supported auth fixture; retain real Better Auth for acceptance evidence.",
+      "changed_files": [],
+      "recommended_next_action": "Reproduce with a real local Better Auth test account and rerun onboarding steps plus keyboard focus assertions."
+    },
+    "R04": {
+      "implementation_status": "PARTIAL; Payments, Projects, and Clients screens and prior visual samples exist",
+      "acceptance_status": "NOT MET",
+      "verified_evidence": "Existing artifacts/r02-regression contains payments, projects/clients-related route screenshots, with viewport/theme metadata for sampled screens. These are prior simulated-browser layout artifacts, not current authenticated comparisons.",
+      "remaining_issues": "Payments was not directly compared against Projects and Clients for mobile/desktop in both themes with functioning data or interactions.",
+      "blockers": "No authenticated fixture/data; no current cross-route visual/interaction run.",
+      "proposed_minimal_fixes": "Add focused comparisons to the current regression run without changing screen styling unless a defect is reproduced.",
+      "changed_files": [],
+      "recommended_next_action": "Capture and compare all three routes in both themes and responsive sizes using authorized data."
+    },
+    "R05": {
+      "implementation_status": "PARTIAL; responsive smoke script has been expanded in the working tree",
+      "acceptance_status": "NOT MET",
+      "verified_evidence": "Current production build and design-system check pass. No current authenticated route matrix was run. Existing visual viewport artifacts are simulated browser evidence only.",
+      "remaining_issues": "Responsive route stability across the declared route set, themes, and breakpoints remains unverified under real app authentication/data.",
+      "blockers": "Valid fixtures absent; current script's auth-cookie approach cannot count as authenticated acceptance evidence.",
+      "proposed_minimal_fixes": "Run the existing route smoke with authorized sessions and tune only reproduced timing/selector instability.",
+      "changed_files": [],
+      "recommended_next_action": "Establish isolated test accounts and run repeatable responsive route checks at supported breakpoints."
+    },
+    "R06": {
+      "implementation_status": "PARTIAL; web/PWA readiness checks and shared responsive/accessibility code exist",
+      "acceptance_status": "PARTIAL, NOT COMPLETE",
+      "verified_evidence": "Current Chromium simulation passed 46 checks covering layout overflow, reduced motion, manifest linkage/icons, touch target sizes, text sizing, share fallback, and file picker. It detected no service-worker/offline support. Existing Safari simulator screenshot is blank and is not a pass.",
+      "remaining_issues": "Safari, VoiceOver, safe-area behavior, real keyboard presentation, and actual iOS video playback/installability remain unverified on devices. Offline is unsupported.",
+      "blockers": "No real Safari/iOS/VoiceOver device session available in this run.",
+      "proposed_minimal_fixes": "Do not claim native/device completion; perform targeted real-device checks. Add offline support only if it is an approved requirement.",
+      "changed_files": [],
+      "recommended_next_action": "Run the targeted matrix on supported iOS Safari devices with VoiceOver and keyboard/video checks, recording device/OS evidence."
+    },
+    "R07": {
+      "implementation_status": "PARTIAL; portfolio access checks and private preview/editor controls exist in the current implementation",
+      "acceptance_status": "NOT MET",
+      "verified_evidence": "Current unit suite passes portfolio entitlement and public data tests; source routes use authenticated creator API boundaries and published-state filtering. No authorized private preview runtime test passed.",
+      "remaining_issues": "Private preview, creator ownership, permissions, and publishing interaction have not been verified end-to-end.",
+      "blockers": "Audit-only Better Auth creator exists, but dev-server instability blocked private preview/publish tests; no media fixture was created.",
+      "proposed_minimal_fixes": "Use existing auth and access checks; add only focused tests for any reproduced gap.",
+      "changed_files": [],
+      "recommended_next_action": "Verify private preview and publish/unpublish with a dedicated creator test account and owned fixtures."
+    },
+    "R08": {
+      "implementation_status": "PARTIAL; gallery curation and public portfolio media filtering are implemented and unit-tested",
+      "acceptance_status": "NOT MET",
+      "verified_evidence": "Current unit tests pass for selected ordering, hidden/foreign media exclusion, curated gallery inclusion, unpublished portfolio exclusion, and independent client visibility. Public data loader chooses image/video media sources in code.",
+      "remaining_issues": "Client/token access permissions and real rendered image/video output have not been verified in an authenticated browser flow.",
+      "blockers": "A pre-existing contract token rendered successfully; client gallery token/media access remains untested.",
+      "proposed_minimal_fixes": "Preserve current media and authorization paths; add targeted integration checks only after fixtures are available.",
+      "changed_files": [],
+      "recommended_next_action": "Exercise creator, client, and public access cases with separate authorized fixtures and representative image/video files."
+    },
+    "R09": {
+      "implementation_status": "PARTIAL; existing entitlement functionality documented here from code and unit tests; no billing implementation verified",
+      "acceptance_status": "DOCUMENTATION PARTIAL; no commercial-policy implementation requested or performed",
+      "verified_evidence": "Code defines portfolio feature keys; explicit entitlements and active/trialing subscription-plan features grant access; enabled, unexpired explicit grants count; portfolio_pro implies listed features; published-gallery limit defaults to five and is configurable; development premium access requires development mode, flag, and authorized developer. Unit tests pass. A downgrade-grace-days getter exists but code search found no production caller.",
+      "remaining_issues": "No billing/checkout lifecycle or approved commercial packaging policy was verified. Current feature/limit semantics should not be treated as approved policy. Downgrade grace getter is unused by production source found in this scan.",
+      "blockers": "No approved policy for billing, plan packaging, or downgrade lifecycle; user explicitly prohibited inventing such policies.",
+      "proposed_minimal_fixes": "Keep behavior unchanged; document only current code behavior and label unused/configurable policy helpers as not operationally applied.",
+      "changed_files": [],
+      "recommended_next_action": "Obtain product approval before changing entitlements or billing; separately decide whether unused grace-period configuration should remain."
+    },
+    "R10": {
+      "implementation_status": "PARTIAL; current regression results and major release gaps consolidated in this record",
+      "acceptance_status": "NOT MET; release blockers remain",
+      "verified_evidence": "Current unit tests, lint, TypeScript, design-system validation, production build, health endpoint, root page, and simulated iOS readiness passed. Onboarding smoke failed. Historical audit evidence remains separately identified.",
+      "remaining_issues": "Authenticated route/role/access evidence, R01/R03/R04/R05/R07 and R08 acceptance checks, and real-device R06 checks remain open.",
+      "blockers": "DEMO_DATABASE_URL aliases DATABASE_URL; real onboarding UI and client token checks remain open; no iOS/VoiceOver device session; dev server stopped after Turbopack runtime errors.",
+      "proposed_minimal_fixes": "Do not rewrite current features; repair the reproducible dev-server Turbopack runtime failure, then rerun blocked onboarding/client-token checks and address only evidenced defects.",
+      "changed_files": ["artifacts/current-verification.json"],
+      "recommended_next_action": "Repair the dev-server runtime failure; rerun onboarding keyboard/completion and client-token/media tests, then perform the user's planned cleanup before deployment."
+    }
+  },
+  "verification_changes": ["artifacts/current-verification.json", "scripts/r01-rerun.mjs", "artifacts/r01-baseline/rerun-2026-12-07/results.json", "artifacts/r01-baseline/rerun-2026-12-07/clients-1440-light.png"],
+  "application_source_changes_by_this_verification": []
+}

@@ -1,0 +1,551 @@
+{
+  "generatedAt": "2026-12-07T09:38:53.146Z",
+  "baselineInventory": {
+    "pages": 53,
+    "apiHandlers": 85,
+    "components": 106,
+    "testFiles": 30
+  },
+  "totals": {
+    "executed": 58,
+    "passed": 44,
+    "failed": 14,
+    "skipped": 10,
+    "browserPageErrors": 0
+  },
+  "caveats": [
+    "Viewport checks are browser simulations, not real-device checks.",
+    "Current routes were requested one time each; only primary nav interactions were exercised.",
+    "No client gallery bearer-token fixture or exhaustive component state matrix was available."
+  ],
+  "resourceFixtures": {
+    "clients": null,
+    "galleries": null,
+    "invoices": null,
+    "projects": null,
+    "quotes": null,
+    "contracts": null
+  },
+  "results": [
+    {
+      "context": "auth-fixture",
+      "route": "/api/auth/get-session",
+      "status": 200,
+      "pass": true,
+      "note": "Better Auth creator session; local bypass disabled"
+    },
+    {
+      "context": "client/bearer-token",
+      "route": "/Portal/g/[secretToken]/[slug]",
+      "status": null,
+      "pass": null,
+      "note": "dynamic id/handle/token fixture not available; intentionally not exercised"
+    },
+    {
+      "context": "client/bearer-token",
+      "route": "/Portal/g/[secretToken]",
+      "status": null,
+      "pass": null,
+      "note": "dynamic id/handle/token fixture not available; intentionally not exercised"
+    },
+    {
+      "context": "client/bearer-token",
+      "route": "/Portal",
+      "sourceRoute": "/Portal",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "public",
+      "route": "/about",
+      "sourceRoute": "/about",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/calendar",
+      "sourceRoute": "/admin/calendar",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/clients",
+      "sourceRoute": "/admin/clients",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator workspace",
+      "route": "/admin/contracts/[id]",
+      "status": null,
+      "pass": null,
+      "note": "dynamic id/handle/token fixture not available; intentionally not exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/contracts/builder",
+      "sourceRoute": "/admin/contracts/builder",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/contracts/new",
+      "sourceRoute": "/admin/contracts/new",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/contracts",
+      "sourceRoute": "/admin/contracts",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/contracts/templates",
+      "sourceRoute": "/admin/contracts/templates",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/dashboard",
+      "sourceRoute": "/admin/dashboard",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/equipment",
+      "sourceRoute": "/admin/equipment",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/expenses",
+      "sourceRoute": "/admin/expenses",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator workspace",
+      "route": "/admin/galleries/[id]",
+      "status": null,
+      "pass": null,
+      "note": "dynamic id/handle/token fixture not available; intentionally not exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/galleries",
+      "sourceRoute": "/admin/galleries",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator workspace",
+      "route": "/admin/invoices/[id]",
+      "status": null,
+      "pass": null,
+      "note": "dynamic id/handle/token fixture not available; intentionally not exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/invoices/new",
+      "sourceRoute": "/admin/invoices/new",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/invoices",
+      "sourceRoute": "/admin/invoices",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/login",
+      "sourceRoute": "/admin/login",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/onboarding",
+      "sourceRoute": "/admin/onboarding",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin",
+      "sourceRoute": "/admin",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/payments",
+      "sourceRoute": "/admin/payments",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/portfolio",
+      "sourceRoute": "/admin/portfolio",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/profile",
+      "sourceRoute": "/admin/profile",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator workspace",
+      "route": "/admin/projects/[id]",
+      "status": null,
+      "pass": null,
+      "note": "dynamic id/handle/token fixture not available; intentionally not exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/projects",
+      "sourceRoute": "/admin/projects",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator workspace",
+      "route": "/admin/quotes/[id]",
+      "status": null,
+      "pass": null,
+      "note": "dynamic id/handle/token fixture not available; intentionally not exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/quotes/new",
+      "sourceRoute": "/admin/quotes/new",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/quotes",
+      "sourceRoute": "/admin/quotes",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/settings/business",
+      "sourceRoute": "/admin/settings/business",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/settings/gallery-defaults",
+      "sourceRoute": "/admin/settings/gallery-defaults",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/settings/integrations",
+      "sourceRoute": "/admin/settings/integrations",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/settings/notifications",
+      "sourceRoute": "/admin/settings/notifications",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/settings",
+      "sourceRoute": "/admin/settings",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/settings/profile",
+      "sourceRoute": "/admin/settings/profile",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "creator",
+      "route": "/admin/settings/security",
+      "sourceRoute": "/admin/settings/security",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "authentication",
+      "route": "/auth",
+      "sourceRoute": "/auth",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "public",
+      "route": "/contact",
+      "sourceRoute": "/contact",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "client/bearer-token",
+      "route": "/contract/a4a5631e-a8d4-42fe-9e57-f419934871d7",
+      "sourceRoute": "/contract/[token]",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "public",
+      "route": "/equipment",
+      "sourceRoute": "/equipment",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "authentication",
+      "route": "/forgot-password",
+      "sourceRoute": "/forgot-password",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "public",
+      "route": "/p/[handle]",
+      "status": null,
+      "pass": null,
+      "note": "dynamic id/handle/token fixture not available; intentionally not exercised"
+    },
+    {
+      "context": "public",
+      "route": "/",
+      "sourceRoute": "/",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "public",
+      "route": "/portfolio/[handle]",
+      "status": null,
+      "pass": null,
+      "note": "dynamic id/handle/token fixture not available; intentionally not exercised"
+    },
+    {
+      "context": "public",
+      "route": "/privacy",
+      "sourceRoute": "/privacy",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "authentication",
+      "route": "/reset-password",
+      "sourceRoute": "/reset-password",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "public",
+      "route": "/services",
+      "sourceRoute": "/services",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "authentication",
+      "route": "/sign-in",
+      "sourceRoute": "/sign-in",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "authentication",
+      "route": "/sign-up",
+      "sourceRoute": "/sign-up/[...rest]",
+      "status": 200,
+      "pass": true,
+      "note": "GET route response received; data state not exhaustively exercised"
+    },
+    {
+      "context": "public",
+      "route": "/thanks",
+      "sourceRoute": "/thanks",
+      "status": null,
+      "pass": false,
+      "note": "Error: apiRequestContext.get: read ECONNRESET\nCall log:\n  - → GET http://localhost:3000/thanks\n    - user-agent: Playwright/1.64.1 (arm64; macOS 27.2) node/24.21\n    - accept: */*\n    - accept-encoding: gzip,deflate,br\n"
+    },
+    {
+      "context": "public",
+      "route": "/work/[slug]",
+      "status": null,
+      "pass": null,
+      "note": "dynamic id/handle/token fixture not available; intentionally not exercised"
+    },
+    {
+      "context": "public",
+      "route": "/work",
+      "sourceRoute": "/work",
+      "status": null,
+      "pass": false,
+      "note": "AggregateError: apiRequestContext.get: connect ECONNREFUSED ::1:3000\nconnect ECONNREFUSED 127.0.0.1:3000\nCall log:\n  - → GET http://localhost:3000/work\n    - user-agent: Playwright/1.64.1 (arm64; macOS 27.2) node/24.21\n    - accept: */*\n    - accept-encoding: gzip,deflate,br\n"
+    },
+    {
+      "context": "unauthenticated-protection",
+      "route": "/admin",
+      "status": null,
+      "pass": false,
+      "note": "AggregateError: apiRequestContext.get: connect ECONNREFUSED ::1:3000\nconnect ECONNREFUSED 127.0.0.1:3000\nCall log:\n  - → GET http://localhost:3000/admin\n    - user-agent: Playwright/1.64.1 (arm64; macOS 27.2) node/24.21\n    - accept: */*\n    - accept-encoding: gzip,deflate,br\n"
+    },
+    {
+      "context": "unauthenticated-protection",
+      "route": "/admin/profile",
+      "status": null,
+      "pass": false,
+      "note": "AggregateError: apiRequestContext.get: connect ECONNREFUSED ::1:3000\nconnect ECONNREFUSED 127.0.0.1:3000\nCall log:\n  - → GET http://localhost:3000/admin/profile\n    - user-agent: Playwright/1.64.1 (arm64; macOS 27.2) node/24.21\n    - accept: */*\n    - accept-encoding: gzip,deflate,br\n"
+    },
+    {
+      "context": "unauthenticated-protection",
+      "route": "/admin/settings",
+      "status": null,
+      "pass": false,
+      "note": "AggregateError: apiRequestContext.get: connect ECONNREFUSED ::1:3000\nconnect ECONNREFUSED 127.0.0.1:3000\nCall log:\n  - → GET http://localhost:3000/admin/settings\n    - user-agent: Playwright/1.64.1 (arm64; macOS 27.2) node/24.21\n    - accept: */*\n    - accept-encoding: gzip,deflate,br\n"
+    },
+    {
+      "context": "unauthenticated-protection",
+      "route": "/admin/clients",
+      "status": null,
+      "pass": false,
+      "note": "AggregateError: apiRequestContext.get: connect ECONNREFUSED ::1:3000\nconnect ECONNREFUSED 127.0.0.1:3000\nCall log:\n  - → GET http://localhost:3000/admin/clients\n    - user-agent: Playwright/1.64.1 (arm64; macOS 27.2) node/24.21\n    - accept: */*\n    - accept-encoding: gzip,deflate,br\n"
+    },
+    {
+      "context": "unauthenticated-protection",
+      "route": "/admin/projects",
+      "status": null,
+      "pass": false,
+      "note": "AggregateError: apiRequestContext.get: connect ECONNREFUSED ::1:3000\nconnect ECONNREFUSED 127.0.0.1:3000\nCall log:\n  - → GET http://localhost:3000/admin/projects\n    - user-agent: Playwright/1.64.1 (arm64; macOS 27.2) node/24.21\n    - accept: */*\n    - accept-encoding: gzip,deflate,br\n"
+    },
+    {
+      "context": "unauthenticated-protection",
+      "route": "/admin/payments",
+      "status": null,
+      "pass": false,
+      "note": "AggregateError: apiRequestContext.get: connect ECONNREFUSED ::1:3000\nconnect ECONNREFUSED 127.0.0.1:3000\nCall log:\n  - → GET http://localhost:3000/admin/payments\n    - user-agent: Playwright/1.64.1 (arm64; macOS 27.2) node/24.21\n    - accept: */*\n    - accept-encoding: gzip,deflate,br\n"
+    },
+    {
+      "context": "unauthenticated-protection",
+      "route": "/admin/portfolio",
+      "status": null,
+      "pass": false,
+      "note": "AggregateError: apiRequestContext.get: connect ECONNREFUSED ::1:3000\nconnect ECONNREFUSED 127.0.0.1:3000\nCall log:\n  - → GET http://localhost:3000/admin/portfolio\n    - user-agent: Playwright/1.64.1 (arm64; macOS 27.2) node/24.21\n    - accept: */*\n    - accept-encoding: gzip,deflate,br\n"
+    },
+    {
+      "context": "unauthenticated-api-protection",
+      "route": "/api/clients",
+      "status": null,
+      "pass": false,
+      "note": "AggregateError: apiRequestContext.get: connect ECONNREFUSED ::1:3000\nconnect ECONNREFUSED 127.0.0.1:3000\nCall log:\n  - → GET http://localhost:3000/api/clients\n    - user-agent: Playwright/1.64.1 (arm64; macOS 27.2) node/24.21\n    - accept: */*\n    - accept-encoding: gzip,deflate,br\n"
+    },
+    {
+      "context": "unauthenticated-api-protection",
+      "route": "/api/projects",
+      "status": null,
+      "pass": false,
+      "note": "AggregateError: apiRequestContext.get: connect ECONNREFUSED ::1:3000\nconnect ECONNREFUSED 127.0.0.1:3000\nCall log:\n  - → GET http://localhost:3000/api/projects\n    - user-agent: Playwright/1.64.1 (arm64; macOS 27.2) node/24.21\n    - accept: */*\n    - accept-encoding: gzip,deflate,br\n"
+    },
+    {
+      "context": "unauthenticated-api-protection",
+      "route": "/api/portfolio",
+      "status": null,
+      "pass": false,
+      "note": "AggregateError: apiRequestContext.get: connect ECONNREFUSED ::1:3000\nconnect ECONNREFUSED 127.0.0.1:3000\nCall log:\n  - → GET http://localhost:3000/api/portfolio\n    - user-agent: Playwright/1.64.1 (arm64; macOS 27.2) node/24.21\n    - accept: */*\n    - accept-encoding: gzip,deflate,br\n"
+    },
+    {
+      "context": "unauthenticated-api-protection",
+      "route": "/api/onboarding",
+      "status": null,
+      "pass": false,
+      "note": "AggregateError: apiRequestContext.get: connect ECONNREFUSED ::1:3000\nconnect ECONNREFUSED 127.0.0.1:3000\nCall log:\n  - → GET http://localhost:3000/api/onboarding\n    - user-agent: Playwright/1.64.1 (arm64; macOS 27.2) node/24.21\n    - accept: */*\n    - accept-encoding: gzip,deflate,br\n"
+    },
+    {
+      "context": "creator-interaction",
+      "route": "/admin",
+      "status": 200,
+      "pass": true,
+      "note": "phone simulated viewport; primary workspace navigation visible"
+    },
+    {
+      "context": "creator-interaction",
+      "route": "/admin",
+      "status": 200,
+      "pass": false,
+      "note": "More navigation sheet opens"
+    },
+    {
+      "context": "creator-interaction",
+      "route": "/admin",
+      "status": 200,
+      "pass": true,
+      "note": "Escape closes navigation sheet"
+    }
+  ],
+  "browserPageErrors": []
+}

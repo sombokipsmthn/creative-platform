@@ -28,8 +28,7 @@
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "vite build",
     "start:vinext": "vite preview",
-    "deploy:vinext": "vinext-cloudflare deploy",
-    "dev:db": "brew services start postgresql@16"
+    "deploy:vinext": "vinext-cloudflare deploy"
   },
   "engines": {
     "node": "22.x",
@@ -66,7 +65,7 @@
     "fluent-ffmpeg": "^2.1.3",
     "framer-motion": "^14.8.0",
     "lucide-react": "^1.54.0",
-    "next": "^16.4.3",
+    "next": "16.4.5",
     "pg": "^8.23.1",
     "playwright": "^1.64.0",
     "radix-ui": "^1.8.1",

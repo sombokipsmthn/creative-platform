@@ -110,6 +110,12 @@ Client galleries should support private access and a clear delivery/proofing wor
 
 Storage is behind the existing application abstraction where present. Preserve original assets and generated display/preview/thumbnail variants according to the active implementation. Do not invent storage URLs or claim that local development and production use the same provider. Verify the current adapter and environment configuration before changing uploads or deletes.
 
+### Gallery presentation and access
+
+Gallery designers can choose stable Monograph, Contact Sheet, Diptych, and Screening Room layouts alongside earlier themes. The second Diptych cover is optional and stored by migration `0012_gallery_theme_companion_cover`. Apply it to the intended environment before releasing the gallery theme changes.
+
+Preview as client uses an authenticated owner-only endpoint. Public portfolio galleries use the same curated media rules as the portfolio listing. A gallery must be eligible for the portfolio, and each set and item must meet its selection and visibility rules.
+
 ### Cloudflare R2 for gallery media
 
 Production can opt in to R2 for new gallery images, videos, originals, generated variants, watermark preset uploads, and creator profile photos. Gallery delivery, downloads, and cleanup use the provider recorded in each storage key. Profile photo delivery uses the current profile record and permits public access when the creator has a published portfolio. Existing inline profile photos and externally hosted image URLs remain supported. Keep `BLOB_READ_WRITE_TOKEN` available for pre-existing Blob assets.

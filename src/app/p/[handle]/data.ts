@@ -47,7 +47,7 @@ export async function getPublishedPortfolio(handle: string): Promise<PortfolioDa
   const galleryProjects = galleryMedia.reduce((items, entry) => {
     const key = `gallery-${entry.gallery.id}`;
     const current = items.find((item) => item.id === key);
-    const mediaItem = { ...entry.photo, projectId: key, isHidden: false, isCover: false };
+    const mediaItem = { ...entry.photo, projectId: key, isHidden: false, isCover: entry.gallery.coverPhotoId === entry.photo.id };
     if (current) current.media.push(mediaItem);
     else items.push({
       id: key,

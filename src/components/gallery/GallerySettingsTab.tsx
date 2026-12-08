@@ -18,6 +18,10 @@ export default function GallerySettingsTab({ galleryId, gallery, onRefresh }: Ga
   const [category, setCategory] = useState('')
   const [slug, setSlug] = useState('')
   const [collections, setCollections] = useState<Array<{ id: string; title: string; clientVisibility?: string }>>([])
+  const [accessPin, setAccessPin] = useState('')
+  const [hasPin, setHasPin] = useState(Boolean(gallery.hasAccessPin ?? gallery.accessPin))
+  const [removePin, setRemovePin] = useState(false)
+  const [expiresAt, setExpiresAt] = useState('')
 
   // Permissions
   const [allowDownloads, setAllowDownloads] = useState(true)
@@ -34,18 +38,24 @@ export default function GallerySettingsTab({ galleryId, gallery, onRefresh }: Ga
       try {
         setLoading(true)
         const response = await fetch(`/api/galleries/${galleryId}`)
-        if (response.ok) {
-          const data = await response.json() as { gallery?: Record<string, unknown> }
-          const g = data.gallery || {}
-          setTitle(String(g.title || ''))
-          setDescription(String(g.description || ''))
-          setCategory(String(g.category || ''))
-          setSlug(String(g.slug || ''))
-          setCollections((data as { collections?: typeof collections }).collections || [])
-          setAllowDownloads(Boolean(g.allow_downloads ?? true))
-          setAllowFavorites(Boolean(g.allow_favorites ?? true))
-          setAllowSelections(Boolean(g.allow_selections ?? true))
-        }
+        if (!response.ok) throw new Error('Failed to load settings')
+        const data = await response.json() as { gallery?: Record<string, unknown> }
+        const g = data.gallery || {}
+        setTitle(String(g.title || ''))
+        setDescription(String(g.description || ''))
+        setCategory(String(g.category || ''))
+        setSlug(String(g.slug || ''))
+        setCollections(((data as { collections?: Array<Record<string, unknown>> }).collections || []).map((item) => ({ id: String(item.id), title: String(item.title), clientVisibility: String(item.clientVisibility ?? item.client_visibility ?? 'all') })))
+        setAccessPin('')
+        setHasPin(Boolean(g.hasAccessPin ?? g.accessPin ?? g.access_pin))
+        const expiry = typeof g.expiresAt === 'string' ? new Date(g.expiresAt) : null
+        const localTime = expiry && Number.isFinite(expiry.getTime())
+          ? new Date(expiry.getTime() - expiry.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+          : ''
+        setExpiresAt(localTime)
+        setAllowDownloads(Boolean(g.allowDownloads ?? g.allow_downloads ?? true))
+        setAllowFavorites(Boolean(g.allowFavorites ?? g.allow_favorites ?? true))
+        setAllowSelections(Boolean(g.allowSelections ?? g.allow_selections ?? true))
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load settings')
       } finally {
@@ -56,6 +66,10 @@ export default function GallerySettingsTab({ galleryId, gallery, onRefresh }: Ga
   }, [galleryId])
 
   const handleSave = async () => {
+    if (accessPin && !/^\d{4,8}$/.test(accessPin)) {
+      setError('Enter a PIN with 4 to 8 digits.')
+      return
+    }
     setSaving(true)
     setError(null)
     setSuccess(false)
@@ -71,6 +85,8 @@ export default function GallerySettingsTab({ galleryId, gallery, onRefresh }: Ga
           allowDownloads,
           allowFavorites,
           allowSelections,
+          ...(accessPin ? { accessPin } : removePin ? { accessPin: '' } : {}),
+          expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
         }),
       })
       if (!response.ok) {
@@ -78,6 +94,9 @@ export default function GallerySettingsTab({ galleryId, gallery, onRefresh }: Ga
         throw new Error(body?.error || 'Failed to save')
       }
       setSuccess(true)
+      if (accessPin || removePin) setHasPin(Boolean(accessPin))
+      setRemovePin(false)
+      setAccessPin('')
       await onRefresh()
       setTimeout(() => setSuccess(false), 2000)
     } catch (err) {
@@ -101,48 +120,68 @@ export default function GallerySettingsTab({ galleryId, gallery, onRefresh }: Ga
   return (
     <div className="space-y-6">
       {error && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-          <p className="text-sm text-red-700">{error}</p>
+        <div className="p-4 border border-destructive/50 rounded-lg flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
+          <p className="text-sm text-destructive">{error}</p>
         </div>
       )}
 
       {success && (
-        <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-          <p className="text-sm text-green-700 font-medium">Saved successfully</p>
+        <div className="p-4 border bg-muted rounded-lg">
+          <p className="text-sm text-foreground font-medium">Saved successfully</p>
         </div>
       )}
 
+      <p className="text-sm text-muted-foreground">Gallery details, PIN, expiry, and client actions save together. Set access changes save immediately.</p>
       {/* GENERAL SECTION */}
       <section aria-labelledby="gallery-general-heading" className="space-y-4 border-b border-border/60 pb-5">
         <h2 id="gallery-general-heading" className="text-base font-semibold">General</h2>
         <div>
-          <label className="block text-sm font-medium mb-2">Gallery Name</label>
-          <Input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Gallery title" />
+          <label htmlFor="gallery-settings-title" className="block text-sm font-medium mb-2">Gallery Name</label>
+          <Input id="gallery-settings-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Gallery title" />
         </div>
 
         <div>
-          <label className="block text-sm font-medium mb-2">Description</label>
-          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-24" placeholder="Gallery description" />
+          <label htmlFor="gallery-settings-description" className="block text-sm font-medium mb-2">Description</label>
+          <Textarea id="gallery-settings-description" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-24" placeholder="Gallery description" />
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-sm font-medium mb-2">Category</label>
-            <Input type="text" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="e.g. Wedding, Portrait" />
+            <label htmlFor="gallery-settings-category" className="block text-sm font-medium mb-2">Category</label>
+            <Input id="gallery-settings-category" type="text" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="e.g. Wedding, Portrait" />
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-2">Slug</label>
-            <Input type="text" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))} placeholder="gallery-slug" />
+            <label htmlFor="gallery-settings-slug" className="block text-sm font-medium mb-2">Share URL slug</label>
+            <Input id="gallery-settings-slug" type="text" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))} placeholder="gallery-slug" />
             <p className="text-xs text-[var(--color-text-muted)] mt-1">Used in the gallery URL</p>
           </div>
         </div>
       </section>
 
+      <section aria-labelledby="gallery-access-heading" className="space-y-4 border-b border-border/60 pb-5">
+        <h2 id="gallery-access-heading" className="text-base font-semibold">Client access</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <label className="block space-y-2 text-sm">Gallery PIN
+              <Input type="password" inputMode="numeric" maxLength={8} aria-label="Gallery PIN" value={accessPin} onChange={(event) => {
+                setAccessPin(event.target.value)
+                setRemovePin(false)
+              }} placeholder={hasPin && !removePin ? 'PIN set · leave blank to keep' : 'No PIN'} />
+            </label>
+            {hasPin && <Button type="button" variant="ghost" size="sm" onClick={() => { setAccessPin(''); setRemovePin(!removePin) }}>
+              {removePin ? 'Keep existing PIN' : 'Remove PIN'}
+            </Button>}
+          </div>
+          <label className="space-y-2 text-sm">Expires at <Input type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></label>
+        </div>
+        <p className="text-xs text-muted-foreground">A blank PIN keeps the existing PIN. Expiry takes effect when the details form is saved.</p>
+      </section>
+
       {collections.length > 0 && (
         <section aria-labelledby="gallery-set-visibility-heading" className="space-y-3 border-b border-border/60 pb-5">
-          <h2 id="gallery-set-visibility-heading" className="text-base font-semibold">Client set visibility</h2>
+          <h2 id="gallery-set-visibility-heading" className="text-base font-semibold">Client access by set</h2>
           {collections.map((collection) => (
             <label key={collection.id} className="grid gap-2 rounded-md border p-3 text-sm sm:grid-cols-2 sm:items-center">
               <span className="font-medium">{collection.title}</span>
@@ -178,7 +217,7 @@ export default function GallerySettingsTab({ galleryId, gallery, onRefresh }: Ga
 
       {/* CLIENT PERMISSIONS SECTION */}
       <section aria-labelledby="gallery-permissions-heading" className="space-y-4">
-        <h2 id="gallery-permissions-heading" className="text-base font-semibold">Client Permissions</h2>
+        <h2 id="gallery-permissions-heading" className="text-base font-semibold">Client actions</h2>
         <div className="space-y-3">
           <label className="flex items-start gap-3 cursor-pointer">
             <input
@@ -220,7 +259,7 @@ export default function GallerySettingsTab({ galleryId, gallery, onRefresh }: Ga
             <div>
               <p className="font-medium">Allow Selections</p>
               <p className="text-sm text-[var(--color-text-muted)]">
-                Clients can select/cart multiple photos
+                Clients can select multiple photos
               </p>
             </div>
           </label>

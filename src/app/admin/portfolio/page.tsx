@@ -450,7 +450,7 @@ export default function PortfolioAdminPage() {
 
         <section className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-7" aria-label="Portfolio actions">
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="primary" disabled={saving} onClick={() => void save()}>{saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}{saving ? "Saving…" : "Save draft"}</Button>
+            <Button type="button" variant="primary" disabled={saving} onClick={() => void save()}>{saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}{saving ? "Saving…" : published ? "Save changes" : "Save draft"}</Button>
             <Button type="button" variant="outline" onClick={() => setPreview(true)}><Eye className="h-4 w-4" aria-hidden="true" />Preview privately</Button>
             {data.user.handle && published && <Button type="button" variant="ghost" onClick={() => void copyPublicUrl()}><Copy className="h-4 w-4" aria-hidden="true" />Share public URL</Button>}
             {data.user.handle && published && <Button asChild type="button" variant="ghost"><a href={`/p/${data.user.handle}`} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" aria-hidden="true" />Open public portfolio</a></Button>}

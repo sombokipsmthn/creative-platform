@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { ActivityIcon as Activity, CheckCircle as CheckCircle2, Clock, Copy, Download, ArrowSquareOut as ExternalLink, Eye, Heart, Image as ImageIcon, GridFour as LayoutGrid, List, ChatText as MessageSquare, Plus, ArrowsClockwise as RefreshCw, Gear as Settings, ShareNetwork as Share2, Sliders, Sparkle as Sparkles, Trash as Trash2, Users } from "@phosphor-icons/react";
+import { Activity, CheckCircle2, Clock, Download, ExternalLink, Eye, Heart, ImageIcon, LayoutGrid, List, MessageSquare, Plus, RefreshCw, Sparkles } from 'lucide-react';
 
 import AdminDataTable from '@/components/admin/AdminDataTable';
 import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
@@ -13,30 +13,16 @@ import { SelectCompat } from '@/components/ui/select-compat';
 import { Button } from '@/components/ui/button';
 import { AdminResourceToolbar, type AdminFilterConfig, type AdminToolbarAction } from '@/components/admin/AdminResourceToolbar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import type { PortfolioMode } from '@/lib/portfolio/gallery-selection';
-import { shareUrl } from '@/lib/share-url';
+import { cn } from '@/lib/utils';
 
 interface GalleryItem {
   id: string;
   title: string;
-  client_id: string | null;
   client_name: string | null;
   category: string | null;
-  slug: string;
-  access_pin: string | null;
   status: 'draft' | 'published';
-  portfolio_publish_mode: PortfolioMode;
-  allow_downloads: boolean;
   cover_url: string | null;
   photo_count: number;
-  collections_count?: number;
-  created_at: string;
-  favorites_count?: number;
-  selections_count?: number;
-  comments_count?: number;
-  downloads_count?: number;
-  views_count?: number;
-  last_activity_at?: string | null;
 }
 
 interface ActivityItem {
@@ -65,10 +51,42 @@ const CATEGORY_OPTIONS = [
   'Motion Graphics',
 ];
 
+const galleryGridClass = 'grid grid-cols-1 gap-x-3 gap-y-5 min-[361px]:grid-cols-2 sm:gap-x-5 sm:gap-y-6 lg:grid-cols-3 lg:gap-x-6';
+const galleryCoverClass = 'relative block aspect-[4/3] overflow-hidden rounded-lg bg-muted';
+
+function GalleryIndexCover({ src, className, eager = false }: { src: string | null; className?: string; eager?: boolean }) {
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+
+  return (
+    <span className={cn(galleryCoverClass, className)}>
+      {src && failedSource !== src && (
+        <Image
+          src={src}
+          alt=""
+          fill
+          unoptimized
+          loading={eager ? 'eager' : 'lazy'}
+          className="object-cover"
+          onError={() => setFailedSource(src)}
+        />
+      )}
+    </span>
+  );
+}
+
+function GalleryPublicationStatus({ status }: { status: GalleryItem['status'] }) {
+  return (
+    <span className={status === 'published' ? 'font-medium text-foreground' : 'text-muted-foreground'}>
+      {status === 'published' ? 'Published' : 'Draft'}
+    </span>
+  );
+}
+
 export default function AdminGalleryManagerPage() {
   const router = useRouter();
 
-  const [activeTab, setActiveTab] = useState<'all' | 'create' | 'activity'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'activity'>('all');
+  const [creationOpen, setCreationOpen] = useState(false);
   const [galleries, setGalleries] = useState<GalleryItem[]>([]);
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [clients, setClients] = useState<ClientOption[]>([]);
@@ -83,7 +101,6 @@ export default function AdminGalleryManagerPage() {
   const [filterStatus, setFilterStatus] = useState<'all' | 'draft' | 'published'>('all');
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [galleryView, setGalleryView] = useState<'grid' | 'list'>('grid');
-  const [savingPortfolioGallery, setSavingPortfolioGallery] = useState(false);
   const [savedViews, setSavedViews] = useState<Array<{ id: string; name: string; search: string; status: 'all' | 'draft' | 'published'; category: string }>>([]);
   const [activeSavedViewId, setActiveSavedViewId] = useState('');
 
@@ -98,7 +115,7 @@ export default function AdminGalleryManagerPage() {
     }
 
     if (new URLSearchParams(window.location.search).get('new') === 'true') {
-      setActiveTab('create');
+      setCreationOpen(true);
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
@@ -169,20 +186,9 @@ export default function AdminGalleryManagerPage() {
         const galleryRows = Array.isArray(data.galleries) ? data.galleries : [];
         setGalleries(galleryRows.map((gallery: Record<string, unknown>) => ({
           ...gallery,
-          client_id: (gallery.clientId ?? gallery.client_id ?? null) as string | null,
           client_name: (gallery.clientName ?? gallery.client_name ?? null) as string | null,
-          access_pin: (gallery.accessPin ?? gallery.access_pin ?? null) as string | null,
-          portfolio_publish_mode: (gallery.portfolioPublishMode ?? gallery.portfolio_publish_mode ?? 'none') as GalleryItem['portfolio_publish_mode'],
-          allow_downloads: Boolean(gallery.allowDownloads ?? gallery.allow_downloads ?? true),
           cover_url: (gallery.coverUrl ?? gallery.cover_url ?? null) as string | null,
           photo_count: Number(gallery.photoCount ?? gallery.photo_count ?? 0),
-          collections_count: Number(gallery.collectionsCount ?? gallery.collections_count ?? 0),
-          favorites_count: Number(gallery.favoritesCount ?? gallery.favorites_count ?? 0),
-          selections_count: Number(gallery.selectionsCount ?? gallery.selections_count ?? 0),
-          comments_count: Number(gallery.commentsCount ?? gallery.comments_count ?? 0),
-          downloads_count: Number(gallery.downloadsCount ?? gallery.downloads_count ?? 0),
-          views_count: Number(gallery.viewsCount ?? gallery.views_count ?? 0),
-          created_at: String(gallery.createdAt ?? gallery.created_at ?? ''),
         })) as GalleryItem[]);
       } else {
         console.error('Failed to fetch galleries:', galRes.status, galRes.statusText);
@@ -288,79 +294,6 @@ export default function AdminGalleryManagerPage() {
     }
   };
 
-  /* =========================================================
-     DELETE GALLERY
-     ========================================================= */
-
-  const handleDeleteGallery = async (galId: string, galTitle: string) => {
-    if (
-      !confirm(
-        `Are you sure you want to delete "${galTitle}"? This will permanently delete its collections and photos.`
-      )
-    ) {
-      return;
-    }
-
-    try {
-      const res = await fetch(`/api/galleries/${galId}`, {
-        method: 'DELETE',
-      });
-
-      if (!res.ok) {
-        throw new Error('Failed to delete gallery.');
-      }
-
-      setGalleries((prev) => prev.filter((g) => g.id !== galId));
-      showToast(`✓ Gallery "${galTitle}" deleted.`);
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Error deleting gallery');
-    }
-  };
-
-  const copyShareLink = async (slugOrId: string) => {
-    const link = `${window.location.origin}/portal/g/${slugOrId}`;
-    const result = await shareUrl({ url: link, title: 'Client gallery', text: 'View your private client gallery' });
-    if (result === 'shared') showToast('✓ Share sheet opened.');
-    else if (result === 'copied') showToast('✓ Client share link copied to clipboard!');
-    else if (result === 'unavailable') showToast('Sharing unavailable. Open the gallery and copy its address bar URL.');
-  };
-
-  const copyPin = (pin: string | null) => {
-    if (!pin) return;
-    navigator.clipboard.writeText(pin);
-    showToast('✓ PIN copied to clipboard!');
-  };
-
-  const setGalleryPortfolioMode = async (gallery: GalleryItem, mode: Exclude<PortfolioMode, 'none'>) => {
-    if (savingPortfolioGallery) return;
-    setSavingPortfolioGallery(true);
-    setErrorMessage(null);
-    try {
-      const response = await fetch(`/api/galleries/${gallery.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ portfolioPublishMode: mode }),
-      });
-      const body = await response.json().catch(() => null) as { error?: string } | null;
-      if (!response.ok) throw new Error(body?.error || 'Unable to update portfolio visibility.');
-      setGalleries((current) => current.map((item) => item.id === gallery.id
-        ? { ...item, portfolio_publish_mode: mode }
-        : item));
-      showToast(`${gallery.title} portfolio selection saved.`);
-      if (mode === 'selected') router.push(`/admin/galleries/${gallery.id}#portfolio-curation`);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Unable to update portfolio visibility.');
-    } finally {
-      setSavingPortfolioGallery(false);
-    }
-  };
-
-  const portfolioActions = [
-    { mode: 'all', label: 'Show entire gallery in portfolio' },
-    { mode: 'selected', label: 'Choose portfolio sets and photos' },
-    { mode: 'off', label: 'Hide gallery from portfolio' },
-  ] as const;
-
   // Filtered galleries based on search and filters
   const filteredGalleries = galleries.filter((gal) => {
     // Search in title and client name
@@ -390,16 +323,20 @@ export default function AdminGalleryManagerPage() {
         </div>
       )}
 
-      <div className="admin-data-page__content space-y-6">
+      <div className="admin-data-page__content">
         <AdminPageHeader
           title="Galleries"
-          description="Manage client delivery, proofing & digital delivery portals."
+          compact
           breadcrumb={{ label: 'Back to Studio', href: '/admin' }}
-          className="mb-8"
+          primaryAction={(
+            <Button id="new-gallery" type="button" onClick={() => setCreationOpen(true)}>
+              <Plus aria-hidden="true" className="size-4" />
+              New gallery
+            </Button>
+          )}
           tabs={[
             { label: 'All Galleries', active: activeTab === 'all', onClick: () => setActiveTab('all') },
             { label: 'Activity', active: activeTab === 'activity', onClick: () => setActiveTab('activity') },
-            { label: 'New Gallery', active: activeTab === 'create', onClick: () => setActiveTab('create') },
           ]}
         />
 
@@ -416,18 +353,18 @@ export default function AdminGalleryManagerPage() {
         {/* TAB 1: ALL GALLERIES GRID */}
         {activeTab === 'all' && (
           <>
-            <div className="space-y-6">
+            <div className="space-y-4 sm:space-y-6">
               <AdminResourceToolbar
                 search={searchQuery}
                 onSearchChange={setSearchQuery}
-                searchPlaceholder="Search galleries by title, client, category…"
+                searchPlaceholder="Search galleries"
                 filters={[
                   {
                     id: 'status',
                     label: 'Status',
                     value: filterStatus,
+                    allLabel: 'All statuses',
                     options: [
-                      { label: 'All Statuses', value: 'all' },
                       { label: 'Draft', value: 'draft' },
                       { label: 'Published', value: 'published' },
                     ],
@@ -436,8 +373,8 @@ export default function AdminGalleryManagerPage() {
                     id: 'category',
                     label: 'Category',
                     value: filterCategory,
+                    allLabel: 'All categories',
                     options: [
-                      { label: 'All Categories', value: 'all' },
                       ...CATEGORY_OPTIONS.map((cat) => ({
                         label: cat,
                         value: cat,
@@ -446,7 +383,7 @@ export default function AdminGalleryManagerPage() {
                   },
                 ] as AdminFilterConfig[]}
                 onFilterChange={(id, value) => {
-                  if (id === 'status') setFilterStatus(value as 'all' | 'draft' | 'published');
+                  if (id === 'status') setFilterStatus(value === 'published' || value === 'draft' ? value : 'all');
                   if (id === 'category') setFilterCategory(value ?? 'all');
                 }}
                 onClearAll={() => {
@@ -477,210 +414,97 @@ export default function AdminGalleryManagerPage() {
                 filteredCount={filteredGalleries.length}
                 resultLabel="Galleries"
                 loading={isLoading}
+                showFilterToggle={false}
+                trailingActions={(
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button type="button" variant="outline" size="sm">Saved filters</Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={saveCurrentFilter}>Save current filters</DropdownMenuItem>
+                      {savedViews.length > 0 && (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onSelect={() => applySavedFilter('')}>Clear saved filter</DropdownMenuItem>
+                          {savedViews.map((view) => (
+                            <DropdownMenuItem key={view.id} onSelect={() => applySavedFilter(view.id)}>
+                              {view.name}{activeSavedViewId === view.id ? ' (active)' : ''}
+                            </DropdownMenuItem>
+                          ))}
+                        </>
+                      )}
+                      {activeSavedViewId && (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem variant="destructive" onSelect={() => deleteSavedFilter(activeSavedViewId)}>
+                            Delete active saved filter
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
               />
 
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="sr-only" htmlFor="gallery-saved-filter">Saved gallery filters</label>
-                <select id="gallery-saved-filter" value={activeSavedViewId} onChange={(event) => applySavedFilter(event.target.value)} className="ui-select h-9 min-w-40 max-w-full text-sm">
-                  <option value="">Current filters</option>
-                  {savedViews.map((view) => <option key={view.id} value={view.id}>{view.name}</option>)}
-                </select>
-                <Button type="button" variant="outline" size="sm" onClick={saveCurrentFilter}>Save filters</Button>
-                {activeSavedViewId && <Button type="button" variant="ghost" size="sm" onClick={() => deleteSavedFilter(activeSavedViewId)}>Delete saved filter</Button>}
-              </div>
-
               {isLoading ? (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 lg:gap-6">
-                  {[1, 2, 3, 4, 5, 6].map((i) => (
-                    <div
-                      key={i}
-                      className="ui-card rounded-3xl overflow-hidden animate-pulse"
-                    >
-                      <div className="aspect-[4/3] bg-muted" />
-                      <div className="p-6 space-y-4">
-                        <div className="h-4 w-1/3 bg-muted rounded" />
-                        <div className="h-6 w-3/4 bg-muted rounded" />
-                        <div className="flex gap-2">
-                          <div className="h-4 w-12 bg-muted rounded" />
-                          <div className="h-4 w-12 bg-muted rounded" />
-                        </div>
-                      </div>
+                <div className={galleryGridClass} role="status" aria-label="Loading galleries">
+                  {Array.from({ length: 6 }, (_, index) => (
+                    <div key={index} className="space-y-2 motion-safe:animate-pulse" aria-hidden="true">
+                      <div className={galleryCoverClass} />
+                      <div className="h-4 w-2/3 rounded bg-muted" />
+                      <div className="h-3 w-1/3 rounded bg-muted" />
                     </div>
                   ))}
                 </div>
               ) : filteredGalleries.length === 0 ? (
-                <div className="ui-empty-state border border-dashed border-border rounded-3xl p-20 flex flex-col items-center gap-6">
-                  <div className="ui-empty-icon">
-                    <ImageIcon className="w-8 h-8" />
-                  </div>
-                  <div className="space-y-1">
-                    <h2 className="ui-section-title">
-                      No galleries found
-                    </h2>
-                    <p className="ui-body font-sans">
-                      Adjust your filters or create your first delivery gallery.
-                    </p>
-                  </div>
+                <div className="space-y-1 rounded-lg border border-dashed p-6">
+                  <h2 className="text-base font-semibold">{galleries.length ? 'No matching galleries' : 'No galleries yet'}</h2>
+                  <p className="text-sm text-muted-foreground">
+                    {galleries.length ? 'Try a different search or filter.' : 'Create a gallery to start organizing your work.'}
+                  </p>
                 </div>
               ) : galleryView === 'list' ? (
                 <AdminDataTable
                   rows={filteredGalleries}
                   getRowLabel={(gallery) => gallery.title}
                   columns={[
-                    { id: 'gallery', header: 'Gallery', cell: (gallery) => <div className="flex items-center gap-3"><div className="relative h-10 w-14 overflow-hidden rounded-lg bg-muted">{gallery.cover_url && <Image src={gallery.cover_url} alt={`${gallery.title} cover`} fill className="object-cover" unoptimized />}</div><div><Link href={`/admin/galleries/${gallery.id}`} className="font-medium hover:underline">{gallery.title}</Link><p className="text-xs text-muted-foreground">{gallery.client_name || 'Individual Client'}</p></div></div>, accessor: (gallery) => gallery.title, sortable: true },
-                    { id: 'photos', header: 'Photos', accessor: (gallery) => gallery.photo_count, align: 'right' },
-                    { id: 'status', header: 'Status', cell: (gallery) => <span className="ui-badge">{gallery.status}</span>, accessor: (gallery) => gallery.status },
-                    { id: 'updated', header: 'Updated', cell: (gallery) => new Date(gallery.last_activity_at || gallery.created_at).toLocaleDateString('en-KE'), accessor: (gallery) => gallery.last_activity_at || gallery.created_at, hideOnMobile: true },
-                  ]}
-                  rowActions={[
-                    { label: 'Manage', onSelect: (gallery) => router.push(`/admin/galleries/${gallery.id}`) },
-                    ...portfolioActions.map(({ mode, label }) => ({
-                      label,
-                      hidden: (gallery: GalleryItem) => savingPortfolioGallery || (mode !== 'selected' && gallery.portfolio_publish_mode === mode),
-                      onSelect: (gallery: GalleryItem) => mode === 'selected' && gallery.portfolio_publish_mode === mode
-                        ? router.push(`/admin/galleries/${gallery.id}#portfolio-curation`)
-                        : void setGalleryPortfolioMode(gallery, mode),
-                    })),
-                    { label: 'Copy share link', onSelect: (gallery) => copyShareLink(gallery.slug) },
-                    { label: 'Delete', destructive: true, onSelect: (gallery) => void handleDeleteGallery(gallery.id, gallery.title) },
+                    {
+                      id: 'gallery',
+                      header: 'Gallery',
+                      cell: (gallery) => (
+                        <Link href={`/admin/galleries/${gallery.id}`} className="flex items-center gap-3 rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+                          <GalleryIndexCover src={gallery.cover_url} className="w-14 shrink-0 rounded-md" />
+                          <span className="min-w-0 wrap-anywhere">{gallery.title}</span>
+                        </Link>
+                      ),
+                      accessor: (gallery) => gallery.title,
+                      sortable: true,
+                    },
+                    { id: 'media', header: 'Media', accessor: (gallery) => gallery.photo_count, align: 'right' },
+                    { id: 'status', header: 'Status', cell: (gallery) => <GalleryPublicationStatus status={gallery.status} />, accessor: (gallery) => gallery.status },
                   ]}
                 />
               ) : (
-                <div className="grid grid-cols-2 gap-3 pb-16 sm:gap-5 lg:grid-cols-3 lg:gap-6">
-                  {filteredGalleries.map((gal) => {
-                    const coverSrc = gal.cover_url || '/og-image.svg';
-
-                    return (
-                      <div
-                        key={gal.id}
-                        className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-colors hover:border-primary/40"
+                <ul className={galleryGridClass} aria-label="Gallery covers">
+                  {filteredGalleries.map((gallery, index) => (
+                    <li key={gallery.id} className="min-w-0">
+                      <Link
+                        href={`/admin/galleries/${gallery.id}`}
+                        className="group block min-w-0 space-y-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                       >
-                        {/* Cover Photo */}
-                        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-xl">
-                          <Image
-                            src={coverSrc}
-                            alt={gal.title}
-                            fill
-                            className="object-cover transition-opacity duration-200 group-hover:opacity-95"
-                            unoptimized
-                          />
-
-                          <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-black/20 to-transparent to-50%" />
-                          
-                          {/* Top Badges */}
-                          <div className="absolute top-4 left-4 flex gap-2">
-                            <span
-                              className={`ui-badge px-3 py-1.5 backdrop-blur-md shadow-sm border-none ${
-                                gal.status === 'published'
-                                  ? 'bg-[var(--color-success-contrast)] text-white'
-                                  : 'bg-[var(--color-warning-contrast)] text-white'
-                              }`}
-                            >
-                              <span className="flex items-center gap-1.5">
-                                <span className={`ui-badge-dot ${gal.status === 'published' ? 'bg-success' : 'bg-warning'}`} />
-                                {gal.status}
-                              </span>
-                            </span>
-
-                            {gal.allow_downloads && (
-                              <span className="ui-badge px-3 py-1.5 bg-foreground/40 backdrop-blur-md border-none text-background flex items-center gap-1.5">
-                                <Download className="w-2.5 h-2.5" />
-                                DL ON
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Secondary Menu Toggle (Hidden PIN access here) */}
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild><Button type="button" variant="secondary" size="sm" className="absolute right-4 top-4 z-10 min-h-10 gap-2 border-border/60 bg-background/90 text-foreground shadow-sm" aria-label={`More actions for ${gal.title}`}><Settings className="h-4 w-4" /><span>More</span></Button></DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-64">
-                              <DropdownMenuItem onSelect={() => router.push(`/admin/galleries/${gal.id}`)}>Manage gallery</DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => copyShareLink(gal.slug || gal.id)}>Copy client link</DropdownMenuItem>
-                              <DropdownMenuItem disabled={!gal.access_pin} onSelect={() => copyPin(gal.access_pin)}>Copy access PIN</DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              {portfolioActions.map(({ mode, label }) => (
-                                <DropdownMenuItem
-                                  key={mode}
-                                  disabled={savingPortfolioGallery || (mode !== 'selected' && gal.portfolio_publish_mode === mode)}
-                                  onSelect={() => {
-                                    if (mode === 'selected' && gal.portfolio_publish_mode === mode) {
-                                      router.push(`/admin/galleries/${gal.id}#portfolio-curation`);
-                                    } else {
-                                      void setGalleryPortfolioMode(gal, mode);
-                                    }
-                                  }}
-                                >
-                                  {label}
-                                </DropdownMenuItem>
-                              ))}
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem variant="destructive" onSelect={() => void handleDeleteGallery(gal.id, gal.title)}>Delete gallery</DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-
-                          {/* Bottom Info */}
-                          <div className="absolute inset-x-0 bottom-0 space-y-1 bg-linear-to-t from-black/75 from-[calc(100%-1.5rem)] to-transparent px-4 pt-6 pb-4">
-                            <p className="ui-meta flex items-center gap-2 text-white">
-                              <Users className="size-3 shrink-0" aria-hidden="true" />
-                              {gal.client_name || 'Individual Client'}
-                            </p>
-                            <h3 className="text-lg font-medium leading-tight text-white">
-                              {gal.title}
-                            </h3>
-                          </div>
+                        <GalleryIndexCover src={gallery.cover_url} eager={index < 3} />
+                        <div>
+                          <h2 className="wrap-anywhere text-sm font-semibold leading-snug group-hover:underline sm:text-base">{gallery.title}</h2>
+                          <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground">
+                            <span className="tabular-nums">{gallery.photo_count} media</span>
+                            <span aria-hidden="true">·</span>
+                            <GalleryPublicationStatus status={gallery.status} />
+                          </p>
                         </div>
-
-                        {/* Content Area */}
-                        <div className="flex flex-1 flex-col justify-between space-y-4 p-4">
-                          {/* Grid Stats */}
-                          <div className="grid grid-cols-4 gap-2 lg:hidden">
-                            <div className="flex flex-col items-center gap-1 py-2">
-                              <ImageIcon className="w-3.5 h-3.5 text-muted-foreground" />
-                              <span className="text-[11px] font-bold text-foreground">{gal.photo_count}</span>
-                              <span className="ui-meta text-[8px] uppercase">Photos</span>
-                            </div>
-                            <div className="flex flex-col items-center gap-1 py-2">
-                              <Heart className="w-3.5 h-3.5 text-pink-500" />
-                              <span className="text-[11px] font-bold text-foreground">{gal.favorites_count || 0}</span>
-                              <span className="ui-meta text-[8px] uppercase">Faves</span>
-                            </div>
-                            <div className="flex flex-col items-center gap-1 py-2">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-primary" />
-                              <span className="text-[11px] font-bold text-foreground">{gal.selections_count || 0}</span>
-                              <span className="ui-meta text-[8px] uppercase">Proofs</span>
-                            </div>
-                            <div className="flex flex-col items-center gap-1 py-2">
-                              <MessageSquare className="w-3.5 h-3.5 text-[var(--color-info)]" />
-                              <span className="text-[11px] font-bold text-foreground">{gal.comments_count || 0}</span>
-                              <span className="ui-meta text-[8px] uppercase">Chat</span>
-                            </div>
-                          </div>
-
-                          {/* Operational Metadata */}
-                          <div className="hidden items-center justify-between border-t border-border/60 pt-3 lg:flex">
-                            <div className="flex flex-col">
-                              <span className="ui-meta tracking-tighter">Engagement</span>
-                              <span className="ui-caption">{gal.views_count || 0} views • {gal.downloads_count || 0} downloads</span>
-                            </div>
-                            <div className="text-right flex flex-col items-end">
-                              <span className="ui-meta tracking-tighter">Updated</span>
-                              <span className="ui-caption">
-                                {gal.last_activity_at 
-                                  ? new Date(gal.last_activity_at).toLocaleDateString()
-                                  : new Date(gal.created_at).toLocaleDateString()}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Actions Bar */}
-                          <div className="grid gap-2">
-                            <Button asChild variant="primary" className="min-h-10 w-full"><Link href={`/admin/galleries/${gal.id}`}><Sliders className="h-4 w-4" />Manage gallery</Link></Button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           </>
@@ -773,11 +597,12 @@ export default function AdminGalleryManagerPage() {
           </div>
         )}
 
-        {/* TAB 3: CREATE GALLERY FORM */}
-        {activeTab === 'create' && (
-          <StandardCreationDialog
-            open
-            onOpenChange={(open) => { if (!open) setActiveTab('all'); }}
+        <StandardCreationDialog
+            open={creationOpen}
+            onOpenChange={(open) => {
+              setCreationOpen(open);
+              if (!open) requestAnimationFrame(() => document.getElementById('new-gallery')?.focus());
+            }}
             title="Create a new gallery"
             description="Create a private draft gallery, then continue in the gallery manager to upload and configure delivery."
             className="max-w-3xl"
@@ -909,8 +734,7 @@ export default function AdminGalleryManagerPage() {
                   )}
                 </Button>
               </form>
-          </StandardCreationDialog>
-        )}
+        </StandardCreationDialog>
       </div>
     </div>
   );

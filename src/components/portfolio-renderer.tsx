@@ -3,6 +3,7 @@ import type { creatorPortfolios, creatorProfiles, projectMedia, projects, users 
 import { useEffect, useRef } from "react";
 import { trackPortfolioView, trackProjectClick, trackContactClick, trackWebsiteClick, trackVideoPlay, useScrollDepthTracking } from "@/lib/portfolio/analytics";
 import Image from "next/image";
+import Link from "next/link";
 
 export type PortfolioData = {
   user: typeof users.$inferSelect;
@@ -158,6 +159,7 @@ export function PortfolioRenderer({
         {work.map((project, index) => {
           const media = project.media.filter((item) => !item.isHidden);
           const cover = media.find((item) => item.isCover) || media[0];
+          const galleryId = project.id.startsWith('gallery-') ? project.id.slice('gallery-'.length) : null;
 
           return (
             <article key={project.id} className={isMosaic ? "mb-8 min-w-0 break-inside-avoid" : isGrid ? "min-w-0" : "grid min-w-0 gap-6 lg:grid-cols-[minmax(220px,0.32fr)_minmax(0,1fr)] lg:gap-12"}>
@@ -168,6 +170,7 @@ export function PortfolioRenderer({
                   <span>{project.year || project.category || "Selected project"}</span>
                 </div>
                 <h2 className="text-2xl font-medium leading-tight tracking-[-0.035em] sm:text-3xl">{project.name}</h2>
+                {galleryId && <Link href={`/portfolio/${user.handle}/gallery/${galleryId}`} className="mt-3 inline-flex min-h-11 items-center font-medium underline underline-offset-4">View complete gallery ({media.length} items)</Link>}
                 {(project.shortDescription || project.description) && (
                   <p className="mt-3 max-w-xl whitespace-pre-line text-sm leading-6 text-neutral-600 dark:text-neutral-300 sm:text-base sm:leading-7">
                     {project.shortDescription || project.description}
@@ -187,7 +190,7 @@ export function PortfolioRenderer({
                 )}
                 {media.length > 1 && (
                   <div className={isGrid ? "grid grid-cols-2 gap-3" : "grid grid-cols-2 gap-3 sm:gap-4"}>
-                    {media.slice(1, isGrid || isMosaic ? 5 : 7).map((item, mediaIndex) => (
+                    {media.filter((item) => item.id !== cover?.id).slice(0, isGrid || isMosaic ? 4 : 6).map((item, mediaIndex) => (
                       <MediaItem key={item.id} item={item} projectName={project.name} projectId={project.id} handle={user.handle || ""} index={mediaIndex + 1} />
                     ))}
                   </div>

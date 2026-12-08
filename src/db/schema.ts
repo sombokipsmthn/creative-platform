@@ -539,6 +539,7 @@ export const galleryThemes = pgTable("gallery_themes", {
   galleryWidth: text("gallery_width").default("focused").notNull(), // focused, wide, full
   coverComposition: text("cover_composition").default("full_image").notNull(), // full_image, framed, split, offset, centered, minimal, label, editorial
   coverImageId: uuid("cover_image_id"), // FK to gallery_photos.id
+  companionCoverImageId: uuid("companion_cover_image_id"), // Optional second image for Diptych
   customCSS: text("custom_css"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull()});

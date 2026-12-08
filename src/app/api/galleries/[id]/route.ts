@@ -17,7 +17,7 @@ import { hashPin } from "@/lib/gallery/pin";
 import { getGalleryStorage } from "@/lib/gallery/storage";
 import { PortfolioGalleryLimitError, withPortfolioGalleryAllowance } from "@/lib/portfolio/entitlements";
 
-import { galleries, galleryCollections, galleryPhotos, galleryApprovals, galleryDownloadPresets, galleryWatermarks, clients, projects } from "@/db/schema";
+import { galleries, galleryCollections, galleryPhotos, galleryApprovals, galleryDownloadPresets, galleryWatermarks, galleryAccessSessions, clients, projects } from "@/db/schema";
 
 
 
@@ -113,7 +113,16 @@ export async function GET(request: Request, context: Context) {
 
         category: galleries.category,
 
+        slug: galleries.slug,
+
         accessPin: galleries.accessPin,
+        clientId: galleries.clientId,
+        allowDownloads: galleries.allowDownloads,
+        allowFavorites: galleries.allowFavorites,
+        allowSelections: galleries.allowSelections,
+        expiresAt: galleries.expiresAt,
+        focalPoint: galleries.focal_point,
+
 
         status: galleries.status,
 
@@ -270,7 +279,11 @@ export async function GET(request: Request, context: Context) {
 
         mimeType: galleryPhotos.mimeType,
 
+        captureDate: galleryPhotos.captureDate,
+
         sortOrder: galleryPhotos.sortOrder,
+
+        collectionId: galleryPhotos.collectionId,
 
         isHidden: galleryPhotos.isHidden,
 
@@ -442,7 +455,11 @@ export async function GET(request: Request, context: Context) {
 
     return NextResponse.json({
 
-      gallery,
+      gallery: {
+        ...gallery,
+        hasAccessPin: Boolean(gallery.accessPin),
+        accessPin: gallery.accessPin?.startsWith("$2") ? null : gallery.accessPin,
+      },
 
       collections: collectionsResult,
 
@@ -767,8 +784,8 @@ export async function PATCH(
     const changesPortfolioExposure =
       status !== undefined || portfolioPublishMode !== undefined ||
       body.accessPin !== undefined || body.expiresAt !== undefined || body.projectId !== undefined;
-    const operation = (executor: typeof db) => executor
-      .update(galleries)
+    const operation = async (executor: typeof db) => {
+      const result = await executor.update(galleries)
 
       .set({
 
@@ -811,8 +828,17 @@ export async function PATCH(
       .where(and(eq(galleries.id, id), eq(galleries.creatorId, creator.id)))
 
       .returning();
-
-
+      if (result.length && accessPin !== undefined) {
+        await executor.update(galleryAccessSessions)
+          .set({ expiresAt: new Date() })
+          .where(eq(galleryAccessSessions.galleryId, id));
+      }
+      return result.map(({ accessPin, ...gallery }) => ({
+        ...gallery,
+        hasAccessPin: Boolean(accessPin),
+        accessPin: accessPin?.startsWith("$2") ? null : accessPin,
+      }));
+    };
 
     try {
       const result = changesPortfolioExposure

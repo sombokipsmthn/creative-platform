@@ -91,6 +91,7 @@ export async function POST(request: Request) {
 
     const form = await request.formData();
     const galleryId = String(form.get("galleryId") || "");
+    const collectionId = String(form.get("collectionId") || "") || null;
     const file = form.get("file");
     if (!galleryId || !(file instanceof File)) {
       return buildErrorResponse("validation", "galleryId and file are required.", 400);
@@ -100,6 +101,14 @@ export async function POST(request: Request) {
       .where(and(eq(galleries.id, galleryId), eq(galleries.creatorId, user.id))).limit(1);
     if (!gallery.length) {
       return buildErrorResponse("gallery-ownership", "Gallery not found.", 404);
+    }
+    if (collectionId) {
+      const collection = await db.execute(sql`
+        SELECT id FROM gallery_collections
+        WHERE id = ${collectionId} AND gallery_id = ${galleryId}
+        LIMIT 1
+      `);
+      if (!collection.rows[0]) return buildErrorResponse("validation", "Upload destination set not found.", 404);
     }
 
     const mimeType = file.type.toLowerCase();
@@ -192,12 +201,12 @@ export async function POST(request: Request) {
 
     const inserted = await db.execute(sql`
       INSERT INTO gallery_photos (
-        id, gallery_id, filename, original_url, display_url, thumbnail_url,
+        id, gallery_id, collection_id, filename, original_url, display_url, thumbnail_url,
         storage_path, original_path, display_path, thumbnail_path, watermark_path,
         mime_type, file_size, width, height, processing_status, sort_order
       )
       VALUES (
-        ${photoId}, ${galleryId}, ${safeFilename}, ${original.url}, ${display.url}, ${thumbnail.url},
+        ${photoId}, ${galleryId}, ${collectionId}, ${safeFilename}, ${original.url}, ${display.url}, ${thumbnail.url},
         ${original.path}, ${original.path}, ${display.path}, ${thumbnail.path}, ${watermarked.path},
         ${isVideo ? mimeType : processed.mimeType}, ${file.size}, ${processed.width}, ${processed.height}, 'ready', ${sortOrder}
       )

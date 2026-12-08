@@ -551,6 +551,48 @@ export async function PATCH(
     const body =
       await request.json();
 
+    if (body.restoreCollections !== undefined) {
+      const { restoreCollections, movedTo } = body;
+      const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+      const isId = (value: unknown): value is string => typeof value === "string" && uuid.test(value);
+      const isSet = (value: unknown) => value === null || isId(value);
+      if (!isSet(movedTo) || !Array.isArray(restoreCollections) || !restoreCollections.length ||
+        restoreCollections.some((entry) => !entry || !isId(entry.id) || !isSet(entry.collectionId)) ||
+        new Set(restoreCollections.map((entry) => entry.id)).size !== restoreCollections.length) {
+        return NextResponse.json({ error: "The previous set assignment is invalid." }, { status: 400 });
+      }
+      const targetRows = sql.join(restoreCollections.map((entry: { id: string; collectionId: string | null }) =>
+        sql`(${entry.id}::uuid, ${entry.collectionId}::uuid)`), sql`, `);
+      try {
+        return await withPortfolioGalleryAllowance(creator.id, async (transaction) => {
+          const result = await transaction.execute(sql`
+            WITH requested(photo_id, set_id) AS (VALUES ${targetRows}),
+            eligible AS (
+              SELECT photo.id, requested.set_id FROM requested
+              JOIN gallery_photos AS photo ON photo.id = requested.photo_id
+              WHERE photo.gallery_id = ${galleryId}
+                AND photo.collection_id IS NOT DISTINCT FROM ${movedTo}::uuid
+                AND (requested.set_id IS NULL OR EXISTS (
+                  SELECT 1 FROM gallery_collections AS collection
+                  WHERE collection.id = requested.set_id AND collection.gallery_id = ${galleryId}
+                ))
+            )
+            UPDATE gallery_photos AS photo
+            SET collection_id = eligible.set_id, updated_at = now()
+            FROM eligible
+            WHERE photo.id = eligible.id AND (SELECT COUNT(*) FROM eligible) = ${restoreCollections.length}
+          `);
+          if (result.rowCount !== restoreCollections.length) {
+            return NextResponse.json({ error: "Undo is unavailable because the media or its previous sets changed." }, { status: 409 });
+          }
+          return NextResponse.json({ success: true });
+        });
+      } catch (error) {
+        if (error instanceof PortfolioGalleryLimitError) return NextResponse.json({ error: error.message }, { status: 403 });
+        throw error;
+      }
+    }
+
     const photoIds: string[] = Array.isArray(body.photoIds)
       ? [...new Set(body.photoIds.filter((value: unknown): value is string => typeof value === "string" && value.length > 0))]
       : typeof body.photoId === "string" && body.photoId.length > 0
@@ -593,10 +635,15 @@ export async function PATCH(
       `);
     }
 
-    if (
-      body.collectionId !==
-      undefined
-    ) {
+    const previousCollectionAssignments = body.collectionId !== undefined
+      ? (await executor.execute(sql`
+          SELECT id, collection_id AS "collectionId"
+          FROM gallery_photos WHERE id IN (${photoIdList}) AND gallery_id = ${galleryId}
+          FOR UPDATE
+        `)).rows
+      : undefined;
+
+    if (body.collectionId !== undefined) {
       await executor.execute(sql`
         UPDATE gallery_photos
         SET collection_id = ${body.collectionId || null}, updated_at = now()
@@ -667,7 +714,7 @@ export async function PATCH(
       ORDER BY sort_order ASC, created_at ASC
     `);
 
-    return result;
+    return { result, previousCollectionAssignments };
     };
 
     if (body.isCover && photoIds.length !== 1) {
@@ -675,11 +722,10 @@ export async function PATCH(
     }
 
     try {
-      const result = changesPortfolioExposure
+      const { result, previousCollectionAssignments } = changesPortfolioExposure
         ? await withPortfolioGalleryAllowance(creator.id, updatePhoto)
         : await updatePhoto(db);
-      if (result instanceof NextResponse) return result;
-      return NextResponse.json({ photo: result.rows[0], photos: result.rows });
+      return NextResponse.json({ photo: result.rows[0], photos: result.rows, previousCollectionAssignments });
     } catch (error) {
       if (error instanceof PortfolioGalleryLimitError) {
         return NextResponse.json({ error: error.message, published: error.published, limit: error.limit, upgrade: "Portfolio Pro coming soon" }, { status: 403 });

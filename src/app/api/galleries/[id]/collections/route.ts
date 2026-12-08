@@ -196,6 +196,29 @@ export async function PATCH(
     }
 
     const body = await request.json();
+    if (body.order !== undefined) {
+      const ids: unknown = body.order;
+      const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+      if (!Array.isArray(ids) || ids.length === 0 || !ids.every((value) => typeof value === "string" && uuid.test(value)) || new Set(ids).size !== ids.length) {
+        return NextResponse.json({ error: "Provide each set once in the new order." }, { status: 400 });
+      }
+      const order = sql.join(ids.map((id, index) => sql`(${id}::uuid, ${index}::integer)`), sql`, `);
+      const result = await db.execute(sql`
+        WITH requested(set_id, position) AS (VALUES ${order}),
+        current_sets AS (SELECT id FROM gallery_collections WHERE gallery_id = ${id})
+        UPDATE gallery_collections AS collection
+        SET sort_order = requested.position, updated_at = now()
+        FROM requested
+        WHERE collection.id = requested.set_id AND collection.gallery_id = ${id}
+          AND (SELECT COUNT(*) FROM current_sets) = ${ids.length}
+          AND NOT EXISTS (SELECT set_id FROM requested EXCEPT SELECT id FROM current_sets)
+      `);
+      if (result.rowCount !== ids.length) {
+        return NextResponse.json({ error: "The sets changed. Reopen Arrange sets and try again." }, { status: 409 });
+      }
+      return NextResponse.json({ success: true });
+    }
+
     const collectionId = typeof body.collectionId === "string" ? body.collectionId : "";
 
     if (!collectionId) {

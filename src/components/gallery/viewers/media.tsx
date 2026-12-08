@@ -94,7 +94,7 @@ export function GalleryMedia({
   // Next Image optimization fetches protected gallery URLs on the server,
   // where the visitor's Better Auth/gallery session cookies are not forwarded.
   // Load same-origin gallery media directly in the browser so its cookies are sent.
-  const isProtectedGalleryMedia = mediaSrc.startsWith('/api/public/galleries/media?');
+  const isProtectedGalleryMedia = mediaSrc.startsWith('/api/public/galleries/media?') || /^\/api\/galleries\/[^/]+\/preview\/media\?/.test(mediaSrc);
 
   return (
     <Image

@@ -48,6 +48,7 @@ function dateValue(value: unknown): Date {
 
 export function transformGalleryResponse(raw: Record<string, unknown>) {
   const gallery = asRecord(raw.gallery);
+  const accessPin = nullableString(read(gallery, "accessPin", "access_pin"))?.trim();
   const photos = Array.isArray(raw.photos) ? raw.photos : [];
   const collections = Array.isArray(raw.collections) ? raw.collections : [];
   const approval = raw.approval ? asRecord(raw.approval) : null;
@@ -61,6 +62,10 @@ export function transformGalleryResponse(raw: Record<string, unknown>) {
       description: stringValue(gallery.description),
       category: stringValue(gallery.category),
       slug: stringValue(gallery.slug),
+      clientId: nullableString(read(gallery, "clientId", "client_id")),
+      hasAccessPin: booleanValue(gallery.hasAccessPin, Boolean(accessPin)),
+      // Legacy galleries may still have a readable PIN. A bcrypt hash cannot be shared with clients.
+      copyableAccessPin: accessPin && !accessPin.startsWith("$2") ? accessPin : null,
       status: stringValue(gallery.status, "draft"),
       portfolioPublishMode: stringValue(read(gallery, "portfolioPublishMode", "portfolio_publish_mode"), "none"),
       allowDownloads: booleanValue(read(gallery, "allowDownloads", "allow_downloads"), true),
@@ -96,8 +101,8 @@ export function transformGalleryResponse(raw: Record<string, unknown>) {
         videoCodec: nullableString(read(p, "videoCodec", "video_codec")),
         audioCodec: nullableString(read(p, "audioCodec", "audio_codec")),
         captureDate: read(p, "captureDate", "capture_date")
-          ? dateValue(read(p, "captureDate", "capture_date"))
-          : undefined,
+          ? dateValue(read(p, "captureDate", "capture_date")).toISOString()
+          : null,
         sortOrder: numberValue(read(p, "sortOrder", "sort_order")),
         isHidden: booleanValue(read(p, "isHidden", "is_hidden")),
         portfolioSelection: stringValue(read(p, "portfolioSelection", "portfolio_selection"), "inherit"),

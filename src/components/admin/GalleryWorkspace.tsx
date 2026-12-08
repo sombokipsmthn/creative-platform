@@ -1,9 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState, useCallback } from 'react'
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import { Button } from '@/components/ui/button'
+import { ArrowDown, ArrowUp, Ellipsis, GripVertical, Share2, Trash2 as DeleteGalleryIcon } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Heart, Stack as Layers, CircleNotch as Loader2, Palette, Plus, PencilSimple, Gear as Settings, Upload, X, Trash as Trash2, Video, Check, CaretLeft, CaretRight, Circle, FolderSimple, Eye, EyeSlash, ImageSquare, ArrowsOut as Expand, ArrowsIn as Collapse } from "@phosphor-icons/react"
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
+import Link from 'next/link'
 import Image from 'next/image'
 import { transformGalleryResponse } from '@/lib/gallery/transform'
 import { cn } from '@/lib/utils'
@@ -11,11 +14,12 @@ import GalleryTopNav from '@/components/ui/GalleryTopNav'
 import GalleryDesignTab from '@/components/gallery/GalleryDesignTab'
 import GallerySettingsTab from '@/components/gallery/GallerySettingsTab'
 import GalleryActivityTab from '@/components/gallery/GalleryActivityTab'
-import PhotoUploader from '@/components/admin/PhotoUploader'
+import PhotoUploader, { type PhotoUploaderHandle } from '@/components/admin/PhotoUploader'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { isPortfolioPhotoIncluded, type PortfolioMode, type SelectionOverride } from '@/lib/portfolio/gallery-selection'
 import { SelectCompat } from '@/components/ui/select-compat';
 import { useTrackRecentAccess } from '@/hooks/useTrackRecentAccess';
+import { shareUrl } from '@/lib/share-url'
 
 interface GalleryCollection {
   id: string
@@ -25,6 +29,7 @@ interface GalleryCollection {
   sortOrder: number
   photo_count?: number
   portfolioSelection?: SelectionOverride
+  clientVisibility?: 'all' | 'authorized' | 'guest' | 'none'
   createdAt: string
 }
 
@@ -41,6 +46,7 @@ interface GalleryPhoto {
   videoCodec: string | null
   audioCodec: string | null
   sortOrder: number
+  captureDate?: string | null
   isHidden: boolean
   portfolioSelection?: SelectionOverride
   isFavorite: boolean
@@ -48,6 +54,15 @@ interface GalleryPhoto {
   createdAt: string
   updatedAt: string
 }
+
+type MoveReceipt = { movedTo: string | null; restoreCollections: Array<{ id: string; collectionId: string | null }> }
+
+const visibilityLabels = {
+  all: 'All visitors',
+  authorized: 'Authorized clients only',
+  guest: 'Guests only',
+  none: 'Hidden from clients',
+} as const
 
 const EMPTY_GALLERY_PHOTOS: GalleryPhoto[] = []
 
@@ -57,6 +72,8 @@ interface GalleryData {
   description?: string | null
   category?: string | null
   slug: string
+  hasAccessPin?: boolean
+  copyableAccessPin?: string | null
   status: string
   coverPhotoId?: string | null
   portfolioPublishMode?: PortfolioMode
@@ -78,17 +95,21 @@ const tabs = [
 
 export default function GalleryWorkspacePage() {
   const { id } = useParams<{ id: string }>()
+  const router = useRouter()
   const [activeTab, setActiveTab] = useState<string>('photos')
   const [activeCollectionId, setActiveCollectionId] = useState<string>('__all__')
   const [thumbnailSize, setThumbnailSize] = useState<'compact' | 'comfortable' | 'large'>('comfortable')
   const [thumbnailFit, setThumbnailFit] = useState<'cover' | 'contain'>('cover')
   const [focusMode, setFocusMode] = useState(false)
   const [uploadTrigger, setUploadTrigger] = useState(0)
+  const [uploadDestinationOverride, setUploadDestinationOverride] = useState<string | null>(null)
   const [savingPortfolio, setSavingPortfolio] = useState(false)
   const [gallery, setGallery] = useState<GalleryData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [publishing, setPublishing] = useState(false)
+  const [deletingGallery, setDeletingGallery] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   const [creatingCollection, setCreatingCollection] = useState(false)
   const [collectionTitle, setCollectionTitle] = useState('')
   const [editingCollectionId, setEditingCollectionId] = useState<string | null>(null)
@@ -98,11 +119,27 @@ export default function GalleryWorkspacePage() {
   const [bulkSelectMode, setBulkSelectMode] = useState(false)
   const [photoFilter, setPhotoFilter] = useState<'all' | 'included' | 'not-included' | 'published'>('all')
   const [previewPhotoId, setPreviewPhotoId] = useState<string | null>(null)
-  const [sortBy, setSortBy] = useState<'custom' | 'filename_asc' | 'filename_desc' | 'date_taken_new' | 'date_taken_old' | 'date_uploaded_new' | 'date_uploaded_old' | 'random'>('custom')
+  const [sortBy, setSortBy] = useState<'custom' | 'filename_asc' | 'filename_desc' | 'date_taken_new' | 'date_taken_old' | 'date_uploaded_new' | 'date_uploaded_old'>('custom')
   const [showCollectionPicker, setShowCollectionPicker] = useState(false)
-  const [moveDestination, setMoveDestination] = useState<string | null>(null)
+  const [moveDestination, setMoveDestination] = useState<string | null | undefined>(undefined)
+  const [movingPhotos, setMovingPhotos] = useState(false)
+  const [moveError, setMoveError] = useState<string | null>(null)
+  const [moveReceipt, setMoveReceipt] = useState<MoveReceipt | null>(null)
   const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null)
+  const [arrangingMedia, setArrangingMedia] = useState(false)
+  const [curationOpen, setCurationOpen] = useState(false)
+  const [arrangingSets, setArrangingSets] = useState(false)
+  const [collectionOrder, setCollectionOrder] = useState<string[]>([])
+  const [draggedSetId, setDraggedSetId] = useState<string | null>(null)
+  const [savingSetOrder, setSavingSetOrder] = useState(false)
+  const lastSelectedPhoto = useRef<string | null>(null)
+  const uploader = useRef<PhotoUploaderHandle>(null)
+  const latestGalleryRequest = useRef(0)
+  const [draggingFiles, setDraggingFiles] = useState(false)
 
+  const activeUploadSet = gallery?.collections.some((set) => set.id === activeCollectionId) ? activeCollectionId : ''
+  const uploadDestinationCollectionId = uploadDestinationOverride === '' ||
+    gallery?.collections.some((set) => set.id === uploadDestinationOverride) ? uploadDestinationOverride ?? '' : activeUploadSet
   // Track recent access
   useTrackRecentAccess("galleries", id || "");
 
@@ -119,9 +156,11 @@ export default function GalleryWorkspacePage() {
   }, [focusMode])
 
   const refreshGallery = useCallback(async () => {
+    const request = ++latestGalleryRequest.current
     const response = await fetch(`/api/galleries/${id}`, { cache: 'no-store' })
     if (!response.ok) throw new Error('Failed to refresh gallery')
     const rawData = await response.json() as Record<string, unknown>
+    if (request !== latestGalleryRequest.current) return
     const transformed = transformGalleryResponse(rawData)
     setGallery({
       ...(transformed.gallery || {}),
@@ -148,57 +187,145 @@ export default function GalleryWorkspacePage() {
     void fetchGallery()
   }, [refreshGallery])
 
-  const handlePhotoToggle = (photoId: string) => {
-    setSelectedPhotos((prev) => {
-      const next = new Set(prev)
-      if (next.has(photoId)) {
-        next.delete(photoId)
-      } else {
-        next.add(photoId)
-      }
+  const handlePhotoToggle = (photoId: string, range = false) => {
+    const displayed = filteredPhotos.map((photo) => photo.id)
+    const anchor = lastSelectedPhoto.current
+    setSelectedPhotos((previous) => {
+      const next = new Set(previous)
+      const from = anchor ? displayed.indexOf(anchor) : -1
+      const to = displayed.indexOf(photoId)
+      if (range && from >= 0 && to >= 0) {
+        displayed.slice(Math.min(from, to), Math.max(from, to) + 1).forEach((id) => next.add(id))
+      } else if (next.has(photoId)) next.delete(photoId)
+      else next.add(photoId)
+      return next
+    })
+    lastSelectedPhoto.current = photoId
+  }
+
+  const handleSelectAll = () => {
+    const visibleIds = filteredPhotos.map((photo) => photo.id)
+    const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((photoId) => selectedPhotos.has(photoId))
+    setSelectedPhotos((current) => {
+      const next = new Set(current)
+      visibleIds.forEach((photoId) => allVisibleSelected ? next.delete(photoId) : next.add(photoId))
       return next
     })
   }
 
-  const handleSelectAll = () => {
-    if (selectedPhotos.size === (gallery?.photos?.length || 0)) {
-      setSelectedPhotos(new Set())
-    } else {
-      const photoIds = new Set((gallery?.photos || []).map(p => p.id))
-      setSelectedPhotos(photoIds)
-    }
+  async function sendMediaMove(payload: Record<string, unknown>) {
+    const response = await fetch(`/api/galleries/${id}/photos`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    const body = await response.json().catch(() => null)
+    if (!response.ok) throw new Error(body?.error || 'Unable to update set assignment')
+    return body as { previousCollectionAssignments?: MoveReceipt['restoreCollections'] }
   }
 
   const handleMoveToCollection = async (collectionId: string | null) => {
-    if (selectedPhotos.size === 0) return
-    setError(null)
+    if (!selectedPhotos.size || movingPhotos) return
+    setMoveError(null)
+    setMovingPhotos(true)
     try {
-      const response = await fetch(`/api/galleries/${id}/photos`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photoIds: Array.from(selectedPhotos), collectionId }),
-      })
-      const body = await response.json().catch(() => null) as { error?: string } | null
-      if (!response.ok) throw new Error(body?.error || 'Unable to move selected items')
+      const { previousCollectionAssignments } = await sendMediaMove({ photoIds: [...selectedPhotos], collectionId })
+      const restoreCollections = previousCollectionAssignments?.filter((photo) => photo.collectionId !== collectionId) ?? []
+      setMoveReceipt(restoreCollections.length ? { movedTo: collectionId, restoreCollections } : null)
+      const destination = gallery?.collections.find((item) => item.id === collectionId)?.title ?? 'Unassigned'
+      setNotice(`Moved ${restoreCollections.length || selectedPhotos.size} media to ${destination}.`)
       setSelectedPhotos(new Set())
+      lastSelectedPhoto.current = null
       setBulkSelectMode(false)
       setShowCollectionPicker(false)
-      setMoveDestination(null)
       await refreshGallery()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to move photos')
+      const message = err instanceof Error ? err.message : 'Unable to move media'
+      setMoveError(message)
+      setError(message)
+    } finally {
+      setMovingPhotos(false)
     }
   }
-  const handleDropPhotoIntoCollection = async (photoId: string, collectionId: string | null) => {
+
+  async function undoMove() {
+    if (!moveReceipt || movingPhotos) return
+    setMovingPhotos(true)
+    setError(null)
+    try {
+      await sendMediaMove(moveReceipt)
+      setMoveReceipt(null)
+      setNotice('Media returned to their previous sets.')
+      await refreshGallery()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to undo move')
+    } finally {
+      setMovingPhotos(false)
+    }
+  }
+
+  const handlePersistSetOrder = async () => {
+    setSavingSetOrder(true)
+    setError(null)
+    try {
+      const response = await fetch(`/api/galleries/${id}/collections`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order: collectionOrder }),
+      })
+      if (!response.ok) {
+        const body = await response.json().catch(() => null)
+        throw new Error(body?.error || 'Unable to save set order')
+      }
+      setArrangingSets(false)
+      await refreshGallery()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save set order')
+    } finally {
+      setSavingSetOrder(false)
+    }
+  }
+
+  function moveSet(from: number, to: number) {
+    if (from < 0 || to < 0 || from === to) return
+    setCollectionOrder((current) => {
+      if (to >= current.length) return current
+      const next = [...current]
+      const [moving] = next.splice(from, 1)
+      next.splice(to, 0, moving)
+      return next
+    })
+  }
+
+  const handlePersistMediaOrder = async (collectionId: string | null, orderedPhotos: GalleryPhoto[]) => {
+    try {
+      const response = await fetch(`/api/galleries/${id}/reorder`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photos: orderedPhotos.map((photo, index) => ({ id: photo.id, collectionId, sortOrder: index })) }),
+      })
+      if (!response.ok) throw new Error('Unable to save custom media order')
+      await refreshGallery()
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save custom media order') }
+  }
+
+  const shiftPhoto = (photo: GalleryPhoto, direction: -1 | 1) => {
+    const siblings = [...collectionPhotos.filter((item) => item.collectionId === photo.collectionId)].sort((a, b) => a.sortOrder - b.sortOrder)
+    const index = siblings.findIndex((item) => item.id === photo.id)
+    const target = index + direction
+    if (target < 0 || target >= siblings.length) return
+    const [moving] = siblings.splice(index, 1)
+    siblings.splice(target, 0, moving)
+    void handlePersistMediaOrder(photo.collectionId, siblings)
+  }
+
+  const handleDropPhotoIntoCollection = (photoId: string, collectionId: string | null) => {
     setDraggedPhotoId(null)
     const photo = gallery?.photos.find((item) => item.id === photoId)
     if (!photo || photo.collectionId === collectionId) return
-    setError(null)
-    try {
-      const response = await fetch(`/api/galleries/${id}/photos`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ photoId, collectionId }) })
-      if (!response.ok) throw new Error('Unable to move photo to this set')
-      await refreshGallery()
-    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to move photo') }
+    if (!selectedPhotos.has(photoId)) setSelectedPhotos(new Set([photoId]))
+    setMoveDestination(collectionId)
+    setMoveError(null)
+    setShowCollectionPicker(true)
   }
 
   const handleSaveCollection = async (collectionId: string) => {
@@ -235,6 +362,8 @@ export default function GalleryWorkspacePage() {
       })
       const body = await response.json().catch(() => null) as { error?: string } | null
       if (!response.ok) throw new Error(body?.error || 'Unable to delete set')
+      if (activeCollectionId === collectionId) setActiveCollectionId('__all__')
+      if (uploadDestinationOverride === collectionId) setUploadDestinationOverride(null)
       await refreshGallery()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to delete set')
@@ -283,7 +412,7 @@ export default function GalleryWorkspacePage() {
   )
   useEffect(() => {
     if (!loading && activeTab === 'photos' && window.location.hash === '#portfolio-curation') {
-      document.getElementById('portfolio-curation')?.scrollIntoView()
+      setCurationOpen(true)
     }
   }, [activeTab, loading])
 
@@ -339,16 +468,26 @@ export default function GalleryWorkspacePage() {
     }
   }
 
+  const saveBulkClientVisibility = async (clientVisibility: 'all' | 'authorized' | 'guest' | 'none') => {
+    const collectionIds = [...new Set((gallery?.photos ?? []).filter((photo) => selectedPhotos.has(photo.id) && photo.collectionId).map((photo) => photo.collectionId as string))]
+    try {
+      const responses = await Promise.all(collectionIds.map((collectionId) => fetch(`/api/galleries/${id}/collections`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ collectionId, clientVisibility }) })))
+      if (responses.some((response) => !response.ok)) throw new Error('Unable to update client visibility for all selected sets')
+      await refreshGallery()
+      setNotice(collectionIds.length ? `Client visibility updated for ${collectionIds.length} set${collectionIds.length === 1 ? '' : 's'}. Unassigned media has no set-level client visibility.` : 'Select media assigned to a set to change client visibility.')
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to update client visibility') }
+  }
+
   const handleBulkVisibility = async (isHidden: boolean) => {
     if (!selectedPhotos.size) return
     setError(null)
     try {
-      const responses = await Promise.all(Array.from(selectedPhotos).map((photoId) => fetch(`/api/galleries/${id}/photos`, {
+      const response = await fetch(`/api/galleries/${id}/photos`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photoId, isHidden }),
-      })))
-      if (responses.some((response) => !response.ok)) throw new Error('Unable to update all selected items')
+        body: JSON.stringify({ photoIds: [...selectedPhotos], isHidden }),
+      })
+      if (!response.ok) throw new Error('Unable to update selected items')
       await refreshGallery()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update selected item visibility')
@@ -374,7 +513,7 @@ export default function GalleryWorkspacePage() {
 
   const handleDeletePhotos = async () => {
     if (selectedPhotos.size === 0) return
-    if (!confirm(`Delete ${selectedPhotos.size} photo(s)?`)) return
+    if (!confirm(`Delete exactly ${selectedPhotos.size} selected media item${selectedPhotos.size === 1 ? '' : 's'}? This permanently deletes the selected originals and generated variants.`)) return
     
     setError(null)
     try {
@@ -432,14 +571,7 @@ export default function GalleryWorkspacePage() {
 
   const collectionPhotos = gallery?.photos ?? EMPTY_GALLERY_PHOTOS
 
-  const filteredPhotos = useMemo(() => collectionPhotos.filter((photo) => {
-    if (photoFilter === 'included') return isPortfolioIncluded(photo)
-    if (photoFilter === 'not-included') return !isPortfolioIncluded(photo)
-    if (photoFilter === 'published') return gallery?.status === 'published' && isPortfolioIncluded(photo) && !photo.isHidden
-    return true
-  }), [collectionPhotos, photoFilter, gallery?.status, isPortfolioIncluded])
-
-  const photoGroups = useMemo(() => {
+  const photoGroups = (() => {
     const visibleByCollection = new Map<string | null, GalleryPhoto[]>()
     const shouldInclude = (photo: GalleryPhoto) => {
       if (photoFilter === 'included') return isPortfolioIncluded(photo)
@@ -449,21 +581,46 @@ export default function GalleryWorkspacePage() {
     }
 
     for (const photo of collectionPhotos) {
+      if (activeCollectionId !== '__all__' && (activeCollectionId === '__unassigned__' ? photo.collectionId !== null : photo.collectionId !== activeCollectionId)) continue
       if (!shouldInclude(photo)) continue
       const group = visibleByCollection.get(photo.collectionId) ?? []
       group.push(photo)
       visibleByCollection.set(photo.collectionId, group)
     }
 
+    const compare = (a: GalleryPhoto, b: GalleryPhoto) => {
+      if (sortBy === 'filename_asc') return a.filename.localeCompare(b.filename)
+      if (sortBy === 'filename_desc') return b.filename.localeCompare(a.filename)
+      if (sortBy === 'date_uploaded_new') return Date.parse(b.createdAt) - Date.parse(a.createdAt)
+      if (sortBy === 'date_uploaded_old') return Date.parse(a.createdAt) - Date.parse(b.createdAt)
+      if (sortBy === 'date_taken_new' || sortBy === 'date_taken_old') {
+        const first = Date.parse(a.captureDate ?? '')
+        const second = Date.parse(b.captureDate ?? '')
+        if (!Number.isFinite(first)) return Number.isFinite(second) ? 1 : 0
+        if (!Number.isFinite(second)) return -1
+        return sortBy === 'date_taken_new' ? second - first : first - second
+      }
+      return a.sortOrder - b.sortOrder || Date.parse(a.createdAt) - Date.parse(b.createdAt)
+    }
     return [
-      { id: '__unassigned__', title: 'Unassigned', photos: visibleByCollection.get(null) ?? [] },
+      { id: '__unassigned__', title: 'Unassigned', photos: (visibleByCollection.get(null) ?? []).toSorted(compare) },
       ...(gallery?.collections || []).map((item) => ({
         id: item.id,
         title: item.title,
-        photos: visibleByCollection.get(item.id) ?? [],
+        photos: (visibleByCollection.get(item.id) ?? []).toSorted(compare),
       })),
     ]
-  }, [collectionPhotos, gallery?.collections, gallery?.status, isPortfolioIncluded, photoFilter])
+  })()
+
+  const filteredPhotos = photoGroups
+    .filter((group) => activeCollectionId === '__all__' || group.id === activeCollectionId)
+    .flatMap((group) => group.photos)
+  const destinationSet = gallery?.collections.find((collection) => collection.id === moveDestination)
+  const selectedMedia = collectionPhotos.filter((photo) => selectedPhotos.has(photo.id))
+  const destinationPortfolioCount = selectedMedia.filter((photo) =>
+    !photo.isHidden && (destinationSet?.clientVisibility ?? 'all') === 'all' &&
+    isPortfolioPhotoIncluded(portfolioMode, destinationSet?.portfolioSelection, photo.portfolioSelection)
+  ).length
 
   const selectedPhotoRecords = (gallery?.photos || []).filter((photo) => selectedPhotos.has(photo.id))
   const allSelectedHidden = selectedPhotoRecords.length > 0 && selectedPhotoRecords.every((photo) => photo.isHidden)
@@ -552,6 +709,52 @@ export default function GalleryWorkspacePage() {
     )
   }
 
+  const clientPath = gallery.slug ? `/Portal/g/${encodeURIComponent(gallery.slug)}` : null
+
+  async function shareClientLink() {
+    if (!clientPath) return
+    setError(null)
+    setNotice(null)
+    const result = await shareUrl({ url: new URL(clientPath, window.location.origin).href, title: gallery?.title || 'Client gallery' })
+    if (result === 'copied') setNotice('Client link copied.')
+    if (result === 'unavailable') setError('Sharing is unavailable in this browser. Open the client gallery and copy its address.')
+  }
+
+  async function copyAccessPin() {
+    if (!gallery?.copyableAccessPin) return
+    setError(null)
+    setNotice(null)
+    try {
+      await navigator.clipboard.writeText(gallery.copyableAccessPin)
+      setNotice('Access PIN copied.')
+    } catch {
+      setError('Unable to copy the access PIN.')
+    }
+  }
+
+  async function deleteGallery() {
+    if (!gallery || deletingGallery || !window.confirm(`Delete "${gallery.title}" and all its sets and media? This is permanent.`)) return
+    setDeletingGallery(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const response = await fetch(`/api/galleries/${id}`, { method: 'DELETE' })
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { error?: string } | null
+        throw new Error(body?.error || 'Unable to delete the gallery.')
+      }
+      router.replace('/admin/galleries')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete the gallery.')
+      setDeletingGallery(false)
+    }
+  }
+
+  function openPortfolioCuration() {
+    setActiveTab('photos')
+    setCurationOpen(true)
+  }
+
   return (
     <div className={cn('min-h-screen bg-background', focusMode && 'fixed inset-0 z-40 overflow-y-auto')}>
       <main className="p-3 sm:p-4 md:p-5 lg:p-6">
@@ -559,7 +762,9 @@ export default function GalleryWorkspacePage() {
           {!focusMode && <header className="mb-4">
             <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
               <div>
-                <p className="ui-eyebrow">Gallery Tools</p>
+                <Link href="/admin/galleries" className="mb-1 inline-flex min-h-8 items-center rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  <span aria-hidden="true" className="mr-1.5">←</span> All galleries
+                </Link>
                 <h1 className="ui-page-title truncate">{gallery.title}</h1>
                 <p className="ui-body text-[var(--color-text-muted)]">
                   {gallery.category || 'Client gallery'}{gallery.slug ? ` · /${gallery.slug}` : ''}
@@ -567,26 +772,29 @@ export default function GalleryWorkspacePage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {gallery.slug && (
-                  <a
-                    href={`/Portal/g/${gallery.slug}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="gallery-btn gallery-btn-secondary"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    Preview
-                  </a>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setUploadTrigger((trigger) => trigger + 1)}
-                  disabled={false}
-                  className="gallery-btn gallery-btn-primary"
-                >
-                  <Upload className="w-4 h-4" />
-                  Upload Photos
-                </button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/Portal/g/${id}?preview=1`} target="_blank" rel="noreferrer">
+                    <Eye aria-hidden="true" className="size-4" /> Preview as client
+                  </Link>
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" size="sm">
+                      <Share2 aria-hidden="true" className="size-4" /> Share
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem disabled={!clientPath} onSelect={() => void shareClientLink()}>
+                      Share client link
+                    </DropdownMenuItem>
+                    {clientPath && gallery.status === 'published' && <DropdownMenuItem asChild>
+                      <Link href={clientPath} target="_blank" rel="noreferrer">Open client gallery</Link>
+                    </DropdownMenuItem>}
+                    <DropdownMenuItem disabled={!gallery.copyableAccessPin} onSelect={() => void copyAccessPin()}>
+                      {gallery.hasAccessPin && !gallery.copyableAccessPin ? 'Access PIN is set' : 'Copy access PIN'}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <button
                   type="button"
                   onClick={() => void handlePublish()}
@@ -599,6 +807,19 @@ export default function GalleryWorkspacePage() {
                 <span className="ui-meta">
                   {gallery.status} · {gallery.photos?.length || 0} items
                 </span>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label="Gallery actions" disabled={deletingGallery}>
+                      <Ellipsis aria-hidden="true" className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={openPortfolioCuration}>Portfolio curation</DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive" onSelect={() => void deleteGallery()}>
+                      <DeleteGalleryIcon aria-hidden="true" className="size-4" /> Delete gallery
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </div>
           </header>}
@@ -612,50 +833,86 @@ export default function GalleryWorkspacePage() {
 
           {/* ERROR ALERT */}
           {error && (
-            <div className="mt-6 ui-alert ui-alert-error flex items-start gap-3">
+            <div role="alert" className="mt-6 ui-alert ui-alert-error flex items-start gap-3">
               <div className="flex-1">
                 <p className="text-sm">{error}</p>
               </div>
               <button
                 onClick={() => setError(null)}
+                aria-label="Dismiss gallery error"
                 className="text-muted-foreground hover:text-foreground"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           )}
+          {notice && <div className="mt-3 flex items-center gap-2 text-sm">
+            <p role="status" className="text-muted-foreground">{notice}</p>
+            {moveReceipt && <Button size="sm" variant="ghost" disabled={movingPhotos} onClick={() => void undoMove()}>Undo move</Button>}
+          </div>}
+
+          <Dialog open={curationOpen} onOpenChange={setCurationOpen}>
+            <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-2xl">
+              <DialogHeader>
+                <DialogTitle>Portfolio curation</DialogTitle>
+                <DialogDescription>Choose which sets and media appear on your public portfolio.</DialogDescription>
+              </DialogHeader>
+              <SelectCompat aria-label="Gallery portfolio inclusion" value={portfolioMode} disabled={savingPortfolio}
+                onChange={(event) => void savePortfolioSelection('', { portfolioPublishMode: event.target.value })}>
+                {portfolioMode === 'none' && <option value="none">Choose portfolio inclusion</option>}
+                <option value="selected">Selected sets and media</option>
+                <option value="all">Entire gallery</option>
+                <option value="off">Hidden from portfolio</option>
+              </SelectCompat>
+              {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {gallery.collections.map((collection) => {
+                  const media = gallery.photos.filter((photo) => photo.collectionId === collection.id && !photo.isHidden)
+                  const cover = media.find((photo) => photo.thumbnailUrl || getMediaType(photo) === 'image')
+                  const restricted = collection.clientVisibility !== undefined && collection.clientVisibility !== 'all'
+                  return <article key={collection.id} className="overflow-hidden rounded-lg border bg-card">
+                    {cover && <div className="relative aspect-[4/3] bg-muted">
+                      <Image src={cover.thumbnailUrl || cover.displayUrl} alt="" fill sizes="(max-width: 640px) 90vw, 300px" unoptimized className="object-cover" />
+                    </div>}
+                    <div className="space-y-2 p-3">
+                      <div><h3 className="font-medium">{collection.title}</h3>
+                      <p className="text-xs text-muted-foreground">{restricted ? visibilityLabels[collection.clientVisibility!] : `${media.length} visible media`}</p></div>
+                      {restricted && <p className="text-xs text-muted-foreground">Only sets visible to all visitors can appear in the portfolio.</p>}
+                      <SelectCompat aria-label={`Portfolio inclusion for ${collection.title}`} value={collection.portfolioSelection ?? 'inherit'}
+                        disabled={savingPortfolio || portfolioMode === 'off' || restricted}
+                        onChange={(event) => void savePortfolioSelection('/collections', { collectionId: collection.id, portfolioSelection: event.target.value })}>
+                        <option value="inherit">Follow gallery</option>
+                        <option value="include">Include set</option>
+                        <option value="exclude">Exclude set</option>
+                      </SelectCompat>
+                    </div>
+                  </article>
+                })}
+              </div>
+              <p className="text-sm text-muted-foreground">To curate individual items, select them in Photos &amp; Videos and open Portfolio.</p>
+            </DialogContent>
+          </Dialog>
 
           {/* TAB CONTENT */}
           <div className={cn(focusMode ? 'mt-0' : 'mt-4')}>
             {/* PHOTOS TAB */}
             {activeTab === 'photos' && (
               <section className="os-reveal space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-medium">{gallery.photos.length} media items</span>
-                  {focusMode && <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => setUploadTrigger((trigger) => trigger + 1)} className="inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm text-foreground hover:bg-muted" aria-label="Upload gallery media">
-                      <Upload className="h-4 w-4" />Upload
-                    </button>
-                    <button type="button" onClick={() => setFocusMode(false)} className="inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm text-foreground hover:bg-muted" aria-label="Exit media focus mode">
-                      <Collapse className="h-4 w-4" />Exit focus
-                    </button>
-                  </div>}
-                </div>
-                <PhotoUploader
-                  galleryId={id}
-                  onUploadComplete={() => {
-                    refreshGallery()
-                  }}
-                  triggerUpload={uploadTrigger}
-                  compact={focusMode}
-                />
-
                 {/* COMPACT BULK-ACTION TOOLBAR */}
                 {selectedPhotos.size > 0 && (
                   <div className="sticky top-2 z-10 ui-card flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-border-subtle)] px-3 py-2 shadow-sm">
                     <span className="shrink-0 text-xs font-semibold tabular-nums">
                       {selectedPhotos.size} selected
                     </span>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setSelectedPhotos(new Set())}>Clear selection</Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="outline">Set access</Button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => void saveBulkClientVisibility('all')}>Visible to all visitors</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => void saveBulkClientVisibility('authorized')}>Authorized clients only</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => void saveBulkClientVisibility('none')}>Hide from clients</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                     <div className="flex min-w-0 flex-wrap items-center gap-1">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -669,18 +926,11 @@ export default function GalleryWorkspacePage() {
                           <DropdownMenuItem onSelect={() => void updatePortfolioSelection(Array.from(selectedPhotos), 'inherit')}>Follow set or gallery</DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowCollectionPicker(true)
-                          setMoveDestination(null)
-                        }}
-                        aria-label="Move selected items to a set"
-                        title="Move to set"
-                        className="rounded-lg p-2 transition hover:bg-[var(--color-bg-soft)]"
-                      >
-                        <FolderSimple className="h-4 w-4" />
-                      </button>
+                      <Button type="button" variant="outline" size="sm" onClick={() => {
+                        setMoveDestination(undefined)
+                        setMoveError(null)
+                        setShowCollectionPicker(true)
+                      }}><FolderSimple aria-hidden="true" />Move to set</Button>
                       <button
                         type="button"
                         onClick={() => void handleSetCover()}
@@ -726,101 +976,72 @@ export default function GalleryWorkspacePage() {
                   </div>
                 )}
 
-                {/* MOVE DIALOG */}
-                {showCollectionPicker && selectedPhotos.size > 0 && (
-                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-bg-overlay)]">
-                    <div className="ui-modal bg-[var(--color-bg-card)] rounded-2xl p-6 w-full max-w-md">
-                      <div className="mb-4">
-                        <p className="font-medium">
-                          Move {selectedPhotos.size} selected item{selectedPhotos.size !== 1 ? 's' : ''} to:
-                        </p>
-                      </div>
-                      <div className="space-y-3">
-                        <label className="flex items-center space-x-3">
-                          <input
-                            type="radio"
-                            name="move-destination"
-                            value="null"
-                            checked={moveDestination === null}
-                            onChange={() => setMoveDestination(null)}
-                            className="w-4 h-4 accent-[var(--color-accent)] border-[var(--color-border-subtle)]"
-                          />
-                          <span>All Photos (no collection)</span>
+                <Dialog open={showCollectionPicker} onOpenChange={(open) => { if (!movingPhotos) setShowCollectionPicker(open) }}>
+                  <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>Move {selectedPhotos.size} {selectedPhotos.size === 1 ? 'item' : 'items'} to a set</DialogTitle>
+                      <DialogDescription>The destination determines who can see the media.</DialogDescription>
+                    </DialogHeader>
+                    <fieldset className="max-h-52 space-y-1 overflow-y-auto">
+                      <legend className="sr-only">Destination set</legend>
+                      {[{ id: null, title: 'Unassigned', clientVisibility: 'all' as const }, ...gallery.collections].map((set) => (
+                        <label key={set.id ?? 'unassigned'} className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-muted">
+                          <input type="radio" name="move-destination" checked={moveDestination === set.id}
+                            onChange={() => setMoveDestination(set.id)} className="size-4 accent-primary" />
+                          <span className="min-w-0 flex-1 font-medium">{set.title}</span>
+                          <span className="text-xs text-muted-foreground">{visibilityLabels[set.clientVisibility ?? 'all']}</span>
                         </label>
-                        {gallery.collections?.map((coll) => (
-                          <label key={coll.id} className="flex items-center space-x-3">
-                            <input
-                              type="radio"
-                              name="move-destination"
-                              value={coll.id}
-                              checked={moveDestination === coll.id}
-                              onChange={() => setMoveDestination(coll.id)}
-                              className="w-4 h-4 accent-[var(--color-accent)] border-[var(--color-border-subtle)]"
-                            />
-                            <span className="flex-1">
-                              {coll.title}
-                            </span>
-                            <span className="ui-meta">
-                              {coll.photo_count || 0} items
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                      <div className="mt-4 flex justify-end space-x-3">
-                        <button
-                          onClick={() => {
-                            setShowCollectionPicker(false)
-                            setMoveDestination(null)
-                          }}
-                          className="px-4 py-2 ui-button ui-button-secondary"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          onClick={() => {
-                            handleMoveToCollection(moveDestination)
-                            setShowCollectionPicker(false)
-                            setMoveDestination(null)
-                          }}
-                          className="px-4 py-2 ui-button ui-button-primary"
-                        >
-                          Move items
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <section id="portfolio-curation" aria-labelledby="portfolio-curation-title" className="flex scroll-mt-20 flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h2 id="portfolio-curation-title" className="text-sm font-semibold">Portfolio curation</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {portfolioMode === 'off'
-                        ? 'Choose an inclusion option to restore your saved set and media selections.'
-                        : 'Choose sets below or select individual photos and videos and open Portfolio.'}
-                    </p>
-                  </div>
-                  <SelectCompat
-                    aria-label="Gallery portfolio inclusion"
-                    value={portfolioMode}
-                    onChange={(event) => void savePortfolioSelection('', { portfolioPublishMode: event.target.value })}
-                    className="min-h-11 w-full sm:w-60"
-                    disabled={savingPortfolio}
-                  >
-                    {portfolioMode === 'none' && <option value="none">Choose portfolio inclusion</option>}
-                    <option value="selected">Selected sets and media</option>
-                    <option value="all">Entire gallery</option>
-                    <option value="off">Hidden from portfolio</option>
-                  </SelectCompat>
-                </section>
+                      ))}
+                    </fieldset>
+                    {moveDestination !== undefined && <p className="rounded-md bg-muted p-3 text-sm" aria-live="polite">
+                      {destinationPortfolioCount} of {selectedPhotos.size} items meet the destination’s portfolio selection and visibility rules.
+                    </p>}
+                    {moveError && <p role="alert" className="text-sm text-destructive">{moveError}</p>}
+                    <DialogFooter>
+                      <Button variant="outline" disabled={movingPhotos} onClick={() => setShowCollectionPicker(false)}>Cancel</Button>
+                      <Button variant="primary" disabled={movingPhotos || moveDestination === undefined || selectedMedia.every((photo) => photo.collectionId === moveDestination)}
+                        onClick={() => { if (moveDestination !== undefined) void handleMoveToCollection(moveDestination) }}>
+                        {movingPhotos ? 'Moving…' : 'Move items'}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
 
                 {/* PHOTOS GRID */}
                 <section className="space-y-3">
-                  <div className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-base font-semibold">Photos & Videos</h2>
+                      <h2 className="text-base font-semibold">Photos &amp; Videos</h2>
+                      <p className="text-xs text-muted-foreground">{filteredPhotos.length} of {gallery.photos.length} items</p>
                     </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SelectCompat aria-label="Upload destination" value={uploadDestinationOverride ?? '__active__'}
+                        onChange={(event) => setUploadDestinationOverride(event.target.value === '__active__' ? null : event.target.value)} className="min-h-10 max-w-52">
+                        <option value="__active__">Upload to {gallery.collections.find((set) => set.id === activeUploadSet)?.title ?? 'Unassigned'}</option>
+                        {(activeUploadSet || uploadDestinationOverride === '') && <option value="">Unassigned</option>}
+                        {gallery.collections.filter((set) => set.id !== activeUploadSet || set.id === uploadDestinationOverride).map((set) => <option key={set.id} value={set.id}>{set.title}</option>)}
+                      </SelectCompat>
+                      <Button type="button" variant="primary" onClick={() => setUploadTrigger((trigger) => trigger + 1)}
+                        onDragOver={(event) => {
+                          if (!event.dataTransfer.types.includes('Files')) return
+                          event.preventDefault()
+                          event.dataTransfer.dropEffect = 'copy'
+                          setDraggingFiles(true)
+                        }}
+                        onDragLeave={() => setDraggingFiles(false)}
+                        onDrop={(event) => {
+                          if (!event.dataTransfer.files.length) return
+                          event.preventDefault()
+                          setDraggingFiles(false)
+                          uploader.current?.addFiles(event.dataTransfer.files)
+                        }}>
+                        <Upload aria-hidden="true" />{draggingFiles ? 'Drop to upload' : 'Add media'}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                     <div className="flex items-center gap-2 flex-wrap">
+                      <Button type="button" variant="outline" size="sm" onClick={openPortfolioCuration}>Portfolio curation</Button>
                       <label className="sr-only" htmlFor="gallery-thumbnail-size">Thumbnail size</label>
                       <SelectCompat
                         id="gallery-thumbnail-size"
@@ -858,7 +1079,7 @@ export default function GalleryWorkspacePage() {
                       </SelectCompat>
                       <SelectCompat
                         value={photoFilter}
-                        onChange={(e) => setPhotoFilter(e.target.value as typeof photoFilter)}
+                        onChange={(e) => { setPhotoFilter(e.target.value as typeof photoFilter); setSelectedPhotos(new Set()); lastSelectedPhoto.current = null }}
                         aria-label="Filter gallery media"
                         className="gallery-input text-sm py-2"
                       >
@@ -867,44 +1088,38 @@ export default function GalleryWorkspacePage() {
                         <option value="not-included">Not selected</option>
                         <option value="published">In published gallery</option>
                       </SelectCompat>
-                      {bulkSelectMode && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setBulkSelectMode(false)
-                            setSelectedPhotos(new Set())
-                          }}
-                          aria-label="Exit selection mode"
-                          title="Exit selection mode"
-                          className="rounded-lg border border-[var(--color-border-subtle)] p-2 text-[var(--color-text-muted)] transition hover:bg-[var(--color-bg-soft)]"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      )}
                       <SelectCompat
                         value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                        onChange={(e) => { setSortBy(e.target.value as typeof sortBy); setSelectedPhotos(new Set()); lastSelectedPhoto.current = null }}
+                        aria-label="Sort gallery media"
                         className="gallery-input text-sm py-2"
                       >
                         <option value="custom">Custom Order</option>
                         <option value="filename_asc">Filename A–Z</option>
                         <option value="filename_desc">Filename Z–A</option>
+                         {collectionPhotos.some((photo) => photo.captureDate) && <option value="date_taken_new">Capture date (newest)</option>}
+                        {collectionPhotos.some((photo) => photo.captureDate) && <option value="date_taken_old">Capture date (oldest)</option>}
                         <option value="date_uploaded_new">Uploaded (newest)</option>
                         <option value="date_uploaded_old">Uploaded (oldest)</option>
                       </SelectCompat>
+                      <Button size="sm" variant={bulkSelectMode ? 'secondary' : 'outline'} aria-pressed={bulkSelectMode}
+                        onClick={() => { setBulkSelectMode(!bulkSelectMode); setSelectedPhotos(new Set()); lastSelectedPhoto.current = null }}>
+                        {bulkSelectMode ? 'Done selecting' : 'Select'}
+                      </Button>
                       {bulkSelectMode && <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-[var(--color-border-subtle)] hover:bg-[var(--color-bg-soft)] cursor-pointer transition text-sm font-medium">
                         <input
                           type="checkbox"
-                          checked={selectedPhotos.size === (gallery?.photos?.length || 0) && (gallery?.photos?.length || 0) > 0}
+                          checked={filteredPhotos.length > 0 && filteredPhotos.every((photo) => selectedPhotos.has(photo.id))}
                           ref={(el) => {
                             if (el) {
-                              el.indeterminate = selectedPhotos.size > 0 && selectedPhotos.size < (gallery?.photos?.length || 0)
+                              const visible = filteredPhotos
+                              el.indeterminate = visible.some((photo) => selectedPhotos.has(photo.id)) && !visible.every((photo) => selectedPhotos.has(photo.id))
                             }
                           }}
                           onChange={() => handleSelectAll()}
                           className="w-4 h-4 rounded border-[var(--color-border-subtle)] accent-[var(--color-accent)] cursor-pointer"
                         />
-                        <span>Select All</span>
+                        <span>Select visible</span>
                       </label>}
                     </div>
                   </div>
@@ -912,38 +1127,96 @@ export default function GalleryWorkspacePage() {
                   {photoGroups.length > 0 ? (
                     <div className="space-y-5">
                       <nav aria-label="Gallery sets" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/60 pb-3">
-                        <button type="button" onClick={() => setActiveCollectionId('__all__')} aria-pressed={activeCollectionId === '__all__'} className={cn('text-sm transition-colors', activeCollectionId === '__all__' ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground')}>All media</button>
+                        <button type="button" onClick={() => { setActiveCollectionId('__all__'); setArrangingMedia(false); setSelectedPhotos(new Set()); lastSelectedPhoto.current = null }} aria-pressed={activeCollectionId === '__all__'} className={cn('text-sm transition-colors', activeCollectionId === '__all__' ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground')}>All media</button>
                         {photoGroups.map((group) => <div key={group.id} className="flex items-center gap-1">
-                          <button type="button" onClick={() => setActiveCollectionId(group.id)} aria-pressed={activeCollectionId === group.id} className={cn('text-sm transition-colors', activeCollectionId === group.id ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground')}>{group.title}<span className="ml-1.5 text-xs text-muted-foreground">{group.photos.length}</span></button>
+                          <button type="button" aria-label={group.title} aria-pressed={activeCollectionId === group.id}
+                            onClick={() => {
+                              setActiveCollectionId(group.id)
+                              setArrangingMedia(false)
+                              setSelectedPhotos(new Set())
+                              lastSelectedPhoto.current = null
+                            }}
+                            onDragOver={(event) => { if (draggedPhotoId) event.preventDefault() }}
+                            onDrop={(event) => {
+                              if (!draggedPhotoId) return
+                              event.preventDefault()
+                              handleDropPhotoIntoCollection(draggedPhotoId, group.id === '__unassigned__' ? null : group.id)
+                            }}
+                            className={cn('min-h-9 rounded-md px-2 text-sm transition-colors', activeCollectionId === group.id
+                              ? 'bg-secondary font-medium text-secondary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+                            {group.title}<span className="ml-1.5 text-xs text-muted-foreground">{group.photos.length}</span>
+                          </button>
                           {group.id !== '__unassigned__' && <>
-                            <button type="button" onClick={() => { setEditingCollectionId(group.id); setEditingCollectionTitle(group.title) }} aria-label={`Rename ${group.title}`} title={`Rename ${group.title}`} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"><PencilSimple className="h-3.5 w-3.5" /></button>
-                            <button type="button" onClick={() => { const collection = gallery.collections.find((item) => item.id === group.id); if (collection) void handleDeleteCollection(collection.id, collection.title) }} aria-label={`Delete ${group.title}`} title={`Delete ${group.title}`} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Actions for ${group.title}`}><Ellipsis aria-hidden="true" className="size-4" /></Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="start">
+                                <DropdownMenuItem onSelect={() => { setEditingCollectionId(group.id); setEditingCollectionTitle(group.title) }}>
+                                  <PencilSimple aria-hidden="true" />Rename set
+                                </DropdownMenuItem>
+                                <DropdownMenuItem variant="destructive" onSelect={() => void handleDeleteCollection(group.id, group.title)}>
+                                  <Trash2 aria-hidden="true" />Delete set
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </>}
                         </div>)}
                         <div className="ml-auto flex min-w-0 items-center gap-2">
                           <input id="new-collection-input" value={collectionTitle} onChange={(event) => setCollectionTitle(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void handleCreateCollection() }} placeholder="New set" aria-label="New set name" className="gallery-input h-9 w-32 sm:w-40" />
                           <button type="button" onClick={() => void handleCreateCollection()} disabled={creatingCollection || !collectionTitle.trim()} aria-label="Create set" title="Create set" className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-40"><Plus className="h-4 w-4" /></button>
+                          <Button type="button" size="sm" variant="outline" disabled={gallery.collections.length < 2} onClick={() => {
+                            setCollectionOrder(gallery.collections.map((collection) => collection.id))
+                            setArrangingSets(true)
+                          }}>Arrange sets</Button>
                         </div>
                       </nav>
+                      {arrangingSets && <section aria-label="Arrange sets" className="rounded-lg border bg-card p-3">
+                        <ol className="divide-y">
+                          {collectionOrder.map((setId, index) => {
+                            const set = gallery.collections.find((collection) => collection.id === setId)
+                            if (!set) return null
+                            return <li key={setId} draggable={!savingSetOrder}
+                              onDragStart={(event) => {
+                                event.dataTransfer.setData('application/x-gallery-set', setId)
+                                event.dataTransfer.effectAllowed = 'move'
+                                setDraggedSetId(setId)
+                              }}
+                              onDragEnd={() => setDraggedSetId(null)}
+                              onDragOver={(event) => { if (draggedSetId) event.preventDefault() }}
+                              onDrop={(event) => {
+                                if (!draggedSetId) return
+                                event.preventDefault()
+                                moveSet(collectionOrder.indexOf(draggedSetId), index)
+                                setDraggedSetId(null)
+                              }}
+                              className={cn('flex items-center gap-2 py-1.5', draggedSetId === setId && 'opacity-50')}>
+                              <GripVertical aria-hidden="true" className="size-4 cursor-grab text-muted-foreground" />
+                              <span className="min-w-0 flex-1 truncate text-sm">{set.title}</span>
+                              <Button variant="ghost" size="icon-sm" aria-label={`Move ${set.title} earlier`}
+                                onClick={() => moveSet(index, index - 1)} disabled={savingSetOrder || index === 0}><ArrowUp /></Button>
+                              <Button variant="ghost" size="icon-sm" aria-label={`Move ${set.title} later`}
+                                onClick={() => moveSet(index, index + 1)} disabled={savingSetOrder || index === collectionOrder.length - 1}><ArrowDown /></Button>
+                            </li>
+                          })}
+                        </ol>
+                        <div className="mt-3 flex justify-end gap-2">
+                          <Button variant="outline" size="sm" disabled={savingSetOrder} onClick={() => setArrangingSets(false)}>Cancel</Button>
+                          <Button variant="primary" size="sm" disabled={savingSetOrder} onClick={() => void handlePersistSetOrder()}>Save set order</Button>
+                        </div>
+                      </section>}
                       {photoGroups.filter((group) => activeCollectionId === '__all__' || group.id === activeCollectionId).map((group) => (
-                        <section key={group.id} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'move' }} onDrop={(event) => { event.preventDefault(); const photoId = event.dataTransfer.getData('text/plain') || draggedPhotoId; if (photoId) void handleDropPhotoIntoCollection(photoId, group.id === '__unassigned__' ? null : group.id) }} className={cn('border-b border-border/40 pb-4 transition-colors', draggedPhotoId && 'border-dashed border-primary/60')}>
-                          <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-medium">{group.title}</h3><p className="text-xs text-[var(--color-text-muted)]">{group.photos.length} {group.photos.length === 1 ? 'item' : 'items'} · Drop media here to move</p></div>{draggedPhotoId && <span className="text-xs text-[var(--color-accent)]">Drop to move</span>}
-                            {group.id !== '__unassigned__' && (
-                              <SelectCompat
-                                aria-label={`Portfolio inclusion for ${group.title}`}
-                                value={collectionSelectionById.get(group.id) ?? 'inherit'}
-                                onChange={(event) => void savePortfolioSelection('/collections', {
-                                  collectionId: group.id,
-                                  portfolioSelection: event.target.value,
-                                })}
-                                className="min-h-11 w-auto max-w-full"
-                                disabled={savingPortfolio || portfolioMode === 'off'}
-                              >
-                                <option value="inherit">Follow gallery</option>
-                                <option value="include">Include set</option>
-                                <option value="exclude">Exclude set</option>
-                              </SelectCompat>
-                            )}
+                        <section key={group.id} onDragOver={(event) => { if (draggedPhotoId) { event.preventDefault(); event.dataTransfer.dropEffect = 'move' } }} onDrop={(event) => { if (!draggedPhotoId) return; event.preventDefault(); const photoId = draggedPhotoId; if (photoId) void handleDropPhotoIntoCollection(photoId, group.id === '__unassigned__' ? null : group.id) }} className={cn('border-b border-border/40 pb-4 transition-colors', draggedPhotoId && 'border-dashed border-primary/60')}>
+                          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <h3 className="text-sm font-medium">{group.title}</h3>
+                              <p className="text-xs text-muted-foreground">{group.photos.length} {group.photos.length === 1 ? 'item' : 'items'}</p>
+                            </div>
+                            {draggedPhotoId && <span className="text-xs text-primary">Drop to move here</span>}
+                            {sortBy === 'custom' && photoFilter === 'all' && group.photos.length > 1 && activeCollectionId !== '__all__' &&
+                              <Button variant="outline" size="sm" aria-pressed={arrangingMedia} onClick={() => setArrangingMedia(!arrangingMedia)}>
+                                {arrangingMedia ? 'Done arranging' : 'Arrange media'}
+                              </Button>}
                           </div>
                           {group.photos.length > 0 ? (
                     <div className={cn(
@@ -952,7 +1225,7 @@ export default function GalleryWorkspacePage() {
                       thumbnailSize === 'comfortable' && 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8',
                       thumbnailSize === 'large' && 'grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6',
                     )}>
-                      {group.photos.map((photo) => {
+                      {group.photos.map((photo, photoIndex) => {
                         const mediaType = getMediaType(photo)
                         
                         const isSelected = selectedPhotos.has(photo.id)
@@ -960,13 +1233,15 @@ export default function GalleryWorkspacePage() {
                         return (
                           <div
                             key={photo.id}
-                            draggable
+                            draggable={photoFilter === 'all'}
                             onDragStart={(event) => {
                               event.dataTransfer.effectAllowed = 'move'
                               event.dataTransfer.setData('text/plain', photo.id)
                               setDraggedPhotoId(photo.id)
                             }}
                             onDragEnd={() => setDraggedPhotoId(null)}
+                            onDragOver={(event) => { if (arrangingMedia && draggedPhotoId) event.preventDefault() }}
+                            onDrop={(event) => { if (!arrangingMedia || !draggedPhotoId) return; event.preventDefault(); const fromId = event.dataTransfer.getData('text/plain'); const ordered = [...group.photos]; const fromIndex = ordered.findIndex((item) => item.id === fromId); if (fromIndex < 0) return; event.stopPropagation(); if (fromId === photo.id) return; const [moving] = ordered.splice(fromIndex, 1); ordered.splice(photoIndex, 0, moving); void handlePersistMediaOrder(moving.collectionId, ordered) }}
                             className={cn(
                               'group relative aspect-square overflow-hidden rounded-sm transition-colors',
                               isSelected && 'ring-2 ring-[var(--color-accent)] ring-offset-2 ring-offset-[var(--color-bg)]'
@@ -975,9 +1250,9 @@ export default function GalleryWorkspacePage() {
                             {/* Small, neutral selector: nothing is selected until the user clicks it. */}
                             <button
                               type="button"
-                              onClick={() => {
+                              onClick={(event) => {
                                 setBulkSelectMode(true)
-                                handlePhotoToggle(photo.id)
+                                handlePhotoToggle(photo.id, event.shiftKey)
                               }}
                               aria-label={`${isSelected ? 'Deselect' : 'Select'} ${photo.filename}`}
                               aria-pressed={isSelected}
@@ -1043,7 +1318,7 @@ export default function GalleryWorkspacePage() {
                               </p>
                             </div>
 
-                            {/* Visibility is managed in the preview, not on every thumbnail. */}
+                            {arrangingMedia && sortBy === 'custom' && photoFilter === 'all' && <div className="absolute left-1 top-1 z-20 flex gap-1"><button type="button" aria-label={`Move ${photo.filename} earlier`} disabled={photoIndex === 0} onClick={() => shiftPhoto(photo, -1)} className="rounded bg-background/90 px-2 py-1 text-xs disabled:opacity-40">↑</button><button type="button" aria-label={`Move ${photo.filename} later`} disabled={photoIndex === group.photos.length - 1} onClick={() => shiftPhoto(photo, 1)} className="rounded bg-background/90 px-2 py-1 text-xs disabled:opacity-40">↓</button></div>}
                           </div>
                         )
                       })}
@@ -1101,49 +1376,30 @@ export default function GalleryWorkspacePage() {
                   </div>
                 )}
 
-                {/* Compact set management */}
-                {!focusMode && gallery.collections.length > 0 && (
-                    <div className="divide-y divide-border/50">
-                      {gallery.collections.map((collection) => editingCollectionId === collection.id && (
-                        <div key={collection.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
-                          {editingCollectionId === collection.id ? (
-                            <>
-                              <input
-                                autoFocus
-                                value={editingCollectionTitle}
-                                onChange={(event) => setEditingCollectionTitle(event.target.value)}
-                                onKeyDown={(event) => {
-                                  if (event.key === 'Enter') void handleSaveCollection(collection.id)
-                                  if (event.key === 'Escape') { setEditingCollectionId(null); setEditingCollectionTitle('') }
-                                }}
-                                aria-label={`Rename ${collection.title}`}
-                                className="gallery-input min-w-0 flex-1"
-                              />
-                              <button type="button" onClick={() => void handleSaveCollection(collection.id)} disabled={savingCollection || !editingCollectionTitle.trim()} className="gallery-btn gallery-btn-primary">Save</button>
-                              <button type="button" onClick={() => { setEditingCollectionId(null); setEditingCollectionTitle('') }} className="gallery-btn gallery-btn-secondary">Cancel</button>
-                            </>
-                          ) : (
-                            <>
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium">{collection.title}</p>
-                                <p className="text-xs text-[var(--color-text-muted)]">{collection.photo_count || 0} photos</p>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => { setEditingCollectionId(collection.id); setEditingCollectionTitle(collection.title) }}
-                                className="gallery-btn gallery-btn-secondary"
-                              >Rename</button>
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteCollection(collection.id, collection.title)}
-                                className="gallery-btn gallery-btn-secondary text-destructive"
-                              ><Trash2 className="h-4 w-4" /> Delete</button>
-                            </>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                )}
+                <Dialog open={Boolean(editingCollectionId)} onOpenChange={(open) => {
+                  if (!open && !savingCollection) setEditingCollectionId(null)
+                }}>
+                  <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>Rename set</DialogTitle>
+                      <DialogDescription>Give this set a name your clients can recognize.</DialogDescription>
+                    </DialogHeader>
+                    <form className="space-y-4" onSubmit={(event) => {
+                      event.preventDefault()
+                      if (editingCollectionId) void handleSaveCollection(editingCollectionId)
+                    }}>
+                      <label className="block space-y-1 text-sm">Set name
+                        <input value={editingCollectionTitle} onChange={(event) => setEditingCollectionTitle(event.target.value)}
+                          className="gallery-input w-full" />
+                      </label>
+                      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                      <DialogFooter>
+                        <Button type="button" variant="outline" disabled={savingCollection} onClick={() => setEditingCollectionId(null)}>Cancel</Button>
+                        <Button type="submit" variant="primary" disabled={savingCollection || !editingCollectionTitle.trim()}>Save name</Button>
+                      </DialogFooter>
+                    </form>
+                  </DialogContent>
+                </Dialog>
               </section>
             )}
 
@@ -1162,6 +1418,16 @@ export default function GalleryWorkspacePage() {
               <GalleryActivityTab galleryId={id} />
             )}
           </div>
+        <PhotoUploader
+          ref={uploader}
+          galleryId={id}
+          onUploadComplete={() => { void refreshGallery().catch(() => setError('Media uploaded, but the gallery could not refresh.')) }}
+          triggerUpload={uploadTrigger}
+          compact
+          collectionId={uploadDestinationCollectionId || null}
+          collections={(gallery.collections ?? []).map((collection) => ({ id: collection.id, title: collection.title }))}
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 w-[min(25rem,calc(100vw-2rem))] has-[section]:shadow-lg lg:bottom-4"
+        />
       </main>
     </div>
   )

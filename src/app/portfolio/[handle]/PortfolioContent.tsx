@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Header from '@/components/header';
 import Footer from '@/components/Footer';
 import ThemeToggle from '@/components/ThemeToggle';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card';
 
 interface ProjectData {
@@ -225,6 +225,7 @@ export function PortfolioContent({
               />
               <CardContent className="space-y-1 p-4">
                 <h3 className="font-medium">{project.name}</h3>
+                {project.id.startsWith('gallery-') && <Link href={`/portfolio/${user.handle}/gallery/${project.id.slice('gallery-'.length)}`} onClick={(event) => event.stopPropagation()} className="mt-2 inline-flex text-sm font-medium text-primary underline underline-offset-4">View complete gallery</Link>}
                 <p className="text-sm text-muted-foreground">
                   {project.category || 'Creative'}
                 </p>

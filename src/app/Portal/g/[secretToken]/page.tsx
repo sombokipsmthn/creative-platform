@@ -5,7 +5,7 @@ import { use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Lock } from "@phosphor-icons/react"
 import { GalleryViewer, type GalleryPhoto, type GalleryCollection, type GalleryViewerProps } from '@/components/gallery/viewers/wrapper'
-import { isValidThemeId, type GalleryThemePreset } from '@/lib/gallery/themes'
+import { isComposedGalleryTheme, isValidThemeId, type GalleryThemePreset } from '@/lib/gallery/themes'
 import type { GalleryThemeId } from '@/lib/gallery/themes'
 import ThemeToggle from '@/components/ThemeToggle'
 import { Input } from '@/components/ui/input'
@@ -13,9 +13,8 @@ import { Button } from '@/components/ui/button'
 import { useDesignSystem } from '@/components/ui/DesignSystemProvider';
 
 interface GalleryPageProps {
-  params: Promise<{
-    secretToken: string
-  }>
+  params: Promise<{ secretToken: string }>
+  searchParams: Promise<{ preview?: string }>
 }
 
 interface SavedTheme {
@@ -49,6 +48,7 @@ interface SavedTheme {
   imageSizing: string
   galleryWidth: string
   coverImageId: string | null
+  companionCoverImageId: string | null
   studioName: string | null
   logoUrl: string | null
   logoLightUrl: string | null
@@ -84,8 +84,10 @@ interface RawCollection {
   sort_order: number
 }
 
-export default function ClientGalleryPage({ params }: GalleryPageProps) {
+export default function ClientGalleryPage({ params, searchParams }: GalleryPageProps) {
   const resolvedParams = use(params)
+  const resolvedSearchParams = use(searchParams)
+  const isOwnerPreview = resolvedSearchParams?.preview === '1'
   const token = resolvedParams.secretToken
 
   const { theme } = useDesignSystem()
@@ -102,7 +104,8 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
   const [allowFavorites, setAllowFavorites] = useState(true)
   const [allowSelections, setAllowSelections] = useState(true)
   const [allowComments, setAllowComments] = useState(false)
-  const [requiresPin, setRequiresPin] = useState(false)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   const [themeId, setThemeId] = useState<GalleryThemeId>('minimal')
   const [themePreset, setThemePreset] = useState<GalleryViewerProps['themePreset']>(undefined)
@@ -123,12 +126,14 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
     const fetchGallery = async () => {
       try {
         setLoading(true)
-        const response = await fetch(`/api/public/galleries/${token}`, {
+        setLoadError(null)
+        const response = await fetch(isOwnerPreview ? `/api/galleries/${token}/preview` : `/api/public/galleries/${token}`, {
           cache: 'no-store',
         })
 
         if (!response.ok) {
-          setLoading(false)
+          const body = await response.json().catch(() => null)
+          setLoadError(response.status === 401 && isOwnerPreview ? 'Sign in as the gallery owner to open this preview.' : body?.error || 'Unable to load this gallery.')
           return
         }
 
@@ -138,10 +143,10 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
         setGalleryId(gal.id)
         setTitle(gal.title || 'Gallery')
         setDescription(gal.description)
-        setAllowDownloads(gal.allowDownloads !== false)
-        setAllowFavorites(gal.allowFavorites !== false)
-        setAllowSelections(gal.allowSelections !== false)
-        setRequiresPin(Boolean(data.requiresPin))
+        setAllowDownloads(!isOwnerPreview && gal.allowDownloads !== false)
+        setAllowFavorites(!isOwnerPreview && gal.allowFavorites !== false)
+        setAllowSelections(!isOwnerPreview && gal.allowSelections !== false)
+        setAllowComments(!isOwnerPreview && Boolean(data.allowComments ?? true))
 
         // Determine theme ID from saved theme
         const savedTheme = data.theme as (SavedTheme & { branding?: typeof import("@/db/schema").creatorBranding.$inferSelect }) | null
@@ -173,7 +178,8 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
             imageOrientation: savedTheme.imageOrientation as GalleryThemePreset['imageOrientation'],
             imageSizing: savedTheme.imageSizing as GalleryThemePreset['imageSizing'],
             galleryWidth: savedTheme.galleryWidth as GalleryThemePreset['galleryWidth'],
-            coverImageId: savedTheme.coverImageId ?? null,
+            coverImageId: savedTheme.coverImageId ?? gal.coverPhotoId ?? null,
+            companionCoverImageId: savedTheme.companionCoverImageId ?? null,
             studioName: branding?.studioName ?? savedTheme.studioName ?? undefined,
             logoUrl: branding?.logoLightUrl ?? savedTheme.logoUrl ?? undefined,
             logoLightUrl: branding?.logoLightUrl ?? savedTheme.logoLightUrl ?? undefined,
@@ -190,11 +196,8 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
           // 3. Fall back to a label→id map for backward compat
           // 4. Default to 'minimal'
           const themeMap: Record<string, GalleryThemeId> = {
-            'Minimal': 'minimal',
-            'Editorial': 'editorial',
-            'Cinematic': 'cinematic',
-            'Mosaic': 'mosaic',
-            'Story': 'story',
+            'Minimal': 'minimal', 'Editorial': 'editorial', 'Cinematic': 'cinematic', 'Mosaic': 'mosaic', 'Story': 'story',
+            'Monograph': 'monograph', 'Contact Sheet': 'contact', 'Diptych': 'diptych', 'Screening Room': 'screening',
           }
           const resolvedId: GalleryThemeId =
             (isValidThemeId(savedTheme.type) && savedTheme.type) ||
@@ -215,6 +218,7 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
             width: Number(p.width) || undefined,
             height: Number(p.height) || undefined,
             sortOrder: Number(p.sortOrder ?? p.sort_order ?? 0),
+            collectionId: typeof p.collectionId === 'string' ? p.collectionId : p.collection_id ?? null,
             isHidden: Boolean(p.isHidden ?? p.is_hidden),
             isFavorite: Boolean(p.isFavorite ?? p.is_favorite),
             isSelected: Boolean(p.isSelected ?? p.is_selected),
@@ -235,18 +239,17 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
         }
 
         // Auto-verify if no PIN is required
-        if (!data.requiresPin) {
-          setVerified(true)
-        }
+        setVerified(!data.requiresPin)
       } catch (error) {
         console.error('Failed to load gallery:', error)
+        setLoadError('Unable to load this gallery.')
       } finally {
         setLoading(false)
       }
     }
 
     fetchGallery()
-  }, [token])
+  }, [token, isOwnerPreview])
 
   const handleVerifyPin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -271,41 +274,43 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
     }
   }
 
-  const handlePhotoFavorite = (photoId: string, isFavorite: boolean) => {
-    // Persist to API
-    fetch(`/api/public/galleries/${token}/photos`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ photoId, isFavorite }),
-    }).catch(err => console.error('Failed to update favorite:', err))
-  }
-
-  const handlePhotoSelect = (photoId: string) => {
-    // Toggle selection state
-    setPhotos(prev =>
-      prev.map(p =>
-        p.id === photoId
-          ? { ...p, isSelected: !p.isSelected }
-          : p
-      )
-    )
-    // Persist to API
-    const photo = photos.find(p => p.id === photoId)
-    if (photo) {
-      fetch(`/api/public/galleries/${token}/photos`, {
+  async function updateClientPhoto(photoId: string, action: 'isFavorite' | 'isSelected', value: boolean) {
+    if (isOwnerPreview) return
+    setDownloadError(null)
+    try {
+      const response = await fetch(`/api/public/galleries/${encodeURIComponent(token)}/photos`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photoId, isSelected: !photo.isSelected }),
-      }).catch(err => console.error('Failed to update selection:', err))
+        body: JSON.stringify({ photoId, [action]: value }),
+      })
+      if (!response.ok) throw new Error('Unable to update this item.')
+      setPhotos((previous) => previous.map((photo) => photo.id === photoId ? { ...photo, [action]: value } : photo))
+    } catch (error) {
+      setDownloadError(error instanceof Error ? error.message : 'Unable to update this item.')
     }
   }
 
-  const handlePhotoDownload = (photoId: string) => {
-    // Handle download
-    const photo = photos.find(p => p.id === photoId)
-    if (photo) {
-      window.open(photo.displayUrl, '_blank')
-    }
+  const handlePhotoDownload = async (photoId: string, resolution = 'web') => {
+    if (isOwnerPreview) return
+    const photo = photos.find((item) => item.id === photoId)
+    if (!photo || !galleryId || !allowDownloads) return
+    const response = await fetch(`/api/public/galleries/${encodeURIComponent(token)}/download`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ photoIds: [photoId], type: 'single', resolution }),
+    })
+    if (!response.ok) throw new Error('Unable to download this item.')
+    const blob = await response.blob()
+    const href = URL.createObjectURL(blob)
+    const link = document.createElement('a'); link.href = href; link.download = photo.filename; document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(href), 1000)
+  }
+
+  const handlePhotoComment = async (photoId: string, comment: string) => {
+    if (isOwnerPreview || !comment.trim()) return
+    const response = await fetch(`/api/public/galleries/${encodeURIComponent(token)}/comments`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ photoId, body: comment.trim() }),
+    })
+    if (!response.ok) throw new Error('Unable to send comment.')
   }
 
   // Loading state
@@ -319,8 +324,14 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
     )
   }
 
+  if (loadError) {
+    return <main className="grid min-h-screen place-items-center bg-background p-6 text-center">
+      <p role="alert" className="text-sm text-muted-foreground">{loadError}</p>
+    </main>
+  }
+
   // PIN verification state
-  if (!verified) {
+  if (!verified && !isOwnerPreview) {
     return (
       <main className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#09090b] px-6">
         <form
@@ -344,7 +355,7 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
             Enter the PIN provided by your photographer to access this private gallery.
           </p>
 
-          <Input value={pin} onChange={(e) => { setPin(e.target.value); setPinError(false) }} maxLength={6} aria-label="Gallery PIN" placeholder="PIN" inputMode="numeric" type="password" className="w-full text-center text-3xl tracking-[0.5em]" />
+          <Input value={pin} onChange={(e) => { setPin(e.target.value); setPinError(false) }} maxLength={8} aria-label="Gallery PIN" placeholder="PIN" inputMode="numeric" type="password" className="w-full text-center text-3xl tracking-[0.5em]" />
 
           {pinError && (
             <p className="text-xs font-sans text-red-500">
@@ -358,11 +369,11 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
     )
   }
 
-  // Render gallery with theme
+  const composed = isComposedGalleryTheme(themeId)
   return (
     <div className="min-h-screen bg-white dark:bg-zinc-950">
       {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md">
+      {!composed && <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-6 h-16 flex justify-between items-center">
           <Link href="/" className="font-bold tracking-widest text-sm uppercase">
             KIPSMTHN<span className="text-primary">.</span>
@@ -371,9 +382,11 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
             <ThemeToggle />
           </div>
         </div>
-      </header>
+      </header>}
 
       {/* Gallery Viewer */}
+      {isOwnerPreview && <div role="status" className="mx-auto max-w-7xl border-b border-border px-4 py-2 text-center text-sm text-muted-foreground">Private creator preview · client actions are disabled</div>}
+      {downloadError && <div role="alert" className="mx-auto max-w-7xl px-4 py-2 text-sm text-destructive">{downloadError}</div>}
       <GalleryViewer
         id={galleryId}
         title={title}
@@ -386,11 +399,19 @@ export default function ClientGalleryPage({ params }: GalleryPageProps) {
         allowFavorites={allowFavorites}
         allowSelections={allowSelections}
         allowComments={allowComments}
-        isClient={true}
-        onPhotoFavorite={handlePhotoFavorite}
-        onPhotoSelect={handlePhotoSelect}
-        onPhotoDownload={handlePhotoDownload}
+        isClient
+        onPhotoFavorite={(photoId, favorite) => { void updateClientPhoto(photoId, 'isFavorite', favorite) }}
+        onPhotoSelect={(photoId) => {
+          const photo = photos.find((item) => item.id === photoId)
+          if (photo) void updateClientPhoto(photoId, 'isSelected', !photo.isSelected)
+        }}
+        onPhotoDownload={(photoId, presetId) => { void handlePhotoDownload(photoId, presetId).catch((error) => setDownloadError(error instanceof Error ? error.message : 'Download failed.')) }}
+        onPhotoComment={handlePhotoComment}
       />
+      {composed && <footer className="flex items-center justify-between border-t bg-background px-5 py-3 text-xs text-muted-foreground">
+        <Link href="/" className="tracking-wider hover:text-foreground">KIPSMTHN</Link>
+        <ThemeToggle />
+      </footer>}
     </div>
   )
 }

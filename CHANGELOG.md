@@ -1,5 +1,17 @@
 # Changelog
 
+## Gallery workspace — 2026-12-08
+
+- Added a compact upload queue with set destinations, progress, and retry while the workspace stays usable.
+- Added visible-media selection, custom set order, move confirmation and undo, and visual set curation for the public portfolio.
+- Added live desktop and phone design previews with Monograph, Contact Sheet, Diptych, and Screening Room.
+- Added private drafts for creator previews, organized client access settings, and linked public portfolio galleries to their eligible media.
+
+## Gallery index — 2026-12-08
+
+- Made gallery covers and captions open the gallery directly, with only the title, media count, and publication status on each entry.
+- Moved sharing and deletion into the gallery workspace and kept portfolio curation accessible from the opened gallery.
+
 ## Gallery storage — 2026-12-07
 
 - Added opt-in private Cloudflare R2 storage for gallery media and watermark uploads, with shared caps on stored bytes and daily requests.

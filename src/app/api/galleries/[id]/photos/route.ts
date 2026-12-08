@@ -10,6 +10,7 @@ import { getGalleryStorage } from "@/lib/gallery/storage";
 import { R2BudgetError } from "@/lib/gallery/r2-budget";
 import { processImage } from "@/lib/gallery/image-processing";
 import { PortfolioGalleryLimitError, withPortfolioGalleryAllowance } from "@/lib/portfolio/entitlements";
+import { publishActivity } from "@/lib/activity/service";
 
 type Context = {
   params: Promise<{
@@ -313,6 +314,9 @@ export async function POST(
       );
     }
 
+    // creator is guaranteed non-null here due to earlier check
+    const creatorId = creator!.id;
+
     const maxOrder =
       await db.execute(sql`
         SELECT
@@ -469,6 +473,22 @@ export async function POST(
         status: 201,
       },
     );
+
+    // Publish activity for upload completed
+    for (const photo of insertedPhotos) {
+      await publishActivity({
+        creatorId: creatorId,
+        module: "media",
+        eventType: "upload_completed",
+        entityType: "gallery_photo",
+        entityId: photo.id,
+        title: "Upload completed",
+        description: `Photo ${photo.filename} uploaded to gallery`,
+        href: `/admin/galleries/${galleryId}?tab=media`,
+        idempotencyKey: `${creatorId}:media:upload_completed:${photo.id}`,
+        actorType: "user"
+      });
+    }
   } catch (error) {
     if (error instanceof R2BudgetError) return NextResponse.json({ error: error.message }, { status: 429 });
     console.error(

@@ -15,6 +15,7 @@ import PhotoUploader from '@/components/admin/PhotoUploader'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { isPortfolioPhotoIncluded, type PortfolioMode, type SelectionOverride } from '@/lib/portfolio/gallery-selection'
 import { SelectCompat } from '@/components/ui/select-compat';
+import { useTrackRecentAccess } from '@/hooks/useTrackRecentAccess';
 
 interface GalleryCollection {
   id: string
@@ -101,6 +102,9 @@ export default function GalleryWorkspacePage() {
   const [showCollectionPicker, setShowCollectionPicker] = useState(false)
   const [moveDestination, setMoveDestination] = useState<string | null>(null)
   const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null)
+
+  // Track recent access
+  useTrackRecentAccess("galleries", id || "");
 
   useEffect(() => {
     const savedSize = window.localStorage.getItem('gallery-thumbnail-size')

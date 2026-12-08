@@ -14,6 +14,7 @@ import DashboardTour from '@/components/DashboardTour';
 import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 import { Separator } from '@/components/ui/separator';
 import StatusBadge from '@/components/admin/StatusBadge';
+import RecentActivity from '@/components/admin/RecentActivity';
 
 // Types
 interface DashboardStats {
@@ -45,13 +46,13 @@ interface DashboardStats {
   quotes: { statuses: Record<string, number>; periodStatuses: Record<string, number>; conversionRate: number };
   invoices: { statuses: Record<string, number> };
   galleries: { statuses: Record<string, number> };
+  activity: Array<{ id: string; type: string; title: string; description: string; date: string }>;
   attention: {
     overdueInvoices: number;
     pendingQuotes: number;
     activeProjects: number;
     activeGalleries: number;
   };
-  activity: Array<{ id: string; type: 'client' | 'project' | 'quote' | 'invoice' | 'gallery'; title: string; description: string; date: string }>;
 }
 
 interface AttentionQueue {
@@ -198,27 +199,6 @@ function AttentionItem({ icon, title, detail, count, href, urgent }: { icon: Rea
         {count}
       </span>
     </Link>
-  );
-}
-
-function ActivityRow({ type, title, description, date }: { type: string; title: string; description: string; date: string }) {
-  const iconMap: Record<string, React.ReactNode> = {
-    client: <Users className="h-4 w-4" />,
-    project: <LayoutDashboard className="h-4 w-4" />,
-    quote: <FileText className="h-4 w-4" />,
-    invoice: <Receipt className="h-4 w-4" />,
-    gallery: <GalleryHorizontalEnd className="h-4 w-4" />,
-  };
-
-  return (
-    <div className="flex items-center gap-3 px-5 py-3.5 border-b border-border/50 last:border-0">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">{iconMap[type]}</span>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-foreground">{title}</p>
-        <p className="truncate text-sm text-muted-foreground">{description}</p>
-      </div>
-      <time className="shrink-0 text-[10px] font-sans text-muted-foreground">{formatDate(date)}</time>
-    </div>
   );
 }
 
@@ -520,6 +500,7 @@ export default function StudioCommandCenterPage() {
         />
       </div>
       <div className="ui-shell admin-dashboard-content py-4 sm:py-5">
+        <RecentActivity />
         <div className="mb-6 grid min-w-0 gap-4 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.65fr)] 2xl:gap-6">
           <Panel eyebrow="Priority queue" title="Needs your attention" className="min-w-0 xl:sticky xl:top-20 xl:self-start">
             {attentionLoading && !attention ? <div className="space-y-3" role="status" aria-label="Loading attention queue">{[0, 1, 2].map((item) => <div key={item} className="h-14 animate-pulse rounded-lg border border-border" />)}</div> : attentionError && !attention ? <EmptyState icon={AlertCircle} title="Attention queue unavailable" description={attentionError} action={<Button variant="outline" onClick={() => setAttentionRetry((attempt) => attempt + 1)}>Retry</Button>} /> : <>
@@ -556,8 +537,7 @@ export default function StudioCommandCenterPage() {
           </div></Panel>
           <div className="mb-6 grid grid-cols-1 gap-3 text-sm text-muted-foreground sm:grid-cols-3" aria-label="Workspace summary"><Link href="/admin/projects?status=active" className="rounded-xl border border-border bg-muted/30 px-4 py-3 hover:bg-muted/60">{formatNumber(stats.overview.activeProjects)} active projects</Link><Link href="/admin/galleries" className="rounded-xl border border-border bg-muted/30 px-4 py-3 hover:bg-muted/60">{formatNumber(stats.attention.activeGalleries)} live galleries</Link><Link href="/admin/clients" className="rounded-xl border border-border bg-muted/30 px-4 py-3 hover:bg-muted/60">{formatNumber(stats.overview.activeClients)} active clients</Link></div>
           <Panel className="mb-6" eyebrow="Selected period" title="Monthly confirmed payments"><p className="mb-4 text-sm text-muted-foreground">Confirmed payments grouped by recorded payment date and currency. Window: {new Date(stats.period.start).toLocaleDateString('en-KE')} – {new Date(new Date(stats.period.end).getTime() - 1).toLocaleDateString('en-KE')}.</p><div className="flex flex-wrap gap-3">{(stats.monthlyPayments ?? []).map((payment) => <Link key={payment.month + payment.currency} href={`/admin/payments?status=confirmed&from=${payment.windowStart.slice(0, 10)}&to=${payment.windowEnd.slice(0, 10)}`} className="min-w-40 rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm hover:bg-muted/60"><span className="block font-medium">{payment.month} · {payment.currency}</span><span className="mt-1 block tabular-nums">{payment.currency} {payment.total.toLocaleString('en-KE')}</span></Link>)}{!stats.monthlyPayments?.length && <p className="text-sm text-muted-foreground">No confirmed payments in this date window.</p>}</div><p className="mt-2 text-xs text-muted-foreground">Monthly amounts use month boundaries intersected with the selected reporting range.</p></Panel>
-          <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)] 2xl:gap-6"><Panel eyebrow="Workspace" title="Recent activity"><div className="divide-y divide-border/50">{stats.activity.length ? stats.activity.map(item => <ActivityRow key={item.id} {...item} />) : <div className="py-8 text-center text-sm text-muted-foreground">No activity yet. Create a client, project, or quote to get started.</div>}</div></Panel>
-            <Panel eyebrow="Commercial health" title="Quote pipeline"><div className="space-y-4">{([['Draft', 'draft', Number(stats.quotes.periodStatuses.draft || 0)], ['Sent', 'sent', Number(stats.quotes.periodStatuses.sent || 0)], ['Accepted', 'accepted', Number(stats.quotes.periodStatuses.accepted || 0)], ['Rejected', 'rejected', Number(stats.quotes.periodStatuses.rejected || 0)], ['Invoiced', 'invoiced', Number(stats.quotes.periodStatuses.invoiced || 0)]] as Array<[string, string, number]>).map(([label, status, value]) => <Link key={label} href={`/admin/quotes?status=${status}&from=${stats.period.start.slice(0, 10)}&to=${new Date(new Date(stats.period.end).getTime() - 1).toISOString().slice(0, 10)}`} className="block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><div className="mb-1.5 flex justify-between text-xs"><span className="text-muted-foreground">{label}</span><span className="font-semibold">{formatNumber(value)}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.round(value / Math.max(stats.overview.newQuotes, 1) * 100))}%` }} /></div></Link>)}<p className="text-xs text-muted-foreground">Quotes created: {new Date(stats.period.start).toLocaleDateString('en-KE')} – {new Date(new Date(stats.period.end).getTime() - 1).toLocaleDateString('en-KE')}.</p><Separator /><p className="text-xs text-muted-foreground">Won quote rate</p><p className="text-2xl font-semibold">{stats.quotes.conversionRate}%</p><p className="text-sm text-muted-foreground">Accepted and invoiced ÷ (accepted, invoiced, rejected). Draft and sent quotes are undecided and excluded.</p></div></Panel></div>
+          <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)] 2xl:gap-6"><Panel eyebrow="Workspace" title="Recent activity"><div className="divide-y divide-border/50">{stats.activity.length ? stats.activity.map(item => <div key={item.id} className="flex items-center gap-3 px-5 py-3.5 border-b border-border/50 last:border-0"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">{item.type === 'clients' ? <Users className="h-4 w-4" /> : item.type === 'projects' ? <LayoutDashboard className="h-4 w-4" /> : item.type === 'invoices' ? <Receipt className="h-4 w-4" /> : <FileText className="h-4 w-4" />}</span><div className="min-w-0 flex-1"><p className="text-sm font-medium">{item.title}</p><p className="truncate text-sm text-muted-foreground">{item.description}</p></div><time className="shrink-0 text-xs text-muted-foreground">{formatDate(item.date)}</time></div>) : <div className="py-6 text-sm text-muted-foreground">No activity yet. Activity appears after supported records are created.</div>}</div><div className="mt-3 text-right"><Link href="/admin/activity" className="text-sm text-primary hover:underline">View all activity</Link></div></Panel><Panel eyebrow="Commercial health" title="Quote pipeline"><div className="space-y-4">{([['Draft', 'draft', Number(stats.quotes.periodStatuses.draft || 0)], ['Sent', 'sent', Number(stats.quotes.periodStatuses.sent || 0)], ['Accepted', 'accepted', Number(stats.quotes.periodStatuses.accepted || 0)], ['Rejected', 'rejected', Number(stats.quotes.periodStatuses.rejected || 0)], ['Invoiced', 'invoiced', Number(stats.quotes.periodStatuses.invoiced || 0)]] as Array<[string, string, number]>).map(([label, status, value]) => <Link key={label} href={`/admin/quotes?status=${status}&from=${stats.period.start.slice(0, 10)}&to=${new Date(new Date(stats.period.end).getTime() - 1).toISOString().slice(0, 10)}`} className="block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><div className="mb-1.5 flex justify-between text-xs"><span className="text-muted-foreground">{label}</span><span className="font-semibold">{formatNumber(value)}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.round(value / Math.max(stats.overview.newQuotes, 1) * 100))}%` }} /></div></Link>)}<p className="text-xs text-muted-foreground">Quotes created: {new Date(stats.period.start).toLocaleDateString('en-KE')} – {new Date(new Date(stats.period.end).getTime() - 1).toLocaleDateString('en-KE')}.</p><Separator /><p className="text-xs text-muted-foreground">Won quote rate</p><p className="text-2xl font-semibold">{stats.quotes.conversionRate}%</p><p className="text-sm text-muted-foreground">Accepted and invoiced ÷ (accepted, invoiced, rejected). Draft and sent quotes are undecided and excluded.</p></div></Panel></div>
         </>}
         {showOnboarding && <CreatorOnboardingModal isOpen={showOnboarding} onClose={() => { setShowOnboarding(false); setOnboardingDismissed(true); }} onComplete={() => { setShowOnboarding(false); setOnboardingDismissed(true); }} onDismiss={() => { setShowOnboarding(false); setOnboardingDismissed(true); }} />}
         {showDashboardTour && <DashboardTour onClose={() => setShowDashboardTour(false)} />}

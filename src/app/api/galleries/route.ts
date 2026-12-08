@@ -4,6 +4,7 @@ import { sql, eq, desc } from "drizzle-orm";
 import { db } from "@/db";
 import { withCreatorApi } from "@/lib/api/route-boundaries";
 import { galleries, clients } from "@/db/schema";
+import { publishActivity } from "@/lib/activity/service";
 
 function createSlug(title: string) {
   const base = title
@@ -153,6 +154,7 @@ export async function POST(request: Request) {
       VALUES (${gallery.id}, 'Web Delivery', 'display', 2400, 88, 'jpg', false)
     `);
 
+    await publishActivity({ creatorId: creator.id, module: "galleries", eventType: "created", entityType: "gallery", entityId: gallery.id, title: "Gallery created", description: gallery.title, href: `/admin/galleries/${gallery.id}` });
     return NextResponse.json({ gallery }, { status: 201 });
   });
 }

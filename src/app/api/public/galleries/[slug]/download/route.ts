@@ -9,6 +9,7 @@ import { R2BudgetError } from "@/lib/gallery/r2-budget";
 import { getGallerySession } from "@/lib/gallery/session";
 import { renderDownloadVariant } from "@/lib/gallery/image-processing";
 import { createZip } from "@/lib/gallery/zip";
+import { publishActivity } from "@/lib/activity/service";
 
 type Context = {
   params: Promise<{
@@ -89,7 +90,8 @@ async function getGallery(
         title,
         allow_downloads,
         client_id,
-        expires_at
+        expires_at,
+        creator_id
       FROM galleries
       WHERE (
         slug = ${slug}
@@ -98,7 +100,17 @@ async function getGallery(
       LIMIT 1
     `);
 
-  return result.rows[0] || null;
+  const row = result.rows[0];
+  if (!row) return null;
+
+  return {
+    id: String(row.id),
+    title: String(row.title),
+    allow_downloads: row.allow_downloads,
+    client_id: row.client_id ? String(row.client_id) : null,
+    expires_at: row.expires_at ? String(row.expires_at) : null,
+    creator_id: row.creator_id ? String(row.creator_id) : null,
+  };
 }
 
 async function getPreset(
@@ -305,6 +317,8 @@ export async function POST(
         },
       );
     }
+
+    const creatorId = String(gallery.creator_id);
 
     if (
       gallery.allow_downloads ===
@@ -643,6 +657,33 @@ export async function POST(
           updated_at = now()
         WHERE id = ${photo.id}
       `);
+    }
+
+    // Publish activity for gallery downloaded
+    if (downloadedPhotos.length > 0) {
+      // Get client name from database if clientId is available
+      let clientName = "Client";
+      if (session.clientId) {
+        const clientResult = await db.execute(sql`
+          SELECT name FROM clients WHERE id = ${session.clientId}
+        `);
+        if (clientResult.rows[0]) {
+          clientName = String(clientResult.rows[0].name);
+        }
+      }
+      await publishActivity({
+        creatorId: String(gallery.creator_id),
+        module: "galleries",
+        eventType: "downloaded",
+        entityType: "gallery",
+        entityId: String(gallery.id),
+        title: "Gallery downloaded",
+        description: `${downloadedPhotos.length} photo${downloadedPhotos.length > 1 ? 's' : ''} downloaded by ${clientName}`,
+        href: `/admin/galleries/${gallery.id}?tab=activity`,
+        idempotencyKey: `${gallery.creator_id}:galleries:downloaded:${gallery.id}:${Date.now()}`,
+        actorType: "client",
+        metadata: { clientName, photoCount: downloadedPhotos.length }
+      });
     }
 
     if (

@@ -920,3 +920,71 @@ export const entitlements = pgTable("entitlements", {
   userFeatureUnique: unique("entitlements_user_feature_unique").on(table.userId, table.featureKey),
   userFeatureIdx: index("entitlements_user_feature_idx").on(table.userId, table.featureKey),
 }));
+
+export const activityEvents = pgTable("activity_events", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  creatorId: text("creator_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  actorId: text("actor_id").references(() => users.id, { onDelete: "set null" }),
+  actorType: text("actor_type").default("user").notNull(),
+  module: text("module").notNull(),
+  eventType: text("event_type").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: text("entity_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  href: text("href").notNull(),
+  metadata: jsonb("metadata").default({}).notNull(),
+  attention: boolean("attention").default(false).notNull(),
+  groupingKey: text("grouping_key"),
+  idempotencyKey: text("idempotency_key").notNull().unique(),
+  schemaVersion: integer("schema_version").default(1).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  creatorCreatedIdx: index("activity_events_creator_created_idx").on(table.creatorId, table.createdAt),
+  creatorModuleIdx: index("activity_events_creator_module_idx").on(table.creatorId, table.module, table.createdAt),
+  entityIdx: index("activity_events_entity_idx").on(table.entityType, table.entityId),
+}));
+
+export const activityUserState = pgTable("activity_user_state", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  eventId: uuid("event_id").notNull().references(() => activityEvents.id, { onDelete: "cascade" }),
+  readAt: timestamp("read_at"),
+  pinnedAt: timestamp("pinned_at"),
+  dismissedAt: timestamp("dismissed_at"),
+  snoozedUntil: timestamp("snoozed_until"),
+  reminderAt: timestamp("reminder_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  userEventUnique: unique("activity_user_state_user_event_unique").on(table.userId, table.eventId),
+  userIdx: index("activity_user_state_user_idx").on(table.userId, table.updatedAt),
+}));
+
+export const activityReminders = pgTable("activity_reminders", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  eventId: uuid("event_id").references(() => activityEvents.id, { onDelete: "set null" }),
+  entityType: text("entity_type"),
+  entityId: text("entity_id"),
+  scheduledAt: timestamp("scheduled_at").notNull(),
+  timeZone: text("time_zone").notNull(),
+  status: text("status").default("scheduled").notNull(),
+  cancelledAt: timestamp("cancelled_at"),
+  deliveredAt: timestamp("delivered_at"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  userDueIdx: index("activity_reminders_user_due_idx").on(table.userId, table.status, table.scheduledAt),
+}));
+
+export const recentAccess = pgTable("recent_access", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  entityType: text("entity_type").notNull(),
+  entityId: text("entity_id").notNull(),
+  lastAccessedAt: timestamp("last_accessed_at").defaultNow().notNull(),
+}, (table) => ({
+  userEntityUnique: unique("recent_access_user_entity_unique").on(table.userId, table.entityType, table.entityId),
+  userAccessedIdx: index("recent_access_user_accessed_idx").on(table.userId, table.lastAccessedAt),
+}));

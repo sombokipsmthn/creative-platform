@@ -14,6 +14,7 @@
     "test:authenticated-settings": "node scripts/authenticated-settings-smoke.mjs",
     "test:gallery-watermark": "node scripts/gallery-watermark-smoke.mjs",
     "test:portfolio-gallery": "node scripts/portfolio-gallery-smoke.mjs",
+    "perf:dashboard": "node scripts/dashboard-performance.mjs",
     "audit:production": "env -u npm_config_allow_scripts npm audit --omit=dev --audit-level=high",
     "audit:development": "env -u npm_config_allow_scripts npm audit --audit-level=high || true",
     "db:generate": "drizzle-kit generate",

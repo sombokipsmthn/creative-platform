@@ -95,6 +95,18 @@ interface SavedTheme {
 
 type ActiveSection = 'theme' | 'cover' | 'typography' | 'colors' | 'grid' | 'general' | 'branding'
 
+type CreatorBrandingDraft = {
+  studioName: string | null
+  logoLightUrl: string | null
+  logoDarkUrl: string | null
+  logoTransparentUrl: string | null
+  logoSvgUrl: string | null
+  logoSize: string
+  brandColor: string
+  coverBrandingVisible: boolean
+  navBrandingVisible: boolean
+}
+
 /**
  * Sample gallery data for empty galleries - used only in preview mode.
  * Never mixed with actual gallery data.
@@ -220,6 +232,9 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
   const [compareLeft, setCompareLeft] = useState<GalleryThemeId>('monograph')
   const [compareRight, setCompareRight] = useState<GalleryThemeId>('contact')
   const [canUseBranding, setCanUseBranding] = useState(false)
+  const [savedBranding, setSavedBranding] = useState<CreatorBrandingDraft | null>(null)
+  const [brandingDraft, setBrandingDraft] = useState<CreatorBrandingDraft | null>(null)
+  const [isSavingBranding, setIsSavingBranding] = useState(false)
 
   useEffect(() => {
     const narrow = window.matchMedia('(max-width: 1023px)')
@@ -254,6 +269,17 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
         setSavedTheme(data.theme)
         setDraftTheme(data.theme)
         setCanUseBranding(Boolean(data.theme?.canUseBranding))
+        const brandingResponse = await fetch('/api/creator/branding', { cache: 'no-store' })
+        if (brandingResponse.ok) {
+          const brandingData = await brandingResponse.json()
+          const branding = brandingData.branding as CreatorBrandingDraft
+          setSavedBranding(branding)
+          setBrandingDraft(branding)
+          setCanUseBranding(Boolean(brandingData.canUseBranding))
+        } else {
+          const brandingError = await brandingResponse.json().catch(() => null) as { error?: string } | null
+          throw new Error(brandingError?.error || 'Unable to load studio branding')
+        }
         setCoverPhotoId(data.theme?.coverImageId ?? data.gallery?.coverPhotoId ?? null)
         setCompanionCoverPhotoId(data.theme?.companionCoverImageId ?? null)
         setFocalPoint({ x: (data.theme?.coverFocalX ?? 50) / 100, y: (data.theme?.coverFocalY ?? 50) / 100 })
@@ -307,6 +333,59 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
     setError(null)
   }
 
+  const updateBrandingDraft = (updates: Partial<CreatorBrandingDraft>) => {
+    setBrandingDraft((current) => current ? { ...current, ...updates } : current)
+    setDraftTheme((current) => current ? { ...current, ...updates } : current)
+  }
+
+  const discardBrandingChanges = () => {
+    setBrandingDraft(savedBranding)
+    setDraftTheme((current) => current && savedBranding ? { ...current, ...savedBranding } : current)
+    setError(null)
+  }
+
+  const saveBranding = async () => {
+    if (!brandingDraft || !canUseBranding || isSavingBranding) return
+    setIsSavingBranding(true)
+    setError(null)
+    try {
+      const response = await fetch('/api/creator/branding', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(brandingDraft),
+      })
+      const result = await response.json() as { branding?: CreatorBrandingDraft; error?: string }
+      if (!response.ok || !result.branding) throw new Error(result.error || 'Failed to save studio branding')
+      setSavedBranding(result.branding)
+      setBrandingDraft(result.branding)
+      setDraftTheme((current) => current ? { ...current, ...result.branding } : current)
+      setSavedTheme((current) => current ? { ...current, ...result.branding } : current)
+      const refreshedTheme = await fetch(`/api/galleries/${galleryId}/theme`, { cache: 'no-store' })
+      if (refreshedTheme.ok) {
+        const payload = await refreshedTheme.json() as { theme?: SavedTheme }
+        if (payload.theme) {
+          const sharedBrandFields = {
+            studioName: payload.theme.studioName,
+            logoUrl: payload.theme.logoUrl,
+            logoLightUrl: payload.theme.logoLightUrl,
+            logoDarkUrl: payload.theme.logoDarkUrl,
+            logoTransparentUrl: payload.theme.logoTransparentUrl,
+            logoSvgUrl: payload.theme.logoSvgUrl,
+            logoSize: payload.theme.logoSize,
+            brandColor: payload.theme.brandColor,
+            coverBrandingVisible: payload.theme.coverBrandingVisible,
+            navBrandingVisible: payload.theme.navBrandingVisible,
+          }
+          setSavedTheme((current) => current ? { ...current, ...sharedBrandFields } : payload.theme!)
+          setDraftTheme((current) => current ? { ...current, ...sharedBrandFields } : payload.theme!)
+        }
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Failed to save studio branding')
+    } finally {
+      setIsSavingBranding(false)
+    }
+  }
+
   const applyThemePreset = (themeId: GalleryThemeId | null) => {
     if (!themeId) return
     const theme = getGalleryTheme(themeId)
@@ -348,7 +427,8 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
 
   const selectedCover = previewPhotos.find((photo) => photo.id === coverPhotoId) ?? previewPhotos.find((photo) => !photo.mimeType?.startsWith('video/'))
   const previewImageUrl = selectedCover?.displayUrl || selectedCover?.thumbnailUrl || ''
-  const hasChanges = JSON.stringify(savedTheme) !== JSON.stringify(draftTheme) ||
+  const galleryDesignDraft = draftTheme ? { ...draftTheme, studioName: savedTheme.studioName, logoUrl: savedTheme.logoUrl, logoLightUrl: savedTheme.logoLightUrl, logoDarkUrl: savedTheme.logoDarkUrl, logoTransparentUrl: savedTheme.logoTransparentUrl, logoSvgUrl: savedTheme.logoSvgUrl, logoSize: savedTheme.logoSize, brandColor: savedTheme.brandColor, coverBrandingVisible: savedTheme.coverBrandingVisible, navBrandingVisible: savedTheme.navBrandingVisible } : draftTheme
+  const hasChanges = JSON.stringify(savedTheme) !== JSON.stringify(galleryDesignDraft) ||
     (coverPhotoId ?? null) !== (savedTheme.coverImageId ?? ((gallery.coverPhotoId as string) || null)) ||
     (companionCoverPhotoId ?? null) !== (savedTheme.companionCoverImageId ?? null) ||
     Math.round(focalPoint.x * 100) !== savedTheme.coverFocalX || Math.round(focalPoint.y * 100) !== savedTheme.coverFocalY
@@ -833,7 +913,7 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
           {activeSection === 'branding' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-medium text-[var(--color-text-primary)]">Creator Branding</h3>
+                <div><h3 className="text-sm font-medium text-[var(--color-text-primary)]">Studio branding</h3><p className="mt-1 text-xs text-muted-foreground">Shared across your galleries. Save separately from this gallery’s design.</p></div>
                 <p className="text-xs text-[var(--color-text-muted)]">
                   {canUseBranding ? 'Custom branding enabled' : 'Upgrade to enable custom branding'}
                 </p>
@@ -847,11 +927,12 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
                 </div>
               )}
 
+              {canUseBranding && <>
               <div>
                 <label className="block text-xs font-medium text-[var(--color-text-muted)] mb-2">Studio Name</label>
                 <Input
-                  value={draftTheme.studioName || ''}
-                  onChange={(e) => void updateTheme({ studioName: e.target.value || null })}
+                  value={brandingDraft?.studioName || ''}
+                  onChange={(e) => updateBrandingDraft({ studioName: e.target.value || null })}
                   placeholder="Your Studio Name"
                   className="gallery-input"
                   disabled={!canUseBranding}
@@ -863,15 +944,15 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
-                    value={draftTheme.brandColor || '#000000'}
-                    onChange={(e) => void updateTheme({ brandColor: e.target.value })}
+                    value={brandingDraft?.brandColor || '#000000'}
+                    onChange={(e) => updateBrandingDraft({ brandColor: e.target.value })}
                     className="w-12 h-10 rounded-lg border border-[var(--color-border-subtle)] cursor-pointer"
                     disabled={!canUseBranding}
                   />
                   <input
                     type="text"
-                    value={draftTheme.brandColor || '#000000'}
-                    onChange={(e) => void updateTheme({ brandColor: e.target.value })}
+                    value={brandingDraft?.brandColor || '#000000'}
+                    onChange={(e) => updateBrandingDraft({ brandColor: e.target.value })}
                     className="flex-1 gallery-input text-xs"
                     disabled={!canUseBranding}
                   />
@@ -882,14 +963,14 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
                 <label className="block text-xs font-medium text-[var(--color-text-muted)] mb-2">Logo (Light)</label>
                 <div className="flex items-center gap-2">
                   <Input
-                    value={draftTheme.logoLightUrl || ''}
-                    onChange={(e) => void updateTheme({ logoLightUrl: e.target.value || null })}
+                    value={brandingDraft?.logoLightUrl || ''}
+                    onChange={(e) => updateBrandingDraft({ logoLightUrl: e.target.value || null })}
                     placeholder="https://example.com/logo-light.png"
                     className="flex-1 gallery-input"
                     disabled={!canUseBranding}
                   />
-                  {draftTheme.logoLightUrl && (
-                    <img src={draftTheme.logoLightUrl} alt="Logo preview" className="h-8 w-auto rounded" />
+                  {brandingDraft?.logoLightUrl && (
+                    <img src={brandingDraft.logoLightUrl} alt="Logo preview" className="h-8 w-auto rounded" />
                   )}
                 </div>
               </div>
@@ -898,14 +979,14 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
                 <label className="block text-xs font-medium text-[var(--color-text-muted)] mb-2">Logo (Dark)</label>
                 <div className="flex items-center gap-2">
                   <Input
-                    value={draftTheme.logoDarkUrl || ''}
-                    onChange={(e) => void updateTheme({ logoDarkUrl: e.target.value || null })}
+                    value={brandingDraft?.logoDarkUrl || ''}
+                    onChange={(e) => updateBrandingDraft({ logoDarkUrl: e.target.value || null })}
                     placeholder="https://example.com/logo-dark.png"
                     className="flex-1 gallery-input"
                     disabled={!canUseBranding}
                   />
-                  {draftTheme.logoDarkUrl && (
-                    <img src={draftTheme.logoDarkUrl} alt="Logo preview" className="h-8 w-auto rounded" />
+                  {brandingDraft?.logoDarkUrl && (
+                    <img src={brandingDraft.logoDarkUrl} alt="Logo preview" className="h-8 w-auto rounded" />
                   )}
                 </div>
               </div>
@@ -914,14 +995,14 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
                 <label className="block text-xs font-medium text-[var(--color-text-muted)] mb-2">Logo (Transparent)</label>
                 <div className="flex items-center gap-2">
                   <Input
-                    value={draftTheme.logoTransparentUrl || ''}
-                    onChange={(e) => void updateTheme({ logoTransparentUrl: e.target.value || null })}
+                    value={brandingDraft?.logoTransparentUrl || ''}
+                    onChange={(e) => updateBrandingDraft({ logoTransparentUrl: e.target.value || null })}
                     placeholder="https://example.com/logo-transparent.png"
                     className="flex-1 gallery-input"
                     disabled={!canUseBranding}
                   />
-                  {draftTheme.logoTransparentUrl && (
-                    <img src={draftTheme.logoTransparentUrl} alt="Logo preview" className="h-8 w-auto rounded bg-gray-100" />
+                  {brandingDraft?.logoTransparentUrl && (
+                    <img src={brandingDraft.logoTransparentUrl} alt="Logo preview" className="h-8 w-auto rounded bg-gray-100" />
                   )}
                 </div>
               </div>
@@ -929,8 +1010,8 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
               <div>
                 <label className="block text-xs font-medium text-[var(--color-text-muted)] mb-2">Logo Size</label>
                 <SelectCompat
-                  value={draftTheme.logoSize || 'medium'}
-                  onChange={(e) => void updateTheme({ logoSize: e.target.value })}
+                  value={brandingDraft?.logoSize || 'medium'}
+                  onChange={(e) => updateBrandingDraft({ logoSize: e.target.value })}
                   className="w-full gallery-input"
                   disabled={!canUseBranding}
                 >
@@ -948,8 +1029,8 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
                 <label className="flex items-center gap-3 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={draftTheme.coverBrandingVisible}
-                    onChange={(e) => void updateTheme({ coverBrandingVisible: e.target.checked })}
+                    checked={brandingDraft?.coverBrandingVisible ?? true}
+                    onChange={(e) => updateBrandingDraft({ coverBrandingVisible: e.target.checked })}
                     className="w-4 h-4 rounded border-[var(--color-border-subtle)] accent-[var(--color-accent)]"
                     disabled={!canUseBranding}
                   />
@@ -959,14 +1040,19 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
                 <label className="flex items-center gap-3 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={draftTheme.navBrandingVisible}
-                    onChange={(e) => void updateTheme({ navBrandingVisible: e.target.checked })}
+                    checked={brandingDraft?.navBrandingVisible ?? true}
+                    onChange={(e) => updateBrandingDraft({ navBrandingVisible: e.target.checked })}
                     className="w-4 h-4 rounded border-[var(--color-border-subtle)] accent-[var(--color-accent)]"
                     disabled={!canUseBranding}
                   />
                   <span className="text-sm text-[var(--color-text-primary)]">Show branding in navigation</span>
                 </label>
               </div>
+              </>}
+              {canUseBranding && <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+                <Button type="button" variant="outline" disabled={isSavingBranding || JSON.stringify(brandingDraft) === JSON.stringify(savedBranding)} onClick={discardBrandingChanges}>Discard studio branding</Button>
+                <Button type="button" variant="primary" disabled={!canUseBranding || isSavingBranding || JSON.stringify(brandingDraft) === JSON.stringify(savedBranding)} onClick={() => void saveBranding()}>{isSavingBranding ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{isSavingBranding ? 'Saving branding…' : 'Save studio branding'}</Button>
+              </div>}
             </div>
           )}
 
@@ -976,6 +1062,7 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
     const theme = getGalleryTheme(themeId)
     const settings = useDraft ? {
       ...draftTheme,
+      ...brandingDraft,
       coverImageId: coverPhotoId,
       companionCoverImageId: companionCoverPhotoId,
       coverFocalX: Math.round(focalPoint.x * 100),
@@ -983,7 +1070,7 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
       masonryColumns: previewDevice === 'mobile' ? Math.min(2, draftTheme!.masonryColumns) : draftTheme!.masonryColumns,
     } : theme.preset
     return <GalleryViewer key={themeId} id={galleryId} title={previewTitle} description={previewDescription}
-      themeId={themeId} themePreset={settings as GalleryThemePreset} photos={mediaLimit ? previewPhotos.slice(0, mediaLimit) : previewPhotos}
+      themeId={themeId} themePreset={{ ...settings, studioName: brandingDraft?.studioName, logoLightUrl: brandingDraft?.logoLightUrl, logoDarkUrl: brandingDraft?.logoDarkUrl, logoTransparentUrl: brandingDraft?.logoTransparentUrl, logoSvgUrl: brandingDraft?.logoSvgUrl, logoSize: brandingDraft?.logoSize, brandColor: brandingDraft?.brandColor, coverBrandingVisible: brandingDraft?.coverBrandingVisible, navBrandingVisible: brandingDraft?.navBrandingVisible } as GalleryThemePreset} photos={mediaLimit ? previewPhotos.slice(0, mediaLimit) : previewPhotos}
       collections={previewCollections} allowDownloads={false} allowFavorites={false} allowSelections={false}
       allowComments={false} isClient />
   }
@@ -993,7 +1080,7 @@ export default function GalleryDesignTab({ galleryId, gallery, onRefresh }: Gall
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
         <div>
           <h3 className="text-sm font-semibold">Gallery design</h3>
-          <p className="text-xs text-muted-foreground" role="status">{isSaving ? 'Saving design…' : hasChanges ? 'Unsaved changes' : 'All changes saved'}</p>
+          <p className="text-xs text-muted-foreground" role="status">{isSaving ? 'Saving design…' : hasChanges ? 'Unsaved changes' : 'All gallery design changes saved'}</p>
         </div>
         <div className="flex items-center gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={discardThemeChanges} disabled={isSaving || !hasChanges}>Discard</Button>

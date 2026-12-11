@@ -14,7 +14,7 @@ import DashboardTour from '@/components/DashboardTour';
 import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 import { Separator } from '@/components/ui/separator';
 import StatusBadge from '@/components/admin/StatusBadge';
-import RecentActivity from '@/components/admin/RecentActivity';
+import RecentActivityCarousel from '@/components/admin/RecentActivityCarousel';
 
 // Types
 interface DashboardStats {
@@ -500,7 +500,45 @@ export default function StudioCommandCenterPage() {
         />
       </div>
       <div className="ui-shell admin-dashboard-content py-4 sm:py-5">
-        <RecentActivity />
+        <RecentActivityCarousel
+  items={stats?.activity?.map(item => ({
+    id: item.id,
+    module: item.type,
+    eventType: "created",
+    title: item.title,
+    description: item.description,
+    href: `/admin/${item.type}`,
+    createdAt: item.date,
+    unread: false,
+    pinnedAt: null,
+    reminderAt: null,
+    score: 0,
+    attention: false,
+    actorType: "user",
+    contextualActions: [],
+    groupCount: undefined,
+    groupItems: undefined,
+    thumbnailUrl: undefined,
+    mediaType: undefined,
+  })) || []}
+  loading={loading && !stats}
+  error={!!error}
+  onMutate={async (id, action) => {
+    console.log('Mutate:', id, action);
+  }}
+  onDismissUndo={(id) => {
+    console.log('Undo dismiss:', id);
+  }}
+  undoItem={undefined}
+  onLoadMore={() => {}}
+  hasMore={false}
+  onFilterChange={(filter) => console.log('Filter:', filter)}
+  onModuleFilterChange={(module) => console.log('Module filter:', module)}
+  filters={['all', 'attention', 'pinned']}
+  availableModules={['galleries', 'projects', 'clients', 'quotes', 'invoices', 'payments', 'contracts', 'media', 'portfolio', 'bookings', 'tasks', 'team', 'analytics']}
+  currentFilter="all"
+  currentModuleFilter={null}
+/>
         <div className="mb-6 grid min-w-0 gap-4 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.65fr)] 2xl:gap-6">
           <Panel eyebrow="Priority queue" title="Needs your attention" className="min-w-0 xl:sticky xl:top-20 xl:self-start">
             {attentionLoading && !attention ? <div className="space-y-3" role="status" aria-label="Loading attention queue">{[0, 1, 2].map((item) => <div key={item} className="h-14 animate-pulse rounded-lg border border-border" />)}</div> : attentionError && !attention ? <EmptyState icon={AlertCircle} title="Attention queue unavailable" description={attentionError} action={<Button variant="outline" onClick={() => setAttentionRetry((attempt) => attempt + 1)}>Retry</Button>} /> : <>

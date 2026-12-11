@@ -6,6 +6,7 @@ import { clients, galleries, invoices, payments, projects, quotes } from "@/db/s
 import { withCreatorApi } from "@/lib/api/route-boundaries";
 import { getActivityFeed } from "@/lib/activity/service";
 import { mapDashboardSummary } from "@/lib/dashboard/stats-mapping";
+import { metric } from "@vercel/functions";
 
 function startOfDay(date: Date) {
   const value = new Date(date);
@@ -116,7 +117,7 @@ export async function GET(request: Request) {
       paymentsForPeriod.reduce((totals, payment) => totals.set(payment.currency, (totals.get(payment.currency) ?? 0) + Number(payment.amount ?? 0)), new Map<string, number>()).entries(),
     ).map(([currency, value]) => ({ currency, value }));
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       range,
       period: { start: periodStart.toISOString(), end: periodEnd.toISOString() },
       monthlyPayments: monthlyPaymentRows,
@@ -140,7 +141,13 @@ export async function GET(request: Request) {
       },
       activity,
     });
+
+    // Record dashboard stats latency metric
+    const dashboardLatency = performance.now() - startedAt;
+    metric("dashboard_stats_latency_ms", dashboardLatency, { userId: user.id, range: requestedRange });
+
+    response.headers.set("Server-Timing", `dashboard;dur=${dashboardLatency.toFixed(1)}`);
+    return response;
   });
-  response.headers.set("Server-Timing", `dashboard;dur=${(performance.now() - startedAt).toFixed(1)}`);
   return response;
 }

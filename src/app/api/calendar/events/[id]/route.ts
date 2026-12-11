@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { clients, projects, studioEvents } from "@/db/schema";
 import { withCreatorApi } from "@/lib/api/route-boundaries";
+import { publishActivity } from "@/lib/activity/service";
 
 function parseDate(value: unknown) {
   if (typeof value !== "string" || !value.trim()) return null;
@@ -46,6 +47,29 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       location: body?.location === undefined ? existing.location : (body.location || null),
       updatedAt: new Date(),
     }).where(and(eq(studioEvents.id, id), eq(studioEvents.creatorId, user.id))).returning();
+
+    // Determine event type based on status change
+    let activityEventType = "rescheduled";
+    if (body?.status !== undefined && body?.status !== existing.status) {
+      if (body.status === "cancelled") activityEventType = "cancelled";
+      else if (body.status === "confirmed") activityEventType = "confirmed";
+      else activityEventType = "rescheduled";
+    }
+
+    // Publish activity for booking updated
+    await publishActivity({
+      creatorId: user.id,
+      module: "bookings",
+      eventType: activityEventType,
+      entityType: "studio_event",
+      entityId: event.id,
+      title: activityEventType === "cancelled" ? "Booking cancelled" : activityEventType === "confirmed" ? "Booking confirmed" : "Booking rescheduled",
+      description: event.title,
+      href: `/admin/calendar?event=${event.id}`,
+      idempotencyKey: `${user.id}:bookings:${activityEventType}:${event.id}`,
+      actorType: "user",
+    });
+
     return NextResponse.json(event);
   });
 }
@@ -55,6 +79,21 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
     const { id } = await context.params;
     const [event] = await db.delete(studioEvents).where(and(eq(studioEvents.id, id), eq(studioEvents.creatorId, user.id))).returning();
     if (!event) return NextResponse.json({ error: "Event not found" }, { status: 404 });
+
+    // Publish activity for booking cancelled
+    await publishActivity({
+      creatorId: user.id,
+      module: "bookings",
+      eventType: "cancelled",
+      entityType: "studio_event",
+      entityId: event.id,
+      title: "Booking cancelled",
+      description: event.title,
+      href: `/admin/calendar`,
+      idempotencyKey: `${user.id}:bookings:cancelled:${event.id}`,
+      actorType: "user",
+    });
+
     return NextResponse.json({ deleted: true, id: event.id });
   });
 }

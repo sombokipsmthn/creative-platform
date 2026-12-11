@@ -36,6 +36,8 @@ export interface FeedItem {
   attention: boolean;
   actorType: string;
   contextualActions: Array<{ label: string; action?: string; href?: string }>;
+  thumbnailUrl?: string | null;
+  mediaType?: "image" | "video" | "document" | "analytics" | null;
 }
 
 export interface GroupedFeedItem extends FeedItem {
@@ -137,6 +139,48 @@ export async function getActivityFeed(userId: string, params: URLSearchParams) {
   const items: FeedItem[] = page.map(({ event, state }) => {
     const definition = resolveActivity(event.module, event.eventType);
     const contextualActions = getContextualActions(event.module, event.eventType, event.entityId);
+
+    // Determine thumbnail URL and media type based on module and event type
+    let thumbnailUrl: string | null = null;
+    let mediaType: "image" | "video" | "document" | "analytics" | null = null;
+
+    switch (event.module) {
+      case "galleries":
+        // For galleries, use the cover photo
+        thumbnailUrl = `/api/public/galleries/media?key=galleries/${event.entityId}/cover.jpg`;
+        mediaType = "image";
+        break;
+      case "media":
+        if (event.eventType === "upload_completed" || event.eventType === "processing_completed") {
+          thumbnailUrl = `/api/public/galleries/media?key=galleries/${event.entityId}/thumbnail.jpg`;
+          mediaType = event.eventType === "processing_completed" ? "video" : "image";
+        }
+        break;
+      case "projects":
+        thumbnailUrl = `/api/public/galleries/media?key=projects/${event.entityId}/cover.jpg`;
+        mediaType = "image";
+        break;
+      case "analytics":
+        mediaType = "analytics";
+        break;
+      case "invoices":
+      case "quotes":
+      case "contracts":
+      case "clients":
+      case "payments":
+      case "bookings":
+      case "tasks":
+      case "team":
+      case "portfolio":
+        mediaType = "document";
+        break;
+      case "projects":
+        mediaType = "image";
+        break;
+      default:
+        mediaType = "document";
+    }
+
     return {
       id: event.id,
       module: event.module,
@@ -152,6 +196,8 @@ export async function getActivityFeed(userId: string, params: URLSearchParams) {
       attention: event.attention,
       actorType: event.actorType,
       contextualActions,
+      thumbnailUrl,
+      mediaType,
     };
   });
 
@@ -185,6 +231,8 @@ export async function getActivityFeed(userId: string, params: URLSearchParams) {
           contextualActions,
           groupCount: group.length,
           groupItems: group,
+          thumbnailUrl: first.thumbnailUrl,
+          mediaType: first.mediaType,
         };
       });
 

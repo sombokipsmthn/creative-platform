@@ -20,7 +20,6 @@ vi.mock("@/lib/auth/get-current-user", () => ({ getCurrentUserFromRequest: getCr
 vi.mock("@/lib/portfolio/entitlements", () => ({
   withPortfolioGalleryAllowance: (_creatorId: string, operation: (executor: typeof db) => unknown) => operation(db),
 }));
-
 import { PATCH } from "./route";
 
 function patch(values: Record<string, unknown>) {

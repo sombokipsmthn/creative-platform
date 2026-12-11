@@ -967,6 +967,8 @@ export async function DELETE(
     await Promise.allSettled(objectPaths.map((objectPath) => storage.deleteObject(objectPath)));
 
     await db.delete(galleries).where(and(eq(galleries.id, id), eq(galleries.creatorId, creator.id)));
+    // gallery_themes intentionally has no FK to galleries because it is initialized lazily.
+    await db.execute(sql`DELETE FROM gallery_themes WHERE gallery_id = ${id}`);
 
 
 

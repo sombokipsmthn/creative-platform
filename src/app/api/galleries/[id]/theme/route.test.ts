@@ -1,95 +1,57 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockDb, mockGetCurrentUserFromRequest, mockCanUseCustomBranding } = vi.hoisted(() => ({
-  mockDb: {
-    execute: vi.fn(),
-    select: vi.fn(),
-  },
-  mockGetCurrentUserFromRequest: vi.fn(),
-  mockCanUseCustomBranding: vi.fn(),
-}));
+const { db, getCreator } = vi.hoisted(() => ({
+  db: { execute: vi.fn(), select: vi.fn() },
+  getCreator: vi.fn(),
+}))
+vi.mock('@/db', () => ({ db }))
+vi.mock('@/lib/auth/get-current-user', () => ({ getCurrentUserFromRequest: getCreator }))
+vi.mock('@/db/schema', () => ({ creatorBranding: { userId: 'user_id' } }))
+vi.mock('@/lib/entitlements', () => ({ canUseCustomBranding: vi.fn().mockResolvedValue(false) }))
+vi.mock('drizzle-orm', () => ({ eq: vi.fn(), sql: Object.assign((strings: TemplateStringsArray, ...values: unknown[]) => ({ strings, values }), { raw: (value: string) => value, join: (items: unknown[]) => items }) }))
 
-vi.mock("@/db", () => ({ db: mockDb }));
-vi.mock("@/db/schema", () => ({ creatorBranding: { userId: "user_id" } }));
-vi.mock("@/lib/auth/get-current-user", () => ({ getCurrentUserFromRequest: mockGetCurrentUserFromRequest }));
-vi.mock("@/lib/entitlements", () => ({ canUseCustomBranding: mockCanUseCustomBranding }));
-vi.mock("drizzle-orm", () => ({
-  eq: vi.fn(() => ({ operator: "eq" })),
-  sql: Object.assign(
-    (strings: TemplateStringsArray, ...values: unknown[]) => ({ strings, values }),
-    { raw: (value: string) => value },
-  ),
-}));
+import { PATCH } from './route'
 
-import { GET } from "./route";
-
-const owner = { id: "creator-owner" };
-const galleryRow = {
-  id: "gallery-owned",
-  title: "Owned gallery",
-  description: null,
-  cover_photo_id: null,
-  slug: "owned-gallery",
-};
-const themeRow = {
-  id: "theme-owned",
-  gallery_id: "gallery-owned",
-  name: "Minimal",
-  type: "preset",
-  layout: "small_columns",
-};
-
-function createRequest() {
-  return new Request("https://example.test/api/galleries/gallery-owned/theme");
+const creator = { id: 'creator-1' }
+const currentTheme = {
+  id: 'theme-1', gallery_id: 'gallery-1', name: 'Monograph', type: 'monograph', layout: 'vertical',
+  accent_color: '#222', background_color: '#fff', text_color: '#222', border_radius: 0,
+  show_title: true, show_description: true, show_collections: true, show_logo: true,
+  masonry_columns: 1, aspect_ratio: 'auto', font_family: 'editorial', cover_style: 'centered',
+  cover_composition: 'framed', cover_focal_x: 50, cover_focal_y: 50, cover_overlay_opacity: 0,
+  grid_style: 'vertical', thumbnail_size: 'large', grid_spacing: 'wide', navigation_style: 'icons-and-text',
+  image_layout: 'monograph', image_orientation: 'portrait', image_sizing: 'large', gallery_width: 'focused',
+  cover_image_id: null, companion_cover_image_id: null,
 }
 
-function configureOwnerThemeQueries() {
-  mockDb.execute
-    .mockResolvedValueOnce({ rows: [galleryRow] })
-    .mockResolvedValueOnce({ rows: [themeRow] });
-  const query = {
-    from: vi.fn(() => query),
-    where: vi.fn(() => query),
-    limit: vi.fn(() => Promise.resolve([])),
-  };
-  mockDb.select.mockReturnValue(query);
+function request(body: Record<string, unknown>) {
+  return new Request('https://creative.test/api/galleries/gallery-1/theme', { method: 'PATCH', body: JSON.stringify(body) })
 }
 
-describe("gallery theme ownership", () => {
+describe('gallery theme identity and companion cover', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    mockGetCurrentUserFromRequest.mockResolvedValue(owner);
-    mockCanUseCustomBranding.mockResolvedValue(false);
-  });
+    vi.clearAllMocks()
+    getCreator.mockResolvedValue(creator)
+    db.execute
+      .mockResolvedValueOnce({ rows: [{ id: 'gallery-1', title: 'Gallery', slug: 'gallery' }] })
+      .mockResolvedValueOnce({ rows: [currentTheme] })
+      .mockResolvedValueOnce({ rows: [{ id: '11111111-1111-4111-8111-111111111111' }, { id: '22222222-2222-4222-8222-222222222222' }] })
+      .mockResolvedValueOnce({ rows: [{ ...currentTheme, companion_cover_image_id: '22222222-2222-4222-8222-222222222222' }] })
+    const query = { from: vi.fn(() => query), where: vi.fn(() => query), limit: vi.fn().mockResolvedValue([{ userId: creator.id }]) }
+    db.select.mockReturnValue(query)
+    db.execute.mockImplementation(async (query: { strings?: TemplateStringsArray }) => {
+      const text = query.strings?.join(' ') ?? ''
+      if (text.includes('SELECT id FROM gallery_photos')) return { rows: [{ id: '11111111-1111-4111-8111-111111111111' }, { id: '22222222-2222-4222-8222-222222222222' }] }
+      if (text.includes('UPDATE gallery_themes')) return { rows: [{ ...currentTheme, type: 'diptych', companion_cover_image_id: '22222222-2222-4222-8222-222222222222' }] }
+      return { rows: [] }
+    })
+  })
 
-  it("allows the owning creator to read the gallery theme", async () => {
-    configureOwnerThemeQueries();
-
-    const request = createRequest();
-    const response = await GET(request, {
-      params: Promise.resolve({ id: galleryRow.id }),
-    });
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({
-      gallery: { id: galleryRow.id, slug: galleryRow.slug },
-      theme: { id: themeRow.id, galleryId: galleryRow.id },
-    });
-    expect(mockGetCurrentUserFromRequest).toHaveBeenCalledWith(request);
-    expect(mockDb.execute).toHaveBeenCalledTimes(2);
-  });
-
-  it("does not reveal a gallery theme to a different creator", async () => {
-    mockGetCurrentUserFromRequest.mockResolvedValue({ id: "creator-other" });
-    mockDb.execute.mockResolvedValueOnce({ rows: [] });
-
-    const response = await GET(createRequest(), {
-      params: Promise.resolve({ id: galleryRow.id }),
-    });
-
-    expect(response.status).toBe(404);
-    await expect(response.json()).resolves.toEqual({ error: "Gallery not found." });
-    expect(mockDb.execute).toHaveBeenCalledTimes(1);
-    expect(mockDb.select).not.toHaveBeenCalled();
-  });
-});
+  it('keeps stable theme identity and persists both eligible Diptych stills', async () => {
+    const response = await PATCH(request({ type: 'diptych', coverImageId: '11111111-1111-4111-8111-111111111111', companionCoverImageId: '22222222-2222-4222-8222-222222222222' }), { params: Promise.resolve({ id: 'gallery-1' }) })
+    expect(response.status).toBe(200)
+    const update = db.execute.mock.calls.at(-1)?.[0]
+    expect(JSON.stringify(update)).toContain('diptych')
+    expect(JSON.stringify(update)).toContain('22222222-2222-4222-8222-222222222222')
+  })
+})

@@ -32,7 +32,8 @@ export function trackPortfolioEvent(event: PortfolioEvent) {
 /**
  * Track portfolio page view
  */
-export function trackPortfolioView(handle: string, isCustomDomain: boolean = false) {
+export async function trackPortfolioView(handle: string, isCustomDomain: boolean = false) {
+  // Track via Vercel Analytics
   trackPortfolioEvent({
     name: 'view',
     attributes: {
@@ -40,6 +41,20 @@ export function trackPortfolioView(handle: string, isCustomDomain: boolean = fal
       customDomain: isCustomDomain,
     },
   })
+
+  // Also track via our backend for unified activity feed
+  try {
+    const userId = (window as any).__CREATOR_ID__;
+    if (userId) {
+      await fetch('/api/portfolio/track-view', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handle, isCustomDomain, userId }),
+      });
+    }
+  } catch (error) {
+    console.debug('Portfolio view tracking error:', error);
+  }
 }
 
 /**

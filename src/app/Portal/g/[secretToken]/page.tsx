@@ -93,6 +93,7 @@ export default function ClientGalleryPage({ params, searchParams }: GalleryPageP
   const { theme } = useDesignSystem()
 
   const [loading, setLoading] = useState(true)
+  const [clientContentReady, setClientContentReady] = useState(false)
   const [verified, setVerified] = useState(false)
   const [pinError, setPinError] = useState(false)
   const [pin, setPin] = useState('')
@@ -239,6 +240,7 @@ export default function ClientGalleryPage({ params, searchParams }: GalleryPageP
         }
 
         // Auto-verify if no PIN is required
+        setClientContentReady(Boolean(gal.id && Array.isArray(data.photos)))
         setVerified(!data.requiresPin)
       } catch (error) {
         console.error('Failed to load gallery:', error)
@@ -253,21 +255,50 @@ export default function ClientGalleryPage({ params, searchParams }: GalleryPageP
 
   const handleVerifyPin = async (e: React.FormEvent) => {
     e.preventDefault()
+    setPinError(false)
     try {
       const response = await fetch(`/api/public/galleries/${encodeURIComponent(token)}/access`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin: pin.trim() }),
       })
-
       if (!response.ok) {
         setPinError(true)
         return
       }
-
+      const galleryResponse = await fetch(`/api/public/galleries/${encodeURIComponent(token)}`, { cache: 'no-store' })
+      const data = await galleryResponse.json().catch(() => null)
+      if (!galleryResponse.ok || !data?.gallery || data.requiresPin) {
+        throw new Error(data?.error || 'PIN accepted, but gallery content did not load.')
+      }
+      const gal = data.gallery as Record<string, unknown>
+      setGalleryId(String(gal.id))
+      setTitle(String(gal.title || 'Gallery'))
+      setDescription(typeof gal.description === 'string' ? gal.description : undefined)
+      setAllowDownloads(gal.allowDownloads !== false)
+      setAllowFavorites(gal.allowFavorites !== false)
+      setAllowSelections(gal.allowSelections !== false)
+      setAllowComments(Boolean(data.allowComments ?? true))
+      const savedTheme = data.theme as (SavedTheme & { branding?: typeof import('@/db/schema').creatorBranding.$inferSelect }) | null
+      if (savedTheme) {
+        setThemePreset({ ...savedTheme, ...savedTheme.branding } as GalleryViewerProps['themePreset'])
+        const labels: Record<string, GalleryThemeId> = { Minimal: 'minimal', Editorial: 'editorial', Cinematic: 'cinematic', Mosaic: 'mosaic', Story: 'story', 'Monograph': 'monograph', 'Contact Sheet': 'contact', Diptych: 'diptych', 'Screening Room': 'screening' }
+        const name = savedTheme.name
+        setThemeId(isValidThemeId(savedTheme.type) ? savedTheme.type : labels[name] ?? 'minimal')
+      }
+      setPhotos((data.photos ?? []).map((photo: RawPhoto & Record<string, unknown>) => ({
+        id: String(photo.id), filename: String(photo.filename ?? 'Media'),
+        displayUrl: String(photo.displayUrl ?? photo.display_url ?? ''), thumbnailUrl: String(photo.thumbnailUrl ?? photo.thumbnail_url ?? ''),
+        mimeType: (photo.mimeType ?? photo.mime_type ?? null) as string | null, width: Number(photo.width) || undefined,
+        height: Number(photo.height) || undefined, sortOrder: Number(photo.sortOrder ?? photo.sort_order ?? 0),
+        collectionId: typeof photo.collectionId === 'string' ? photo.collectionId : photo.collection_id ?? null,
+        isHidden: Boolean(photo.isHidden ?? photo.is_hidden), isFavorite: Boolean(photo.isFavorite ?? photo.is_favorite),
+        isSelected: Boolean(photo.isSelected ?? photo.is_selected), downloadCount: 0,
+      })))
+      setCollections((data.collections ?? []).map((collection: RawCollection) => ({ id: collection.id, title: collection.title, description: collection.description ?? undefined, photos: [] })))
+      setClientContentReady(Boolean(gal.id && Array.isArray(data.photos) && data.theme))
       setVerified(true)
-      setPinError(false)
-      window.location.reload()
+      setLoading(false)
     } catch (error) {
       console.error('Failed to verify gallery PIN:', error)
       setPinError(true)
@@ -314,7 +345,7 @@ export default function ClientGalleryPage({ params, searchParams }: GalleryPageP
   }
 
   // Loading state
-  if (loading) {
+  if (loading || (verified && !isOwnerPreview && !clientContentReady)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#09090b]">
         <p className="text-xs font-sans uppercase tracking-widest text-slate-500">

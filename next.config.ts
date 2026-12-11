@@ -11,6 +11,13 @@ const nextConfig: NextConfig = {
 
   turbopack: {},
 
+  // Native media executables must be loaded from their installed runtime paths,
+  // not rewritten into a Next development vendor-chunk placeholder.
+  serverExternalPackages: ['ffmpeg-static', 'fluent-ffmpeg'],
+  outputFileTracingIncludes: {
+    '/api/galleries/upload': ['./node_modules/ffmpeg-static/ffmpeg'],
+  },
+
   // Disable trailing slash redirects to prevent 308 loops
   trailingSlash: false,
 

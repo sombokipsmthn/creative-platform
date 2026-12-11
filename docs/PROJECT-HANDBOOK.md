@@ -112,7 +112,7 @@ Storage is behind the existing application abstraction where present. Preserve o
 
 ### Gallery presentation and access
 
-Gallery designers can choose stable Monograph, Contact Sheet, Diptych, and Screening Room layouts alongside earlier themes. The second Diptych cover is optional and stored by migration `0012_gallery_theme_companion_cover`. Apply it to the intended environment before releasing the gallery theme changes.
+Gallery designers can choose stable Monograph, Contact Sheet, Diptych, and Screening Room layouts alongside earlier themes. The second Diptych cover is optional and stored by migration `0012_gallery_theme_companion_cover`. Apply it to the intended environment before releasing the gallery theme changes. Gallery video processing uses `ffmpeg-static` as a server external and includes its executable in upload-route output tracing. Metadata probing runs the packaged FFmpeg binary because `ffmpeg-static` does not include `ffprobe`. Shared studio branding persists through `/api/creator/branding`, separately from per-gallery theme settings, and keeps the server-side `custom_branding` entitlement check. Local synthetic MP4 processing, output tracing, upload, and server download permissions have been tested; client-player playback and actual iPhone Safari still need direct verification.
 
 Preview as client uses an authenticated owner-only endpoint. Public portfolio galleries use the same curated media rules as the portfolio listing. A gallery must be eligible for the portfolio, and each set and item must meet its selection and visibility rules.
 

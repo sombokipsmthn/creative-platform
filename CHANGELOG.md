@@ -1,5 +1,12 @@
 # Changelog
 
+## Gallery video and branding follow-up — 2026-12-08
+
+- Externalized `ffmpeg-static` and `fluent-ffmpeg` from Next server bundling and traced the FFmpeg executable into the upload route. Metadata probing uses packaged FFmpeg because `ffmpeg-static` does not ship `ffprobe`.
+- Split shared studio branding into entitlement-protected `/api/creator/branding` save/discard controls, separate from per-gallery design.
+- Migration 0012 is applied and verified on the authorized current Neon target. Local-storage synthetic MP4 upload/processing, poster retrieval, allowed download, denied-download enforcement, Diptych cover persistence, and existing gallery reads passed. PIN client data hydrates in place, but headless client playback did not reach a confirmed playing state. The local demo lacks the existing custom-branding entitlement, so shared branding writes correctly return 403; cross-gallery save/reload was not tested. iPhone Safari was not tested. Two task fixtures were removed; earlier unrelated smoke fixtures remain.
+- Design-system checks and 10 focused tests pass; scoped lint has no code errors. Full typecheck is blocked by unrelated syntax errors in `src/components/admin/RecentActivityCarousel.tsx`.
+
 ## Gallery workspace — 2026-12-08
 
 - Added a compact upload queue with set destinations, progress, and retry while the workspace stays usable.

@@ -1,6 +1,6 @@
 import React from 'react';
-import Image from 'next/image';
 import VideoPlayer from './VideoPlayer';
+import { MediaImage } from './MediaImage';
 
 interface MediaCardProps {
   src: string;
@@ -19,16 +19,7 @@ const MediaCard: React.FC<MediaCardProps> = ({ src, type, alt, caption, href, cl
       {isVideo ? (
         <VideoPlayer src={src} className="w-full h-auto rounded-lg shadow-lg" />
       ) : (
-        <div className="ui-card-image-cover relative">
-          <Image
-            src={src}
-            alt={alt ?? ''}
-            fill
-            className="object-cover"
-            loading="lazy"
-            sizes="(max-width: 768px) 100vw, 50vw"
-          />
-        </div>
+        <MediaImage src={src} alt={alt} />
       )}
       {caption && (
         <div className="ui-card-media-content mt-2">

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { getGalleryTheme, type GalleryThemeId, type GalleryThemePreset } from '@/lib/gallery/themes';
+import { getGalleryTheme, isComposedGalleryTheme, type GalleryThemeId, type GalleryThemePreset } from '@/lib/gallery/themes';
 import { GalleryViewerMinimal } from './minimal';
 import { GalleryViewerEditorial } from './editorial';
 import { GalleryViewerCinematic } from './cinematic';
@@ -10,6 +10,7 @@ import { GalleryViewerStory } from './story';
 import { GalleryViewerSmallColumns } from './small-columns';
 import { GalleryViewerSmallRows } from './small-rows';
 import { GalleryViewerLargeRows } from './large-rows';
+import { GalleryViewerComposed } from './composed';
 
 export interface GalleryPhoto {
   id: string;
@@ -21,6 +22,7 @@ export interface GalleryPhoto {
   height?: number;
   captureDate?: string;
   sortOrder: number;
+  collectionId?: string | null;
   isHidden: boolean;
   isFavorite: boolean;
   isSelected: boolean;
@@ -41,12 +43,14 @@ export interface GalleryViewerProps {
   themeId: GalleryThemeId;
   /** Unsaved theme settings supplied by the design editor for instant preview. */
   themePreset?: Partial<GalleryThemePreset> & {
+    themeLayout?: GalleryThemeId;
     imageLayout?: string;
     imageOrientation?: string;
     imageSizing?: string;
     galleryWidth?: string;
     coverComposition?: string;
     coverImageId?: string | null;
+    companionCoverImageId?: string | null;
     studioName?: string | null;
     logoUrl?: string | null;
     logoLightUrl?: string | null;
@@ -66,7 +70,7 @@ export interface GalleryViewerProps {
   isClient?: boolean; // true if viewing as client (readonly), false if creator (editable)
   onPhotoSelect?: (photoId: string) => void;
   onPhotoFavorite?: (photoId: string, isFavorite: boolean) => void;
-  onPhotoComment?: (photoId: string, comment: string) => void;
+  onPhotoComment?: (photoId: string, comment: string) => void | Promise<void>;
   onPhotoDownload?: (photoId: string, presetId?: string) => void;
 }
 
@@ -103,6 +107,16 @@ export function GalleryViewer({
   const theme = themePreset ? { ...baseTheme, preset: { ...baseTheme.preset, ...themePreset } } : baseTheme;
 
   const imageLayout = (themePreset as any)?.imageLayout || theme.preset.layout;
+
+  if (isComposedGalleryTheme(theme.id)) {
+    return <GalleryViewerComposed
+      id={id} title={title} description={description} theme={theme}
+      themePreset={themePreset} photos={photos} collections={collections}
+      allowDownloads={allowDownloads} allowFavorites={allowFavorites} allowSelections={allowSelections}
+      allowComments={allowComments} isClient={isClient} onPhotoSelect={onPhotoSelect}
+      onPhotoFavorite={onPhotoFavorite} onPhotoComment={onPhotoComment} onPhotoDownload={onPhotoDownload}
+    />;
+  }
 
   const commonProps = {
     id,

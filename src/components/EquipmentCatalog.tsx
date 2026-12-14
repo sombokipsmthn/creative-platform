@@ -177,7 +177,7 @@ export default function EquipmentCatalog({
       <div
         role="tablist"
         aria-label="Equipment categories"
-        className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+        className="equipment-category-tabs -mx-1 flex gap-2 overflow-x-auto px-1"
       >
         {categories.map((category) => {
           const selected = activeCategory === category;
@@ -188,11 +188,7 @@ export default function EquipmentCatalog({
               role="tab"
               aria-selected={selected}
               onClick={() => setActiveCategory(category)}
-              className={`shrink-0 rounded-full px-4 py-2 text-xs font-sans uppercase tracking-widest transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                selected
-                  ? "bg-primary text-white"
-                  : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
-              }`}
+              className={`equipment-category-tab shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected ? "is-active" : ""}`}
             >
               {displayCategory(category)}
             </button>

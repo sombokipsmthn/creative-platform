@@ -15,6 +15,7 @@ export function GalleryMedia({
   priority = false,
   unoptimized = false,
   style,
+  loading,
 }: {
   src?: string | null;
   poster?: string | null;
@@ -28,6 +29,7 @@ export function GalleryMedia({
   priority?: boolean;
   unoptimized?: boolean;
   style?: React.CSSProperties;
+  loading?: 'eager' | 'lazy';
 }) {
   // Media records can be incomplete while uploads/thumbnails are processing.
   // Never pass an empty, missing, or non-string URL to the browser or Next Image.
@@ -67,7 +69,9 @@ export function GalleryMedia({
         src={mediaSrc}
         poster={posterSrc || undefined}
         controls
-        preload="metadata"
+        playsInline
+        preload="none"
+        onClick={(event) => event.stopPropagation()}
         aria-label={alt}
         width={width}
         height={height}
@@ -90,7 +94,7 @@ export function GalleryMedia({
   // Next Image optimization fetches protected gallery URLs on the server,
   // where the visitor's Better Auth/gallery session cookies are not forwarded.
   // Load same-origin gallery media directly in the browser so its cookies are sent.
-  const isProtectedGalleryMedia = mediaSrc.startsWith('/api/public/galleries/media?');
+  const isProtectedGalleryMedia = mediaSrc.startsWith('/api/public/galleries/media?') || /^\/api\/galleries\/[^/]+\/preview\/media\?/.test(mediaSrc);
 
   return (
     <Image
@@ -103,6 +107,7 @@ export function GalleryMedia({
       sizes={sizes}
       priority={priority}
       unoptimized={unoptimized || isProtectedGalleryMedia}
+      loading={priority ? undefined : loading}
       style={style}
     />
   );

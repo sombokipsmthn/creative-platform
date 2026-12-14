@@ -4,20 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowSquareOut as ExternalLink,
   CheckCircle,
-  Copy,
   Eye,
+  Copy,
+  CaretDown,
+  CaretUp,
   Images,
-  LinkSimple,
   CircleNotch as Loader2,
   FloppyDisk as Save,
   Link as LinkIcon,
-  Monitor as PreviewIcon,
-  Palette,
-  SquaresFour,
-  Globe,
-  Sparkle as Sparkles,
-  Check,
-  Image as ImageIcon,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AdminPageHeader } from "@/components/ui/AdminPageHeader";
 import { PortfolioRenderer, type PortfolioData } from "@/components/portfolio-renderer";
 import StatusBadge from "@/components/admin/StatusBadge";
-import { WorkspaceIllustration } from "@/components/ui/WorkspaceIllustration";
+import { shareUrl } from "@/lib/share-url";
 
 type PortfolioProject = PortfolioData["projects"][number] & { visibility: string };
 type GallerySelection = {
@@ -33,12 +27,22 @@ type GallerySelection = {
   title: string;
   category: string | null;
   mediaCount: number;
+  status: string;
 };
 type ApiData = Omit<PortfolioData, "projects"> & {
   projects: PortfolioProject[];
   gallerySelections: GallerySelection[];
   galleryPreviewProjects: PortfolioData["projects"];
   hasPublishedContent: boolean;
+  usage: {
+    published: number;
+    publishedGalleryLimit: number | null;
+    isPremium: boolean;
+    authorizedDevelopmentAccess: boolean;
+    commercialAccess: boolean;
+    premiumFeaturesAvailable: boolean;
+    features: Record<string, boolean>;
+  };
 };
 
 const steps = [
@@ -102,6 +106,8 @@ export default function PortfolioAdminPage() {
   const [layout, setLayout] = useState("editorial");
   const [published, setPublished] = useState(false);
   const [message, setMessage] = useState("");
+  const [statusFilter, setStatusFilter] = useState<'all' | 'included' | 'excluded'>('all');
+  const [draggingProjectId, setDraggingProjectId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -128,12 +134,22 @@ export default function PortfolioAdminPage() {
     void loadPortfolio();
   }, []);
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("preview") === "true") setPreview(true);
+  }, []);
+
   const eligibleProjects = useMemo(
     () => (data?.projects ?? []).filter((project) => project.visibility === "public" && !project.id.startsWith("gallery-")),
     [data],
   );
+  const curatedGalleries = data?.gallerySelections.filter((gallery) => gallery.mediaCount > 0) ?? [];
+  const visibleGalleries = useMemo(
+    () => (data?.gallerySelections ?? []).filter((gallery) => statusFilter === 'all' || (statusFilter === 'included' ? gallery.mediaCount > 0 : gallery.mediaCount === 0)),
+    [data, statusFilter],
+  );
+
   const selectedProjects = useMemo(
-    () => eligibleProjects.filter((project) => selected.includes(project.id)),
+    () => selected.map((id) => eligibleProjects.find((project) => project.id === id)).filter((project): project is PortfolioProject => Boolean(project)),
     [eligibleProjects, selected],
   );
   const selectedMediaCount = useMemo(
@@ -141,6 +157,19 @@ export default function PortfolioAdminPage() {
     [selectedProjects],
   );
   const galleryMediaCount = data?.gallerySelections.reduce((total, gallery) => total + gallery.mediaCount, 0) ?? 0;
+
+  function moveSelectedProjectBefore(draggedId: string, targetId: string) {
+    if (draggedId === targetId) return;
+    setSelected((current) => {
+      const from = current.indexOf(draggedId);
+      const to = current.indexOf(targetId);
+      if (from < 0 || to < 0) return current;
+      const next = [...current];
+      next.splice(from, 1);
+      next.splice(to, 0, draggedId);
+      return next;
+    });
+  }
 
   async function save(nextPublished = published) {
     if (saving) return;
@@ -152,8 +181,14 @@ export default function PortfolioAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ headline, contactEmail, layout, selectedProjectIds: selected, isPublished: nextPublished }),
       });
-      const body = await response.json().catch(() => ({})) as { error?: string };
-      if (!response.ok) throw new Error(body.error || "Could not save portfolio.");
+      const body = await response.json().catch(() => ({})) as { error?: string; limit?: number; published?: number };
+      if (!response.ok) {
+        if (body.limit !== undefined && body.published !== undefined) {
+          await loadPortfolio();
+          throw new Error(body.error || `Publishing limit reached: ${body.published} of ${body.limit} galleries. Unpublish an existing gallery, or explore Portfolio Pro coming soon.`);
+        }
+        throw new Error(body.error || "Could not save portfolio.");
+      }
       setPublished(nextPublished);
       setMessage(nextPublished ? "Portfolio published." : "Portfolio saved as draft.");
       await loadPortfolio();
@@ -166,22 +201,26 @@ export default function PortfolioAdminPage() {
 
   async function copyPublicUrl() {
     if (!data?.user.handle) return;
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}/p/${data.user.handle}`);
-      setMessage("Public portfolio URL copied.");
-    } catch {
-      setMessage("Could not copy the public URL. Open the published portfolio link instead.");
-    }
+    const url = `${window.location.origin}/p/${data.user.handle}`;
+    const result = await shareUrl({ url, title: `${data.user.name || 'Creative'} portfolio`, text: 'View my public portfolio' });
+    setMessage(result === 'shared' ? 'Share sheet opened.' : result === 'copied' ? 'Public portfolio URL copied.' : 'Sharing unavailable. Open the published portfolio link instead.');
   }
 
-  async function copyPreviewUrl() {
-    if (!data?.user.handle) return;
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}/admin/portfolio?preview=true`);
-      setMessage("Preview URL copied. Share this link for draft portfolio preview.");
-    } catch {
-      setMessage("Could not copy preview URL.");
-    }
+  const [previewMode, setPreviewMode] = useState<'full' | 'gallery'>('full');
+
+  function toggleProject(id: string) {
+    setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  }
+
+  function moveSelectedProject(id: string, direction: -1 | 1) {
+    setSelected((current) => {
+      const index = current.indexOf(id);
+      const nextIndex = index + direction;
+      if (index < 0 || nextIndex < 0 || nextIndex >= current.length) return current;
+      const next = [...current];
+      [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
+      return next;
+    });
   }
 
   function toggleProject(id: string) {
@@ -212,8 +251,15 @@ export default function PortfolioAdminPage() {
 
   const previewData: PortfolioData = {
     ...data,
-    portfolio: { ...data.portfolio, headline, contactEmail, layout, selectedProjectIds: selected, isPublished: published },
-    projects: [...data.galleryPreviewProjects, ...selectedProjects],
+    portfolio: {
+      ...data.portfolio,
+      headline,
+      contactEmail,
+      layout,
+      selectedProjectIds: selected,
+      isPublished: published,
+    },
+    projects: [...selectedProjects, ...data.galleryPreviewProjects],
   };
   const galleryPreviewData: PortfolioData = {
     ...data,
@@ -231,9 +277,25 @@ export default function PortfolioAdminPage() {
             breadcrumb={{ label: "Portfolio editor", href: "/admin/portfolio" }}
             primaryAction={
               <>
-                <Button variant={previewMode === "gallery" ? "primary" : "outline"} size="sm" onClick={() => setPreviewMode("gallery")}><Images className="h-4 w-4" />Gallery only</Button>
-                <Button variant={previewMode === "full" ? "primary" : "outline"} size="sm" onClick={() => setPreviewMode("full")}><LinkIcon className="h-4 w-4" />Full portfolio</Button>
-                <Button variant="outline" size="sm" onClick={() => setPreview(false)}>Back to editor</Button>
+                <Button
+                  type="button"
+                  variant={previewMode === 'gallery' ? 'primary' : 'outline'}
+                  size="sm"
+                  onClick={() => setPreviewMode('gallery')}
+                >
+                  <Images className="h-4 w-4" aria-hidden="true" /> Gallery only
+                </Button>
+                <Button
+                  type="button"
+                  variant={previewMode === 'full' ? 'primary' : 'outline'}
+                  size="sm"
+                  onClick={() => setPreviewMode('full')}
+                >
+                  <LinkIcon className="h-4 w-4" aria-hidden="true" /> Full portfolio
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => setPreview(false)}>
+                  Back to editor
+                </Button>
               </>
             }
           />
@@ -250,63 +312,126 @@ export default function PortfolioAdminPage() {
       <div className="mx-auto w-full max-w-[1500px] space-y-7">
         <AdminPageHeader
           title="Your portfolio"
-          description="Turn your strongest client work into a considered public presence."
+          description="Curate public-safe gallery media and published projects, preview privately, then publish or unpublish explicitly."
           breadcrumb={{ label: "Dashboard", href: "/admin" }}
-          primaryAction={<StatusBadge status={published ? "published" : "unpublished"} />}
+          primaryAction={
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={published ? "published" : "unpublished"} />
+              {published ? (
+                <Button type="button" variant="outline" disabled={saving} onClick={() => void save(false)}>Unpublish portfolio</Button>
+              ) : (
+                <Button type="button" variant="primary" disabled={saving || !data.hasPublishedContent} onClick={() => void save(true)}>Publish portfolio</Button>
+              )}
+            </div>
+          }
         />
 
-        <section className="grid gap-5 overflow-hidden rounded-3xl border bg-card p-4 shadow-sm sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.82fr)] lg:items-center lg:p-8">
-          <div className="relative z-10 min-w-0 py-2">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">
-              <Sparkles className="h-3.5 w-3.5" /> Your work, thoughtfully presented
+        {!data.usage.premiumFeaturesAvailable && (
+          <div className="rounded-xl border bg-muted/30 p-4 text-sm text-muted-foreground" role="status">
+            <span className="font-medium text-foreground">Core portfolio editing is available.</span> Premium presentation capabilities are coming soon; current server-side publishing eligibility and limits still apply.
+          </div>
+        )}
+
+        <section className="rounded-xl border bg-muted/30 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <Images className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+              <div className="min-w-0 flex-1">
+              <h2 className="text-sm font-semibold">Gallery curation and client delivery are separate</h2>
+              <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+                Only explicitly eligible media from published, public-safe galleries can appear here. PIN-protected, expired, hidden, or client-restricted media stays private. Adjust gallery inclusion and photo order in the gallery workspace.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <span className="text-sm font-medium">{curatedGalleries.length} curated {curatedGalleries.length === 1 ? "gallery" : "galleries"}</span>
+                <span className="text-muted-foreground">·</span>
+                <span className="text-sm font-medium">{data.gallerySelections.reduce((total, gallery) => total + gallery.mediaCount, 0)} selected media items</span>
+                <Button type="button" size="sm" variant="outline" onClick={() => { window.location.href = "/admin/galleries"; }}>
+                  Manage galleries <ExternalLink className="h-4 w-4" />
+                </Button>
+              </div>
+              </div>
             </div>
-            <h2 className="max-w-2xl text-3xl font-semibold leading-[1.08] tracking-[-0.045em] sm:text-4xl">A portfolio that feels like your creative practice.</h2>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">Bring your best projects together, choose a visual rhythm, then publish a space clients can explore.</p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              <Button type="button" onClick={() => document.getElementById("portfolio-content")?.scrollIntoView({ behavior: "smooth" })}><Images className="h-4 w-4" />Choose work</Button>
-              <Button type="button" variant="outline" onClick={() => setPreview(true)}><Eye className="h-4 w-4" />Preview portfolio</Button>
-            </div>
-            <div className="mt-7 flex flex-wrap gap-x-6 gap-y-3 border-t pt-5">
-              <div><p className="text-2xl font-semibold tabular-nums">{data.gallerySelections.length + selectedProjects.length}</p><p className="mt-0.5 text-xs text-muted-foreground">Curated collections & projects</p></div>
-              <div><p className="text-2xl font-semibold tabular-nums">{galleryMediaCount + selectedMediaCount}</p><p className="mt-0.5 text-xs text-muted-foreground">Selected media items</p></div>
-              <div><p className="text-2xl font-semibold tabular-nums">{published ? "Live" : "Draft"}</p><p className="mt-0.5 text-xs text-muted-foreground">Publishing status</p></div>
+            <div className="shrink-0 rounded-lg border bg-background px-3 py-2 text-sm" aria-label="Published portfolio gallery usage">
+              <span className="font-semibold">{data.usage.published}</span>
+              <span className="text-muted-foreground"> / {data.usage.publishedGalleryLimit ?? "Unlimited"} published galleries</span>
+              {!data.usage.isPremium && data.usage.published >= (data.usage.publishedGalleryLimit ?? 0) && (
+                <div className="mt-1 max-w-xs text-xs text-muted-foreground">
+                  <p>Free publishing limit reached. Unpublish an existing gallery to make room. Portfolio Pro is coming soon.</p>
+                  {curatedGalleries.length > 0 && <a className="mt-1 inline-block font-medium text-primary underline underline-offset-4" href={`/admin/galleries/${curatedGalleries[0].id}`}>Manage a published gallery</a>}
+                </div>
+              )}
             </div>
           </div>
           <WorkspaceIllustration variant="portfolio" className="min-h-[220px] lg:min-h-[260px]" label="Abstract preview of a visual portfolio layout" />
         </section>
 
-        <nav aria-label="Portfolio workflow" className="grid grid-cols-3 overflow-hidden rounded-2xl border bg-card">
-          {steps.map((step, index) => {
-            const Icon = step.icon;
-            return (
-              <a key={step.label} href={index === 0 ? "#portfolio-content" : index === 1 ? "#portfolio-design" : "#portfolio-publish"} className="group flex min-w-0 items-center gap-2 border-r last:border-r-0 px-3 py-3 transition hover:bg-muted/50 sm:gap-3 sm:px-5 sm:py-4">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="h-4.5 w-4.5" /></span>
-                <span className="min-w-0"><span className="block text-xs font-semibold sm:text-sm">{step.label}</span><span className="hidden text-xs text-muted-foreground sm:block">{step.detail}</span></span>
-              </a>
-            );
-          })}
-        </nav>
-
-        <section id="portfolio-content" className="scroll-mt-6 space-y-5">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">01 · Content</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">Build your collection</h2><p className="mt-1 text-sm text-muted-foreground">Your portfolio is curated from published galleries and projects.</p></div>
-            <Button type="button" variant="outline" onClick={() => { window.location.href = "/admin/galleries"; }}>Manage galleries <ExternalLink className="h-4 w-4" /></Button>
+        <section className="rounded-xl border bg-card text-card-foreground shadow-sm">
+          <div className="border-b px-5 py-4 sm:px-7">
+            <h2 className="text-xl font-semibold tracking-tight">Profile and presentation</h2>
+            <p className="mt-1 text-sm text-muted-foreground">These details appear on your public creator portfolio.</p>
           </div>
+          <div className="grid min-w-0 gap-5 p-5 sm:grid-cols-2 sm:p-7">
+            <label className="min-w-0 space-y-1.5">
+              <span className="text-sm font-medium leading-none">Portfolio headline</span>
+              <Input value={headline} onChange={(event) => setHeadline(event.target.value)} placeholder="A short statement about your practice" />
+            </label>
+            <label className="min-w-0 space-y-1.5">
+              <span className="text-sm font-medium leading-none">Public contact email</span>
+              <Input type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} placeholder={data.user.email} />
+            </label>
+            <label className="min-w-0 space-y-1.5 sm:col-span-2">
+              <span className="text-sm font-medium leading-none">Portfolio layout</span>
+              <Select value={layout} onValueChange={setLayout}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="editorial">Editorial — large images and project stories</SelectItem>
+                  <SelectItem value="grid">Grid — compact visual overview</SelectItem>
+                  <SelectItem value="mosaic">Mosaic — varied image-led composition</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+          </div>
+        </section>
 
-          <section className="rounded-2xl border bg-card p-4 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Images className="h-5 w-5" /></span><div><h3 className="font-semibold">Curated galleries</h3><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Gallery selections are managed in the gallery workspace and flow through to your public portfolio automatically.</p></div></div>
-              <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{data.gallerySelections.length} included</span>
+        <section className="overflow-hidden rounded-xl border bg-card text-card-foreground" aria-labelledby="curated-galleries-title">
+          <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="min-w-0">
+              <h2 id="curated-galleries-title" className="text-xl font-semibold tracking-tight">Gallery selection</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Review which galleries are ready and what is keeping a selection from appearing.</p>
             </div>
-            {data.gallerySelections.length ? (
-              <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {data.gallerySelections.map((gallery, index) => (
-                  <a key={gallery.id} href={`/admin/galleries/${gallery.id}`} className="group flex min-w-0 items-center gap-3 rounded-xl border p-3 transition hover:border-primary/40 hover:bg-muted/30">
-                    <span className={`relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg ${index % 3 === 0 ? "bg-primary/15 text-primary" : index % 3 === 1 ? "bg-muted text-foreground/60" : "bg-foreground/5 text-foreground/60"}`}><Images className="h-6 w-6" /><span className="absolute bottom-1 right-1 h-2 w-2 rounded-full bg-primary ring-2 ring-card" /></span>
-                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{gallery.title}</span><span className="mt-1 block text-xs text-muted-foreground">{gallery.category || "Gallery"} · {gallery.mediaCount} selected {gallery.mediaCount === 1 ? "item" : "items"}</span><span className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-primary">Edit curation <LinkSimple className="h-3 w-3" /></span></span>
-                    <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:text-primary" />
-                  </a>
-                ))}
+            <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-muted-foreground sm:w-52">
+              <span>Filter gallery selection</span>
+              <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
+                <SelectTrigger aria-label="Filter gallery selection" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All galleries</SelectItem>
+                  <SelectItem value="included">With selected media</SelectItem>
+                  <SelectItem value="excluded">No selected media</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+          </div>
+          {data.gallerySelections.length ? (
+            <ul className="divide-y">
+              {visibleGalleries.map((gallery) => (
+                <li key={gallery.id} className="flex min-w-0 items-center gap-3 px-4 py-3 sm:px-6">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-primary"><Images className="h-5 w-5" aria-hidden="true" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{gallery.title}</span>
+                    <span className="mt-1 block text-sm text-muted-foreground">{gallery.category || "Gallery"} · {gallery.mediaCount > 0 ? `${gallery.mediaCount} eligible ${gallery.mediaCount === 1 ? "item" : "items"}` : gallery.status}</span>
+                  </span>
+                  <Button asChild type="button" variant="outline" size="sm" className="min-h-11 shrink-0"><a href={`/admin/galleries/${gallery.id}#portfolio-curation`}>Manage curation</a></Button>
+                </li>
+              ))}
+              {visibleGalleries.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">No galleries match this filter.</li>}
+            </ul>
+          ) : (
+            <div className="p-6 sm:p-7">
+              <div className="rounded-xl border border-dashed p-6 text-center">
+                <Images className="mx-auto h-8 w-8 text-muted-foreground" />
+                <h3 className="mt-3 font-semibold">No galleries yet</h3>
+                <p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">Create a gallery to feature its sets or individual media on your portfolio.</p>
+                <Button className="mt-4" type="button" variant="outline" onClick={() => { window.location.href = "/admin/galleries"; }}>Manage galleries <ExternalLink className="h-4 w-4" aria-hidden="true" /></Button>
               </div>
             ) : (
               <div className="mt-5 grid items-center gap-4 rounded-xl border border-dashed p-4 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] sm:p-5">
@@ -336,39 +461,68 @@ export default function PortfolioAdminPage() {
               <label className="block space-y-1.5"><span className="text-sm font-medium">Public contact email</span><Input type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} placeholder={data.user.email} /></label>
             </div>
             <div>
-              <p className="mb-2 text-sm font-medium">Choose a project rhythm</p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <button type="button" onClick={() => setLayout("editorial")} aria-pressed={layout === "editorial"} className={`rounded-xl border p-3 text-left transition ${layout === "editorial" ? "border-primary bg-primary/[0.04] ring-1 ring-primary/20" : "hover:border-primary/40"}`}>
-                  <WorkspaceIllustration variant="editorial" className="min-h-[140px]" />
-                  <span className="mt-3 flex items-center justify-between gap-2"><span><span className="block text-sm font-semibold">Editorial</span><span className="mt-0.5 block text-xs text-muted-foreground">Large images, project stories</span></span>{layout === "editorial" && <CheckCircle className="h-5 w-5 text-primary" />}</span>
-                </button>
-                <button type="button" onClick={() => setLayout("grid")} aria-pressed={layout === "grid"} className={`rounded-xl border p-3 text-left transition ${layout === "grid" ? "border-primary bg-primary/[0.04] ring-1 ring-primary/20" : "hover:border-primary/40"}`}>
-                  <WorkspaceIllustration variant="grid" className="min-h-[140px]" />
-                  <span className="mt-3 flex items-center justify-between gap-2"><span><span className="block text-sm font-semibold">Grid</span><span className="mt-0.5 block text-xs text-muted-foreground">Compact visual overview</span></span>{layout === "grid" && <CheckCircle className="h-5 w-5 text-primary" />}</span>
-                </button>
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">Current selection: <span className="font-medium text-foreground">{layout === "grid" ? "Grid" : "Editorial"}</span></p>
+              <h2 className="text-xl font-semibold tracking-tight">Additional projects</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Include published projects not already represented by galleries. Drag selected projects to reorder them; keyboard Move up/down buttons are also available.</p>
             </div>
+            <span className="ui-badge shrink-0">{selected.length} selected</span>
+          </div>
+          <div className="grid gap-3 p-5 sm:p-7">
+            {eligibleProjects.length ? eligibleProjects.map((project) => {
+              const isSelected = selected.includes(project.id);
+              const orderIndex = selected.indexOf(project.id);
+              return (
+                <div
+                  key={project.id}
+                  draggable={isSelected}
+                  onDragStart={(event) => {
+                    if (!isSelected) return;
+                    setDraggingProjectId(project.id);
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", project.id);
+                  }}
+                  onDragOver={(event) => { if (draggingProjectId && isSelected) event.preventDefault(); }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    const draggedId = event.dataTransfer.getData("text/plain") || draggingProjectId;
+                    if (draggedId) moveSelectedProjectBefore(draggedId, project.id);
+                    setDraggingProjectId(null);
+                  }}
+                  onDragEnd={() => setDraggingProjectId(null)}
+                  className={`flex min-w-0 items-center gap-2 rounded-lg border p-2 ${isSelected ? "border-primary bg-primary/5" : "border-border"} ${draggingProjectId === project.id ? "opacity-50" : ""}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleProject(project.id)}
+                    aria-pressed={isSelected}
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md p-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {isSelected ? <CheckCircle className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /> : <span className="h-5 w-5 shrink-0 rounded-full border" aria-hidden="true" />}
+                    <span className="min-w-0 flex-1 truncate font-medium">{project.name}</span>
+                    <span className="shrink-0 text-sm text-muted-foreground">{isSelected ? `Selected · ${orderIndex + 1}` : "Add to portfolio"}</span>
+                  </button>
+                  {isSelected && (
+                    <div className="flex shrink-0" role="group" aria-label={`Order ${project.name}`}>
+                      <Button type="button" size="icon-sm" variant="ghost" aria-label={`Move ${project.name} up`} disabled={orderIndex === 0} onClick={() => moveSelectedProject(project.id, -1)}><CaretUp className="h-4 w-4" aria-hidden="true" /></Button>
+                      <Button type="button" size="icon-sm" variant="ghost" aria-label={`Move ${project.name} down`} disabled={orderIndex === selected.length - 1} onClick={() => moveSelectedProject(project.id, 1)}><CaretDown className="h-4 w-4" aria-hidden="true" /></Button>
+                    </div>
+                  )}
+                </div>
+              );
+            }) : (
+              <p className="text-sm text-muted-foreground">No public projects are available for selection. You can still build your portfolio from curated gallery content.</p>
+            )}
           </div>
         </section>
 
-        <section id="portfolio-publish" className="scroll-mt-6 overflow-hidden rounded-2xl border bg-card">
-          <div className="grid gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.65fr)] lg:items-center">
-            <div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">03 · Publish</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">Ready to put your work out there?</h2><p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Preview the complete experience, save your changes, and publish when the selection and presentation feel right.</p><div className="mt-4 flex flex-wrap gap-2"><span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs"><span className={`h-1.5 w-1.5 rounded-full ${published ? "bg-emerald-500" : "bg-amber-500"}`} />{published ? "Published" : "Draft"}</span><span className="rounded-full bg-muted px-3 py-1.5 text-xs">{data.user.handle ? `/p/${data.user.handle}` : "Public handle not set"}</span></div></div>
-            <WorkspaceIllustration variant="portfolio" className="min-h-[170px]" label="Geometric illustration of a published portfolio" />
+        <section className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-7" aria-label="Portfolio actions">
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="primary" disabled={saving} onClick={() => void save()}>{saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}{saving ? "Saving…" : published ? "Save changes" : "Save draft"}</Button>
+            <Button type="button" variant="outline" onClick={() => setPreview(true)}><Eye className="h-4 w-4" aria-hidden="true" />Preview privately</Button>
+            {data.user.handle && published && <Button type="button" variant="ghost" onClick={() => void copyPublicUrl()}><Copy className="h-4 w-4" aria-hidden="true" />Share public URL</Button>}
+            {data.user.handle && published && <Button asChild type="button" variant="ghost"><a href={`/p/${data.user.handle}`} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" aria-hidden="true" />Open public portfolio</a></Button>}
           </div>
-          <div className="flex flex-col gap-3 border-t bg-muted/20 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5">
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="primary" disabled={saving} onClick={() => void save()}>{saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}{saving ? "Saving…" : "Save draft"}</Button>
-              <Button type="button" variant="outline" onClick={() => setPreview(true)}><Eye className="h-4 w-4" />Preview</Button>
-              <Button type="button" variant="outline" onClick={() => void copyPreviewUrl()}><PreviewIcon className="h-4 w-4" />Share preview</Button>
-              {published ? <Button type="button" variant="outline" disabled={saving} onClick={() => void save(false)}>Unpublish</Button> : <Button type="button" variant="secondary" disabled={saving} onClick={() => void save(true)}>Publish portfolio</Button>}
-              {data.user.handle && published && <Button type="button" variant="ghost" onClick={() => void copyPublicUrl()}><Copy className="h-4 w-4" />Copy public URL</Button>}
-              {data.user.handle && <Button type="button" variant="ghost" onClick={() => { window.open(`/p/${data.user.handle}`, "_blank"); }}><ExternalLink className="h-4 w-4" />Open public</Button>}
-            </div>
-            <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground" role="status" aria-live="polite">
-              {message && <span>{message}</span>}
-            </div>
+          <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground" role="status" aria-live="polite">
+            <span>{message || (published ? 'Public portfolio is live. Unpublish to remove it from public access.' : 'Draft changes stay private until you publish.')}</span>
           </div>
         </section>
       </div>

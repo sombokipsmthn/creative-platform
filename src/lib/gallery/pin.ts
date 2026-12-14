@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 
 /**
@@ -14,12 +15,17 @@ export async function hashPin(pin: string): Promise<string | null> {
 
 /**
  * Compares a plaintext PIN with a hashed PIN.
- * Returns false if hash is null (no PIN set).
+ * Also supports galleries that still store a legacy plaintext PIN.
  */
 export async function comparePin(pin: string, hash: string | null): Promise<boolean> {
   if (!hash) {
     // No PIN configured - gallery is open access
     return true;
+  }
+  if (!hash.startsWith('$2')) {
+    const input = Buffer.from(pin);
+    const legacy = Buffer.from(hash);
+    return input.length === legacy.length && timingSafeEqual(input, legacy);
   }
   try {
     return await bcrypt.compare(pin, hash);

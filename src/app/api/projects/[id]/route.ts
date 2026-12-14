@@ -4,6 +4,7 @@ import { sql, and, eq, asc, desc, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { withCreatorApi } from "@/lib/api/route-boundaries";
 import { projects } from "@/db/schema";
+import { PortfolioGalleryLimitError, withPortfolioGalleryAllowance } from "@/lib/portfolio/entitlements";
 
 type Context = {
   params: Promise<{ id: string }>;
@@ -160,12 +161,24 @@ export async function PATCH(request: Request, context: Context) {
         }
       }
 
-      // Use Drizzle ORM to build a safe, parameterized query
-      const [updatedProject] = await db
+      // Public visibility changes can expose gallery assets through the creator portfolio.
+      const changingVisibility = body.visibility !== undefined || body.status !== undefined;
+      const updateProject = (executor: typeof db) => executor
         .update(projects)
         .set(projectFields)
         .where(and(eq(projects.id, id), eq(projects.creatorId, user.id)))
         .returning();
+      let updatedProject;
+      try {
+        [updatedProject] = changingVisibility
+          ? await withPortfolioGalleryAllowance(user.id, async (transaction) => updateProject(transaction as typeof db))
+          : await updateProject(db);
+      } catch (error) {
+        if (error instanceof PortfolioGalleryLimitError) {
+          return NextResponse.json({ error: error.message, published: error.published, limit: error.limit, upgrade: "Portfolio Pro coming soon" }, { status: 403 });
+        }
+        throw error;
+      }
 
       if (!updatedProject) {
         return NextResponse.json({ error: "Project not found." }, { status: 404 });

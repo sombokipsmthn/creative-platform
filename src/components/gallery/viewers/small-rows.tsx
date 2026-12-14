@@ -135,8 +135,9 @@ export function GalleryViewerSmallRows({
       <div className="space-y-6 px-6 pb-20 sm:px-10 lg:px-16">
         {rows.map((row, rowIndex) => (
           <div key={rowIndex} className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 ${gapClass}`}>
-            {row.map((photo) => {
+            {row.map((photo, photoIndex) => {
               const isFavorite = favorites.has(photo.id) || photo.isFavorite;
+              const isFirstImage = rowIndex === 0 && photoIndex === 0;
               return (
                 <div
                   key={photo.id}
@@ -158,14 +159,17 @@ export function GalleryViewerSmallRows({
                       fill
                       className="object-cover transition-transform duration-300 group-hover:scale-105"
                       sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 16vw"
+                      loading={isFirstImage ? 'eager' : 'lazy'}
                     />
-                    <div className="absolute inset-0 flex items-end justify-between bg-gradient-to-t from-black/60 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100">
+                    <div className="gallery-photo-actions absolute inset-0 flex items-end justify-between bg-gradient-to-t from-black/60 to-transparent p-2 transition-opacity" data-video={photo.mimeType?.startsWith('video/') || undefined}>
                       <p className="truncate text-xs font-light text-white">
                         {photo.filename}
                       </p>
                       <div className="flex gap-1">
                         {allowFavorites && (
                           <Button
+                            aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+                            aria-pressed={isFavorite}
                             variant="ghost"
                             size="icon"
                             onClick={(e) => { e.stopPropagation(); handleFavorite(photo.id); }}
@@ -180,6 +184,7 @@ export function GalleryViewerSmallRows({
                         )}
                         {allowDownloads && (
                           <Button
+                            aria-label="Download media"
                             variant="ghost"
                             size="icon"
                             onClick={(e) => { e.stopPropagation(); onPhotoDownload?.(photo.id); }}

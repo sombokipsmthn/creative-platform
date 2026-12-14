@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { MediaImage } from './MediaImage';
 
 interface ImageCardProps {
   src: string;
@@ -21,31 +21,7 @@ export default function ImageCard({
 }: ImageCardProps) {
   return (
     <div className={`ui-card ui-card-image ${className}`}>
-      {href ? (
-        <a href={href} className="block">
-          <div className="ui-card-image-cover relative">
-            <Image
-              src={src}
-              alt={alt}
-              fill
-              className="object-cover"
-              loading="lazy"
-              sizes="(max-width: 768px) 100vw, 50vw"
-            />
-          </div>
-        </a>
-      ) : (
-        <div className="ui-card-image-cover relative">
-          <Image
-            src={src}
-            alt={alt}
-            fill
-            className="object-cover"
-            loading="lazy"
-            sizes="(max-width: 768px) 100vw, 50vw"
-          />
-        </div>
-      )}
+      <MediaImage src={src} alt={alt} href={href} />
       <div className="ui-card-image-content">
         {caption && <p className="ui-meta">{caption}</p>}
       </div>

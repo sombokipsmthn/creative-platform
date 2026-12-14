@@ -9,6 +9,7 @@ import {
   quotes,
 } from "@/db/schema";
 import { ApiError } from "@/lib/api/route-boundaries";
+import { publishActivity } from "@/lib/activity/service";
 
 function normalizeNumber(value: unknown, fallback = 0) {
   const number = Number(value);
@@ -511,7 +512,54 @@ export async function createInvoiceForCreator({
     };
   });
 
+  await publishActivity({ creatorId: userId, module: "invoices", eventType: "created", entityType: "invoice", entityId: result.invoice.id, title: `Invoice created · ${result.invoice.invoiceNumber}`, description: result.invoice.title, href: `/admin/invoices/${result.invoice.id}`, idempotencyKey: `${userId}:invoices:created:${result.invoice.id}` });
   return result;
+}
+
+export async function sendInvoiceForCreator({
+  userId,
+  invoiceId,
+}: {
+  userId: string;
+  invoiceId: string;
+}) {
+  const invoice = await db.query.invoices.findFirst({ where: and(eq(invoices.id, invoiceId), eq(invoices.creatorId, userId)) });
+  if (!invoice) throw new ApiError("Invoice not found", 404);
+  if (invoice.status !== "draft") throw new ApiError("Only draft invoices can be sent", 409);
+
+  const [updated] = await db.update(invoices).set({ status: "sent", updatedAt: new Date() }).where(and(eq(invoices.id, invoiceId), eq(invoices.creatorId, userId))).returning();
+  if (!updated) throw new ApiError("Invoice could not be sent", 500);
+
+  await publishActivity({ creatorId: userId, module: "invoices", eventType: "sent", entityType: "invoice", entityId: invoice.id, title: "Invoice sent to client", description: invoice.title, href: `/admin/invoices/${invoice.id}`, idempotencyKey: `${userId}:invoices:sent:${invoice.id}` });
+  return updated;
+}
+
+export async function viewInvoiceForCreator({
+  userId,
+  invoiceId,
+}: {
+  userId: string;
+  invoiceId: string;
+}) {
+  const invoice = await db.query.invoices.findFirst({ where: and(eq(invoices.id, invoiceId), eq(invoices.creatorId, userId)) });
+  if (!invoice) throw new ApiError("Invoice not found", 404);
+
+  await publishActivity({ creatorId: userId, module: "invoices", eventType: "viewed", entityType: "invoice", entityId: invoice.id, title: "Invoice viewed", description: invoice.title, href: `/admin/invoices/${invoice.id}`, idempotencyKey: `${userId}:invoices:viewed:${invoice.id}:${Date.now()}`, actorType: "client" });
+  return { success: true };
+}
+
+export async function markInvoiceOverdueForCreator({
+  userId,
+  invoiceId,
+}: {
+  userId: string;
+  invoiceId: string;
+}) {
+  const invoice = await db.query.invoices.findFirst({ where: and(eq(invoices.id, invoiceId), eq(invoices.creatorId, userId)) });
+  if (!invoice) throw new ApiError("Invoice not found", 404);
+
+  await publishActivity({ creatorId: userId, module: "invoices", eventType: "overdue", entityType: "invoice", entityId: invoice.id, title: "Invoice overdue", description: `Invoice ${invoice.invoiceNumber} is past due`, href: `/admin/invoices/${invoice.id}`, idempotencyKey: `${userId}:invoices:overdue:${invoice.id}`, actorType: "system" });
+  return { success: true };
 }
 
 async function createInvoiceFromQuoteForCreator({

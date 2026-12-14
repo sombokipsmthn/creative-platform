@@ -1,0 +1,1431 @@
+{
+  "generatedAt": "2026-12-03T21:42:53.362Z",
+  "viewports": [
+    {
+      "width": 320,
+      "height": 740
+    },
+    {
+      "width": 360,
+      "height": 780
+    },
+    {
+      "width": 390,
+      "height": 844
+    },
+    {
+      "width": 1440,
+      "height": 900
+    }
+  ],
+  "results": [
+    {
+      "route": "/",
+      "name": "home",
+      "access": "anonymous",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 162.59999999403954,
+        "loadMs": 268.09999999403954
+      },
+      "title": "The operating system for your\ncreative business."
+    },
+    {
+      "route": "/work",
+      "name": "work",
+      "access": "anonymous",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 179.5,
+        "loadMs": 394.3999999985099
+      },
+      "title": "Selected Works Across Four Creative Pillars"
+    },
+    {
+      "route": "/sign-in",
+      "name": "signin",
+      "access": "anonymous",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 88.20000000298023,
+        "loadMs": 185.79999999701977
+      },
+      "title": "Welcome back"
+    },
+    {
+      "route": "/admin",
+      "name": "dashboard",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": 0,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 59.900000005960464,
+        "loadMs": 204.20000000298023
+      },
+      "title": "Studio Command Center"
+    },
+    {
+      "route": "/admin/calendar",
+      "name": "calendar",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 64.70000000298023,
+        "loadMs": 169.80000000447035
+      },
+      "title": "Studio Calendar"
+    },
+    {
+      "route": "/admin/clients",
+      "name": "clients",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 68.10000000149012,
+        "loadMs": 176.69999999552965
+      },
+      "title": "Client CRM"
+    },
+    {
+      "route": "/admin/payments",
+      "name": "payments",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 124.60000000149012,
+        "loadMs": 225.39999999850988
+      },
+      "title": "Payments"
+    },
+    {
+      "route": "/admin/settings",
+      "name": "settings",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 70.89999999850988,
+        "loadMs": 179.29999999701977
+      },
+      "title": "Settings"
+    },
+    {
+      "route": "/admin/galleries",
+      "name": "galleries",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 82.39999999850988,
+        "loadMs": 186.60000000149012
+      },
+      "title": "Galleries"
+    },
+    {
+      "route": "/",
+      "name": "home",
+      "access": "anonymous",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 103,
+        "loadMs": 186.5
+      },
+      "title": "The operating system for your\ncreative business."
+    },
+    {
+      "route": "/work",
+      "name": "work",
+      "access": "anonymous",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 60.80000000447035,
+        "loadMs": 162.80000000447035
+      },
+      "title": "Selected Works Across Four Creative Pillars"
+    },
+    {
+      "route": "/sign-in",
+      "name": "signin",
+      "access": "anonymous",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 46.600000001490116,
+        "loadMs": 174.10000000149012
+      },
+      "title": "Welcome back"
+    },
+    {
+      "route": "/admin",
+      "name": "dashboard",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": 0,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 62.70000000298023,
+        "loadMs": 176
+      },
+      "title": "Studio Command Center"
+    },
+    {
+      "route": "/admin/calendar",
+      "name": "calendar",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 67.79999999701977,
+        "loadMs": 173.70000000298023
+      },
+      "title": "Studio Calendar"
+    },
+    {
+      "route": "/admin/clients",
+      "name": "clients",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 75.40000000596046,
+        "loadMs": 187.20000000298023
+      },
+      "title": "Client CRM"
+    },
+    {
+      "route": "/admin/payments",
+      "name": "payments",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 93.20000000298023,
+        "loadMs": 219.10000000149012
+      },
+      "title": "Payments"
+    },
+    {
+      "route": "/admin/settings",
+      "name": "settings",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 75.39999999850988,
+        "loadMs": 185.29999999701977
+      },
+      "title": "Settings"
+    },
+    {
+      "route": "/admin/galleries",
+      "name": "galleries",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 74.5,
+        "loadMs": 177.20000000298023
+      },
+      "title": "Galleries"
+    },
+    {
+      "route": "/",
+      "name": "home",
+      "access": "anonymous",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 93.39999999850988,
+        "loadMs": 174.5
+      },
+      "title": "The operating system for your\ncreative business.",
+      "screenshot": "artifacts/r02-regression/home-390-light.png"
+    },
+    {
+      "route": "/work",
+      "name": "work",
+      "access": "anonymous",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 114.20000000298023,
+        "loadMs": 215.30000000447035
+      },
+      "title": "Selected Works Across Four Creative Pillars",
+      "screenshot": "artifacts/r02-regression/work-390-light.png"
+    },
+    {
+      "route": "/sign-in",
+      "name": "signin",
+      "access": "anonymous",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 82.70000000298023,
+        "loadMs": 179.60000000149012
+      },
+      "title": "Welcome back",
+      "screenshot": "artifacts/r02-regression/signin-390-light.png"
+    },
+    {
+      "route": "/admin",
+      "name": "dashboard",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": 0,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 98,
+        "loadMs": 252.29999999701977
+      },
+      "title": "Studio Command Center",
+      "screenshot": "artifacts/r02-regression/dashboard-390-light.png"
+    },
+    {
+      "route": "/admin/calendar",
+      "name": "calendar",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 99,
+        "loadMs": 205.90000000596046
+      },
+      "title": "Studio Calendar",
+      "screenshot": "artifacts/r02-regression/calendar-390-light.png"
+    },
+    {
+      "route": "/admin/clients",
+      "name": "clients",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 106.5,
+        "loadMs": 215.89999999850988
+      },
+      "title": "Client CRM",
+      "screenshot": "artifacts/r02-regression/clients-390-light.png"
+    },
+    {
+      "route": "/admin/payments",
+      "name": "payments",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 125.19999999552965,
+        "loadMs": 226.5
+      },
+      "title": "Payments",
+      "screenshot": "artifacts/r02-regression/payments-390-light.png"
+    },
+    {
+      "route": "/admin/settings",
+      "name": "settings",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 96.39999999850988,
+        "loadMs": 211.29999999701977
+      },
+      "title": "Settings",
+      "screenshot": "artifacts/r02-regression/settings-390-light.png"
+    },
+    {
+      "route": "/admin/galleries",
+      "name": "galleries",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 111.70000000298023,
+        "loadMs": 213.89999999850988
+      },
+      "title": "Galleries",
+      "screenshot": "artifacts/r02-regression/galleries-390-light.png"
+    },
+    {
+      "route": "/",
+      "name": "home",
+      "access": "anonymous",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 129.10000000149012,
+        "loadMs": 212.20000000298023
+      },
+      "title": "The operating system for your\ncreative business.",
+      "screenshot": "artifacts/r02-regression/home-1440-light.png"
+    },
+    {
+      "route": "/work",
+      "name": "work",
+      "access": "anonymous",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 71.80000000447035,
+        "loadMs": 173.60000000149012
+      },
+      "title": "Selected Works Across Four Creative Pillars",
+      "screenshot": "artifacts/r02-regression/work-1440-light.png"
+    },
+    {
+      "route": "/sign-in",
+      "name": "signin",
+      "access": "anonymous",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 87.60000000149012,
+        "loadMs": 185.10000000149012
+      },
+      "title": "Welcome back",
+      "screenshot": "artifacts/r02-regression/signin-1440-light.png"
+    },
+    {
+      "route": "/admin",
+      "name": "dashboard",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": 0,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 109.19999999552965,
+        "loadMs": 248.89999999850988
+      },
+      "title": "Studio Command Center",
+      "screenshot": "artifacts/r02-regression/dashboard-1440-light.png"
+    },
+    {
+      "route": "/admin/calendar",
+      "name": "calendar",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 103.79999999701977,
+        "loadMs": 211.39999999850988
+      },
+      "title": "Studio Calendar",
+      "screenshot": "artifacts/r02-regression/calendar-1440-light.png"
+    },
+    {
+      "route": "/admin/clients",
+      "name": "clients",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 100.39999999850988,
+        "loadMs": 205.79999999701977
+      },
+      "title": "Client CRM",
+      "screenshot": "artifacts/r02-regression/clients-1440-light.png"
+    },
+    {
+      "route": "/admin/payments",
+      "name": "payments",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 108,
+        "loadMs": 240.80000000447035
+      },
+      "title": "Payments",
+      "screenshot": "artifacts/r02-regression/payments-1440-light.png"
+    },
+    {
+      "route": "/admin/settings",
+      "name": "settings",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 108.60000000149012,
+        "loadMs": 216.30000000447035
+      },
+      "title": "Settings",
+      "screenshot": "artifacts/r02-regression/settings-1440-light.png"
+    },
+    {
+      "route": "/admin/galleries",
+      "name": "galleries",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 104.10000000149012,
+        "loadMs": 205.10000000149012
+      },
+      "title": "Galleries",
+      "screenshot": "artifacts/r02-regression/galleries-1440-light.png"
+    },
+    {
+      "route": "/",
+      "name": "home",
+      "access": "anonymous",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 116.30000000447035,
+        "loadMs": 241.20000000298023
+      },
+      "title": "The operating system for your\ncreative business."
+    },
+    {
+      "route": "/work",
+      "name": "work",
+      "access": "anonymous",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 46.30000000447035,
+        "loadMs": 148.10000000149012
+      },
+      "title": "Selected Works Across Four Creative Pillars"
+    },
+    {
+      "route": "/sign-in",
+      "name": "signin",
+      "access": "anonymous",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 40.5,
+        "loadMs": 137.79999999701977
+      },
+      "title": "Welcome back"
+    },
+    {
+      "route": "/admin",
+      "name": "dashboard",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": 0,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 53.20000000298023,
+        "loadMs": 175.10000000149012
+      },
+      "title": "Studio Command Center"
+    },
+    {
+      "route": "/admin/calendar",
+      "name": "calendar",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 59.79999999701977,
+        "loadMs": 165.19999999552965
+      },
+      "title": "Studio Calendar"
+    },
+    {
+      "route": "/admin/clients",
+      "name": "clients",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 62.29999999701977,
+        "loadMs": 169.89999999850988
+      },
+      "title": "Client CRM"
+    },
+    {
+      "route": "/admin/payments",
+      "name": "payments",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 75.59999999403954,
+        "loadMs": 221.89999999850988
+      },
+      "title": "Payments"
+    },
+    {
+      "route": "/admin/settings",
+      "name": "settings",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 64.5,
+        "loadMs": 175
+      },
+      "title": "Settings"
+    },
+    {
+      "route": "/admin/galleries",
+      "name": "galleries",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 67.5,
+        "loadMs": 181.80000000447035
+      },
+      "title": "Galleries"
+    },
+    {
+      "route": "/",
+      "name": "home",
+      "access": "anonymous",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 86.90000000596046,
+        "loadMs": 201.70000000298023
+      },
+      "title": "The operating system for your\ncreative business."
+    },
+    {
+      "route": "/work",
+      "name": "work",
+      "access": "anonymous",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 46.5,
+        "loadMs": 149
+      },
+      "title": "Selected Works Across Four Creative Pillars"
+    },
+    {
+      "route": "/sign-in",
+      "name": "signin",
+      "access": "anonymous",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 36.5,
+        "loadMs": 133
+      },
+      "title": "Welcome back"
+    },
+    {
+      "route": "/admin",
+      "name": "dashboard",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": 0,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 51.600000001490116,
+        "loadMs": 165.39999999850988
+      },
+      "title": "Studio Command Center"
+    },
+    {
+      "route": "/admin/calendar",
+      "name": "calendar",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 62.100000001490116,
+        "loadMs": 192
+      },
+      "title": "Studio Calendar"
+    },
+    {
+      "route": "/admin/clients",
+      "name": "clients",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 62.79999999701977,
+        "loadMs": 170.79999999701977
+      },
+      "title": "Client CRM"
+    },
+    {
+      "route": "/admin/payments",
+      "name": "payments",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 74.5,
+        "loadMs": 181.10000000149012
+      },
+      "title": "Payments"
+    },
+    {
+      "route": "/admin/settings",
+      "name": "settings",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 65.10000000149012,
+        "loadMs": 174.29999999701977
+      },
+      "title": "Settings"
+    },
+    {
+      "route": "/admin/galleries",
+      "name": "galleries",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 360,
+        "height": 780
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 62.29999999701977,
+        "loadMs": 168.29999999701977
+      },
+      "title": "Galleries"
+    },
+    {
+      "route": "/",
+      "name": "home",
+      "access": "anonymous",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 86.40000000596046,
+        "loadMs": 179.90000000596046
+      },
+      "title": "The operating system for your\ncreative business.",
+      "screenshot": "artifacts/r02-regression/home-390-dark.png"
+    },
+    {
+      "route": "/work",
+      "name": "work",
+      "access": "anonymous",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 92.5,
+        "loadMs": 194.10000000149012
+      },
+      "title": "Selected Works Across Four Creative Pillars",
+      "screenshot": "artifacts/r02-regression/work-390-dark.png"
+    },
+    {
+      "route": "/sign-in",
+      "name": "signin",
+      "access": "anonymous",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 66.29999999701977,
+        "loadMs": 164
+      },
+      "title": "Welcome back",
+      "screenshot": "artifacts/r02-regression/signin-390-dark.png"
+    },
+    {
+      "route": "/admin",
+      "name": "dashboard",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": 0,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 75.80000000447035,
+        "loadMs": 188.20000000298023
+      },
+      "title": "Studio Command Center",
+      "screenshot": "artifacts/r02-regression/dashboard-390-dark.png"
+    },
+    {
+      "route": "/admin/calendar",
+      "name": "calendar",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 106.10000000149012,
+        "loadMs": 220.60000000149012
+      },
+      "title": "Studio Calendar",
+      "screenshot": "artifacts/r02-regression/calendar-390-dark.png"
+    },
+    {
+      "route": "/admin/clients",
+      "name": "clients",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 108.69999999552965,
+        "loadMs": 217.29999999701977
+      },
+      "title": "Client CRM",
+      "screenshot": "artifacts/r02-regression/clients-390-dark.png"
+    },
+    {
+      "route": "/admin/payments",
+      "name": "payments",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 110.40000000596046,
+        "loadMs": 260.6000000014901
+      },
+      "title": "Payments",
+      "screenshot": "artifacts/r02-regression/payments-390-dark.png"
+    },
+    {
+      "route": "/admin/settings",
+      "name": "settings",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 106.89999999850988,
+        "loadMs": 215.5
+      },
+      "title": "Settings",
+      "screenshot": "artifacts/r02-regression/settings-390-dark.png"
+    },
+    {
+      "route": "/admin/galleries",
+      "name": "galleries",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 108.09999999403954,
+        "loadMs": 215.59999999403954
+      },
+      "title": "Galleries",
+      "screenshot": "artifacts/r02-regression/galleries-390-dark.png"
+    },
+    {
+      "route": "/",
+      "name": "home",
+      "access": "anonymous",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 127.10000000149012,
+        "loadMs": 228.10000000149012
+      },
+      "title": "The operating system for your\ncreative business.",
+      "screenshot": "artifacts/r02-regression/home-1440-dark.png"
+    },
+    {
+      "route": "/work",
+      "name": "work",
+      "access": "anonymous",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 67.20000000298023,
+        "loadMs": 168.20000000298023
+      },
+      "title": "Selected Works Across Four Creative Pillars",
+      "screenshot": "artifacts/r02-regression/work-1440-dark.png"
+    },
+    {
+      "route": "/sign-in",
+      "name": "signin",
+      "access": "anonymous",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 77.69999999552965,
+        "loadMs": 174.69999999552965
+      },
+      "title": "Welcome back",
+      "screenshot": "artifacts/r02-regression/signin-1440-dark.png"
+    },
+    {
+      "route": "/admin",
+      "name": "dashboard",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": 0,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 82.5,
+        "loadMs": 191.79999999701977
+      },
+      "title": "Studio Command Center",
+      "screenshot": "artifacts/r02-regression/dashboard-1440-dark.png"
+    },
+    {
+      "route": "/admin/calendar",
+      "name": "calendar",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 106.60000000149012,
+        "loadMs": 232.40000000596046
+      },
+      "title": "Studio Calendar",
+      "screenshot": "artifacts/r02-regression/calendar-1440-dark.png"
+    },
+    {
+      "route": "/admin/clients",
+      "name": "clients",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 114.60000000149012,
+        "loadMs": 221.39999999850988
+      },
+      "title": "Client CRM",
+      "screenshot": "artifacts/r02-regression/clients-1440-dark.png"
+    },
+    {
+      "route": "/admin/payments",
+      "name": "payments",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 121,
+        "loadMs": 225
+      },
+      "title": "Payments",
+      "screenshot": "artifacts/r02-regression/payments-1440-dark.png"
+    },
+    {
+      "route": "/admin/settings",
+      "name": "settings",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 109.39999999850988,
+        "loadMs": 219.5
+      },
+      "title": "Settings",
+      "screenshot": "artifacts/r02-regression/settings-1440-dark.png"
+    },
+    {
+      "route": "/admin/galleries",
+      "name": "galleries",
+      "access": "local-bypass layout check",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "status": 200,
+      "horizontalOverflow": false,
+      "statsCardCount": null,
+      "browserErrors": [],
+      "timings": {
+        "dclMs": 104.80000000447035,
+        "loadMs": 212.60000000149012
+      },
+      "title": "Galleries",
+      "screenshot": "artifacts/r02-regression/galleries-1440-dark.png"
+    }
+  ],
+  "notes": [
+    "Creator routes use repository local-auth-bypass cookie (layout smoke only, not an authenticated Better Auth session).",
+    "Development-server rendering and measurements are not production Core Web Vitals."
+  ]
+}

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { SquaresFour as LayoutDashboard, Users, FolderSimple as FolderKanban, Images as GalleryHorizontalEnd, FileText, Receipt, Wallet as WalletCards, Calendar, Signature as FileSignature, SlidersHorizontal as Settings2, Sparkle as Sparkles, ArrowSquareOut as ExternalLink, List as Menu } from "@phosphor-icons/react";
+import { SquaresFour as LayoutDashboard, Users, FolderSimple as FolderKanban, Images as GalleryHorizontalEnd, FileText, Receipt, Wallet as WalletCards, Calendar, Signature as FileSignature, SlidersHorizontal as Settings2, Sparkle as Sparkles, ArrowSquareOut as ExternalLink, List as Menu, DotsThree as More } from "@phosphor-icons/react";
 import type { Icon } from '@phosphor-icons/react';
 
 import { authClient } from '@/lib/auth-client';
@@ -42,6 +42,16 @@ interface NavSection {
   items: NavItem[];
 }
 
+const mobilePrimaryItems: NavItem[] = [
+  { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
+  { name: "Projects", href: "/admin/projects", icon: FolderKanban },
+  { name: "Clients", href: "/admin/clients", icon: Users },
+  { name: "Galleries", href: "/admin/galleries", icon: GalleryHorizontalEnd },
+];
+
+const workspaceHeaderClassName =
+  "flex min-h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-center border-b border-border/70 pt-[env(safe-area-inset-top)]";
+
 const navSections: NavSection[] = [
   {
     label: "Overview",
@@ -54,6 +64,7 @@ const navSections: NavSection[] = [
     items: [
       { name: "Clients", href: "/admin/clients", icon: Users },
       { name: "Projects", href: "/admin/projects", icon: FolderKanban },
+      { name: "Calendar", href: "/admin/calendar", icon: Calendar },
       { name: "Galleries", href: "/admin/galleries", icon: GalleryHorizontalEnd },
       { name: "Quotes", href: "/admin/quotes", icon: FileText },
       { name: "Invoices", href: "/admin/invoices", icon: Receipt },
@@ -64,7 +75,7 @@ const navSections: NavSection[] = [
   {
     label: "Publishing",
     items: [
-      { name: "Public portfolio", href: "/p", icon: Sparkles },
+      { name: "Public portfolio", href: "/admin/portfolio", icon: Sparkles },
     ],
   },
   {
@@ -89,22 +100,22 @@ function NavLink({
   disabled?: boolean;
 }) {
   const Icon = item.icon;
-  const className = `group relative flex min-h-10 items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
+  const className = `group flex min-h-10 items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
     disabled
       ? "cursor-not-allowed text-sidebar-foreground/35"
       : isActive
-        ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-none before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-sidebar-primary"
-        : "text-sidebar-foreground/75 hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground"
+        ? "text-sidebar-foreground/75 outline -outline-offset-1 outline-sidebar-primary/90 hover:text-sidebar-foreground dark:outline-sidebar-primary/65"
+        : "text-sidebar-foreground/75 hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground"
   }`;
   const content = (
     <>
       <div className="flex items-center gap-3">
-        <Icon className={`h-4 w-4 shrink-0 transition-colors ${disabled ? "text-sidebar-foreground/30" : isActive ? "text-sidebar-primary" : "text-sidebar-foreground/60 group-hover:text-sidebar-accent-foreground"}`} />
+        <Icon className={`h-4 w-4 shrink-0 transition-colors ${disabled ? "text-sidebar-foreground/30" : "text-sidebar-foreground/60 group-hover:text-sidebar-foreground"}`} />
         <span>{item.name}</span>
       </div>
       {badgeCount > 0 && (
         <Badge
-          variant={isActive ? "secondary" : "outline"}
+          variant="outline"
           className="ml-auto h-5 min-w-5 rounded-md px-1.5 text-[11px] font-medium tabular-nums"
         >
           {badgeCount}
@@ -118,7 +129,7 @@ function NavLink({
   }
 
   return (
-    <Link href={item.href} onClick={onClick} className={className}>
+    <Link href={item.href} onClick={onClick} className={className} aria-current={isActive ? "location" : undefined}>
       {content}
     </Link>
   );
@@ -128,17 +139,15 @@ function SidebarContent({
   pathname,
   badgeCounts,
   onNavigate,
-  portfolioHref,
 }: {
   pathname: string;
   badgeCounts: Record<string, number>;
   onNavigate?: () => void;
-  portfolioHref?: string | null;
 }) {
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       {/* Brand */}
-      <div className="flex h-[4.25rem] items-center border-b border-sidebar-border px-4">
+      <div className={`${workspaceHeaderClassName} px-4`}>
         <Link
           href="/admin"
           onClick={onNavigate}
@@ -161,26 +170,20 @@ function SidebarContent({
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-6 flex flex-col gap-6">
         {navSections.map((section) => (
           <div key={section.label} className="space-y-2">
-            <p className="px-3 text-[10px] font-semibold tracking-[0.12em] uppercase text-sidebar-foreground/45">
+            <p className="px-3 text-[10px] font-semibold tracking-[0.12em] uppercase text-sidebar-foreground/60">
               {section.label}
             </p>
             <div className="space-y-1">
               {section.items.map((item) => {
-                const isPublicPortfolio = item.name === "Public portfolio";
-                const resolvedItem = isPublicPortfolio && portfolioHref ? { ...item, href: portfolioHref } : item;
-                const disabled = isPublicPortfolio && !portfolioHref;
-                const isActive = !disabled && (
-                  pathname === resolvedItem.href ||
-                  (resolvedItem.href !== "/admin" && pathname.startsWith(`${resolvedItem.href}/`))
-                );
-                const count = badgeCounts[resolvedItem.href] ?? 0;
+                const isActive = pathname === item.href ||
+                  (item.href !== "/admin" && pathname.startsWith(`${item.href}/`));
+                const count = badgeCounts[item.href] ?? 0;
 
                 return (
                   <NavLink
                     key={item.href}
-                    item={resolvedItem}
+                    item={item}
                     isActive={isActive}
-                    disabled={disabled}
                     badgeCount={count}
                     onClick={onNavigate}
                   />
@@ -193,17 +196,17 @@ function SidebarContent({
 
       {/* Footer Info */}
       <div className="space-y-2 border-t border-sidebar-border p-3">
-        <div className="flex items-center justify-between rounded-lg px-2 py-2">
+        <div className="flex items-center rounded-lg px-2 py-2">
           <Link
             href="/"
-            className="flex min-h-9 items-center gap-2 rounded-md px-2 text-xs font-medium text-sidebar-foreground/65 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            className="flex min-h-9 items-center gap-2 rounded-md px-2 text-xs font-medium text-sidebar-foreground/65 transition-colors hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             <span>Public Website</span>
           </Link>
-          <ThemeToggle compact />
         </div>
       </div>
+
     </div>
   );
 }
@@ -214,7 +217,6 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const { content: splitViewContent } = useSplitView();
   const { data: session, isPending: authPending } = authClient.useSession();
   const [badgeCounts, setBadgeCounts] = useState<Record<string, number>>({});
-  const [portfolioHref, setPortfolioHref] = useState<string | null>(null);
   const bootstrapStarted = useRef(false);
 
   // Keep local development bypass support
@@ -275,7 +277,6 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isAuthenticated) {
       setBadgeCounts({});
-      setPortfolioHref(null);
       return;
     }
 
@@ -287,43 +288,25 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
       });
     };
 
-    const refreshPortfolio = () => {
-      fetch("/api/portfolio", { cache: "no-store" })
-        .then((response) => response.ok ? response.json() : null)
-        .then((value) => {
-          if (cancelled) return;
-          if (value?.hasPublishedContent && value.user?.handle) {
-            setPortfolioHref(`/p/${value.user.handle}`);
-          } else {
-            setPortfolioHref(null);
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setPortfolioHref(null);
-        });
-    };
-
     refreshBadgeCounts();
-    refreshPortfolio();
     window.addEventListener('focus', refreshBadgeCounts);
-    window.addEventListener('focus', refreshPortfolio);
     window.addEventListener('pageshow', refreshBadgeCounts);
-    window.addEventListener('pageshow', refreshPortfolio);
 
     return () => {
       cancelled = true;
       window.removeEventListener('focus', refreshBadgeCounts);
-      window.removeEventListener('focus', refreshPortfolio);
       window.removeEventListener('pageshow', refreshBadgeCounts);
-      window.removeEventListener('pageshow', refreshPortfolio);
     };
   }, [isAuthenticated, session?.user?.id]);
+
+  const activeMobileItem = mobilePrimaryItems.find((item) => pathname === item.href || (item.href !== "/admin" && pathname.startsWith(`${item.href}/`)));
+  const showMobileNavigation = !["/admin/login", "/admin/onboarding"].includes(pathname);
 
   return (
     <div className="admin-app-shell flex min-h-dvh bg-background text-foreground selection:bg-primary/20">
       {/* Desktop Fixed Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[260px] flex-col border-r border-sidebar-border bg-sidebar lg:flex border-sidebar-border/80">
-        <SidebarContent pathname={pathname} badgeCounts={badgeCounts} portfolioHref={portfolioHref} />
+        <SidebarContent pathname={pathname} badgeCounts={badgeCounts} />
       </aside>
 
       {/* Command Palette */}
@@ -332,7 +315,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
       {/* Main Workspace Area */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-[260px]">
         {/* Top Header */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border/70 bg-background/90 px-4 backdrop-blur-xl sm:px-6">
+        <header className={`${workspaceHeaderClassName} sticky top-0 z-20 justify-between bg-background/90 px-4 backdrop-blur-xl sm:px-6`}>
           <div className="flex items-center gap-3">
             {/* Mobile Nav Trigger */}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -356,7 +339,6 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
                   pathname={pathname}
                   badgeCounts={badgeCounts}
                   onNavigate={() => setMobileOpen(false)}
-                  portfolioHref={portfolioHref}
                 />
               </SheetContent>
             </Sheet>
@@ -386,7 +368,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
         <div className="flex-1 flex">
           <main
             data-admin-content
-            className={`min-w-0 flex-1 ${
+            className={`min-w-0 flex-1 ${showMobileNavigation ? "pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0" : ""} ${
               splitViewContent ? "lg:w-[65%]" : "w-full"
             }`}
           >
@@ -400,6 +382,25 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
           )}
         </div>
       </div>
+
+      {showMobileNavigation && <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Primary workspace navigation">
+        <div className="grid h-14 grid-cols-5">
+          {mobilePrimaryItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeMobileItem?.href === item.href;
+            return (
+              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium ${active ? "text-primary" : "text-muted-foreground"}`}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                <span className="max-w-full truncate">{item.name}</span>
+              </Link>
+            );
+          })}
+          <Button type="button" variant="ghost" aria-label="More workspace navigation" aria-haspopup="dialog" onClick={() => setMobileOpen(true)} className="flex h-full min-w-0 flex-col items-center justify-center gap-1 rounded-none px-1 text-[10px] font-medium text-muted-foreground">
+            <More className="h-5 w-5" aria-hidden="true" />
+            <span>More</span>
+          </Button>
+        </div>
+      </nav>}
     </div>
   );
 }

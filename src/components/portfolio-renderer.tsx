@@ -2,6 +2,8 @@
 import type { creatorPortfolios, creatorProfiles, projectMedia, projects, users } from "@/db/schema";
 import { useEffect, useRef } from "react";
 import { trackPortfolioView, trackProjectClick, trackContactClick, trackWebsiteClick, trackVideoPlay, useScrollDepthTracking } from "@/lib/portfolio/analytics";
+import Image from "next/image";
+import Link from "next/link";
 
 export type PortfolioData = {
   user: typeof users.$inferSelect;
@@ -40,18 +42,20 @@ function MediaItem({
           controls
           preload="metadata"
           playsInline
-          className="block h-auto max-h-[720px] w-full object-contain"
+          className="block h-auto max-h-[min(80dvh,720px)] w-full object-contain"
           aria-label={alt}
           onPlay={handleVideoPlay}
         />
       ) : (
-        // Gallery media can be served through the platform's protected media proxy,
-        // so use a regular img rather than requiring a remote next/image host entry.
-        <img
+        <Image
           src={src}
           alt={alt}
+          width={item.width || 1600}
+          height={item.height || 1200}
+          priority={index < 2}
           loading={index < 2 ? "eager" : "lazy"}
-          className="block h-auto max-h-[780px] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.015]"
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 90vw, 70vw"
+          className="block h-auto max-h-[min(80dvh,780px)] w-full object-contain"
         />
       )}
       {item.caption && (
@@ -73,6 +77,7 @@ export function PortfolioRenderer({
   const { user, profile, portfolio, projects: work } = data;
   const contactEmail = portfolio.contactEmail || user.email;
   const isGrid = portfolio.layout === "grid";
+  const isMosaic = portfolio.layout === "mosaic";
   const isCustomDomain = typeof window !== 'undefined' &&
     !window.location.hostname.includes('localhost') &&
     !window.location.hostname.includes('.vercel.app') &&
@@ -92,7 +97,7 @@ export function PortfolioRenderer({
   useScrollDepthTracking(handleForTracking);
 
   return (
-    <main className="min-h-screen bg-[#faf9f6] text-[#191919] dark:bg-[#111110] dark:text-[#f4f1eb]">
+    <main className="min-h-[100svh] bg-[#faf9f6] text-[#191919] dark:bg-[#111110] dark:text-[#f4f1eb]">
       <header className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-4 px-5 py-5 sm:px-8 sm:py-7 lg:px-12">
         <a href={preview ? undefined : `/p/${user.handle}`} className="min-w-0 truncate text-sm font-semibold tracking-[0.12em] uppercase">
           {user.name}
@@ -139,23 +144,33 @@ export function PortfolioRenderer({
         </div>
       </section>
 
-      <section
-        aria-label="Selected portfolio projects"
-        className={`mx-auto w-full max-w-[1440px] px-5 pb-20 sm:px-8 sm:pb-28 lg:px-12 lg:pb-36 ${isGrid ? "grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:gap-x-8 lg:gap-y-16" : "space-y-20 sm:space-y-28 lg:space-y-36"}`}
-      >
+      {work.length === 0 ? (
+        <section className="mx-auto w-full max-w-[1440px] px-5 pb-24 sm:px-8 lg:px-12" aria-label="Portfolio work">
+          <div className="rounded-2xl border border-dashed border-neutral-300 p-8 text-center dark:border-neutral-700 sm:p-12">
+            <h2 className="text-lg font-medium">Selected work is being prepared</h2>
+            <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-600 dark:text-neutral-300">No public gallery media or published projects are currently available for this portfolio.</p>
+          </div>
+        </section>
+      ) : (
+        <section
+          aria-label="Selected portfolio projects"
+          className={`mx-auto w-full max-w-[1440px] px-5 pb-20 sm:px-8 sm:pb-28 lg:px-12 lg:pb-36 ${isMosaic ? "columns-1 gap-6 sm:columns-2 lg:columns-3" : isGrid ? "grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:gap-x-8 lg:gap-y-16" : "space-y-20 sm:space-y-28 lg:space-y-36"}`}
+        >
         {work.map((project, index) => {
           const media = project.media.filter((item) => !item.isHidden);
           const cover = media.find((item) => item.isCover) || media[0];
+          const galleryId = project.id.startsWith('gallery-') ? project.id.slice('gallery-'.length) : null;
 
           return (
-            <article key={project.id} className={isGrid ? "min-w-0" : "grid min-w-0 gap-6 lg:grid-cols-[minmax(220px,0.32fr)_minmax(0,1fr)] lg:gap-12"}>
-              <div className={isGrid ? "mb-4" : "lg:sticky lg:top-10 lg:self-start"}>
+            <article key={project.id} className={isMosaic ? "mb-8 min-w-0 break-inside-avoid" : isGrid ? "min-w-0" : "grid min-w-0 gap-6 lg:grid-cols-[minmax(220px,0.32fr)_minmax(0,1fr)] lg:gap-12"}>
+              <div className={isGrid || isMosaic ? "mb-4" : "lg:sticky lg:top-10 lg:self-start"}>
                 <div className="mb-4 flex items-center gap-3 text-[10px] font-semibold tracking-[0.2em] text-neutral-500 uppercase dark:text-neutral-400">
                   <span>{String(index + 1).padStart(2, "0")}</span>
                   <span className="h-px w-8 bg-neutral-300 dark:bg-neutral-700" />
                   <span>{project.year || project.category || "Selected project"}</span>
                 </div>
                 <h2 className="text-2xl font-medium leading-tight tracking-[-0.035em] sm:text-3xl">{project.name}</h2>
+                {galleryId && <Link href={`/portfolio/${user.handle}/gallery/${galleryId}`} className="mt-3 inline-flex min-h-11 items-center font-medium underline underline-offset-4">View complete gallery ({media.length} items)</Link>}
                 {(project.shortDescription || project.description) && (
                   <p className="mt-3 max-w-xl whitespace-pre-line text-sm leading-6 text-neutral-600 dark:text-neutral-300 sm:text-base sm:leading-7">
                     {project.shortDescription || project.description}
@@ -169,13 +184,13 @@ export function PortfolioRenderer({
                 )}
               </div>
 
-              <div className={isGrid ? "space-y-3" : "min-w-0 space-y-3 sm:space-y-4"}>
+              <div className={isGrid || isMosaic ? "space-y-3" : "min-w-0 space-y-3 sm:space-y-4"}>
                 {cover && (
                   <MediaItem item={cover} projectName={project.name} projectId={project.id} handle={user.handle || ""} index={0} />
                 )}
                 {media.length > 1 && (
                   <div className={isGrid ? "grid grid-cols-2 gap-3" : "grid grid-cols-2 gap-3 sm:gap-4"}>
-                    {media.slice(1, isGrid ? 5 : 7).map((item, mediaIndex) => (
+                    {media.filter((item) => item.id !== cover?.id).slice(0, isGrid || isMosaic ? 4 : 6).map((item, mediaIndex) => (
                       <MediaItem key={item.id} item={item} projectName={project.name} projectId={project.id} handle={user.handle || ""} index={mediaIndex + 1} />
                     ))}
                   </div>
@@ -189,7 +204,8 @@ export function PortfolioRenderer({
             </article>
           );
         })}
-      </section>
+        </section>
+      )}
 
       <footer className="border-t border-neutral-200 dark:border-neutral-800">
         <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-5 py-8 text-xs text-neutral-500 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">

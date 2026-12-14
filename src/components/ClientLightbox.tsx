@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
 interface CommentItem {
   id: string;
@@ -134,28 +135,33 @@ export default function ClientLightbox({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col justify-between text-white">
-      <div className="h-16 px-6 border-b border-zinc-800/80 flex justify-between items-center bg-zinc-950/80">
-        <div className="flex items-center gap-4">
-          <button onClick={onClose} className="p-2 text-zinc-400 hover:text-white transition-colors">
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+    <DialogContent aria-describedby={undefined} showCloseButton={false} className="fixed inset-0 top-0 left-0 h-dvh w-screen max-w-none sm:max-w-none translate-x-0 translate-y-0 rounded-none border-0 p-0 bg-black/95 backdrop-blur-xl flex flex-col justify-between gap-0 text-white" onKeyDown={(event) => { if (event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return; if (event.key === 'ArrowLeft') onPrev(); if (event.key === 'ArrowRight') onNext(); }}>
+      <DialogTitle className="sr-only">{item.title}</DialogTitle>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 border-b border-zinc-800/80 bg-zinc-950/80 px-2 sm:min-h-16 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+          <button onClick={onClose} className="min-h-11 shrink-0 px-2 text-zinc-400 hover:text-white transition-colors">
             ✕ Close
           </button>
-          <span className="text-xs font-sans text-zinc-400 border-l border-zinc-800 pl-4">{item.title}</span>
+          <span className="hidden truncate border-l border-zinc-800 pl-4 text-xs text-zinc-400 sm:block">{item.title}</span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-1 py-1 sm:gap-3">
           <button
+            aria-pressed={isFavorite}
             onClick={() => onToggleFavorite(item.id)}
-            className={`px-4 py-1.5 text-xs font-sans uppercase rounded-full transition-all ${
+            className={`min-h-11 px-2 text-xs sm:min-h-0 pointer-coarse:min-h-11 sm:px-4 sm:py-1.5 font-sans uppercase rounded-full transition-all ${
               isFavorite ? 'bg-primary text-white' : 'border border-zinc-700 text-zinc-300 hover:border-primary'
             }`}
           >
-            {isFavorite ? '♥ Selected' : '♡ Add to Selects'}
+            <span className="sm:hidden">{isFavorite ? '♥ Selected' : '♡ Select'}</span>
+            <span className="hidden sm:inline">{isFavorite ? '♥ Selected' : '♡ Add to Selects'}</span>
           </button>
 
           <button
-            onClick={() => setShowExif(!showExif)}
-            className={`px-3 py-1.5 text-xs font-sans rounded-full border transition-all ${
+            aria-expanded={showExif}
+            onClick={() => { setShowExif(!showExif); setShowComments(false); }}
+            className={`min-h-11 px-2 text-xs sm:min-h-0 pointer-coarse:min-h-11 sm:px-3 sm:py-1.5 font-sans rounded-full border transition-all ${
               showExif ? 'border-primary text-primary' : 'border-zinc-800 text-zinc-400 hover:text-white'
             }`}
           >
@@ -163,8 +169,9 @@ export default function ClientLightbox({
           </button>
 
           <button
-            onClick={() => setShowComments(!showComments)}
-            className={`px-3 py-1.5 text-xs font-sans rounded-full border transition-all ${
+            aria-expanded={showComments}
+            onClick={() => { setShowComments(!showComments); setShowExif(false); }}
+            className={`min-h-11 px-2 text-xs sm:min-h-0 pointer-coarse:min-h-11 sm:px-3 sm:py-1.5 font-sans rounded-full border transition-all ${
               showComments ? 'border-primary text-primary' : 'border-zinc-800 text-zinc-400 hover:text-white'
             }`}
           >
@@ -173,10 +180,10 @@ export default function ClientLightbox({
         </div>
       </div>
 
-      <div className="relative flex-1 flex items-center justify-center p-6 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-1 sm:p-6">
         <button
-          onClick={onPrev}
-          className="absolute left-6 z-10 w-12 h-12 rounded-full bg-zinc-900/80 border border-zinc-800 flex items-center justify-center text-xl text-zinc-300 hover:text-white hover:bg-primary transition-all"
+          onClick={onPrev} aria-label="Previous image"
+          className="absolute left-1 z-10 h-11 w-11 sm:left-6 sm:h-12 sm:w-12 rounded-full bg-zinc-900/80 border border-zinc-800 flex items-center justify-center text-xl text-zinc-300 hover:text-white hover:bg-primary transition-all"
         >
           ‹
         </button>
@@ -186,14 +193,14 @@ export default function ClientLightbox({
         </div>
 
         <button
-          onClick={onNext}
-          className="absolute right-6 z-10 w-12 h-12 rounded-full bg-zinc-900/80 border border-zinc-800 flex items-center justify-center text-xl text-zinc-300 hover:text-white hover:bg-primary transition-all"
+          onClick={onNext} aria-label="Next image"
+          className="absolute right-1 z-10 h-11 w-11 sm:right-6 sm:h-12 sm:w-12 rounded-full bg-zinc-900/80 border border-zinc-800 flex items-center justify-center text-xl text-zinc-300 hover:text-white hover:bg-primary transition-all"
         >
           ›
         </button>
 
         {showExif && (
-          <div className="absolute top-8 right-8 bg-zinc-900/90 border border-zinc-800 p-4 rounded-xl text-xs font-sans space-y-2 max-w-xs shadow-2xl backdrop-blur-md">
+          <div className="absolute top-2 right-2 z-20 max-w-[calc(100%-1rem)] bg-zinc-900/90 sm:top-8 sm:right-8 border border-zinc-800 p-4 rounded-xl text-xs font-sans space-y-2 max-w-xs shadow-2xl backdrop-blur-md">
             <p className="text-primary font-bold border-b border-zinc-800 pb-1">Camera Details</p>
             <p><span className="text-zinc-500">Camera:</span> {item.exif?.camera || 'Unknown'}</p>
             <p><span className="text-zinc-500">Aperture:</span> {item.exif?.aperture || '—'}</p>
@@ -203,14 +210,14 @@ export default function ClientLightbox({
         )}
 
         {showComments && (
-          <div className="absolute top-0 right-0 bottom-0 w-80 bg-zinc-900/95 border-l border-zinc-800 p-6 flex flex-col justify-between shadow-2xl backdrop-blur-md">
-            <div className="space-y-4 overflow-hidden">
+          <div className="absolute inset-y-0 right-0 z-20 flex w-full flex-col overflow-y-auto overscroll-contain border-l border-zinc-800 bg-zinc-900/95 p-4 shadow-2xl backdrop-blur-md sm:w-80 sm:p-6">
+            <div className="flex min-h-28 flex-1 flex-col gap-4">
               <div className="flex justify-between items-center border-b border-zinc-800 pb-3">
                 <h4 className="text-sm font-medium">Comments & Notes</h4>
-                <button onClick={() => setShowComments(false)} className="text-xs text-zinc-500 hover:text-white">✕</button>
+                <button onClick={() => setShowComments(false)} aria-label="Close comments" className="h-11 w-11 text-xs text-zinc-400 hover:text-white">✕</button>
               </div>
 
-              <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-2">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-2">
                 {comments.length === 0 ? (
                   <p className="text-xs text-zinc-500 font-sans">No comments yet.</p>
                 ) : (
@@ -227,19 +234,20 @@ export default function ClientLightbox({
               </div>
             </div>
 
-            <form onSubmit={handleAddComment} className="pt-4 border-t border-zinc-800 space-y-2">
+            <form onSubmit={handleAddComment} className="mt-3 shrink-0 space-y-2 border-t border-zinc-800 pt-3">
               <input
                 type="text"
+                aria-label="Feedback for retoucher"
                 placeholder="Leave feedback for retoucher..."
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
                 maxLength={2000}
-                className="w-full text-xs px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-md text-white focus:border-primary focus:outline-none"
+                className="w-full px-3 py-2 text-base sm:text-sm pointer-coarse:text-base bg-zinc-950 border border-zinc-800 rounded-md text-white focus:border-primary focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={commentLoading || !newComment.trim()}
-                className="w-full py-2 bg-primary hover:bg-primary disabled:opacity-50 text-xs font-sans uppercase tracking-widest rounded-md transition-colors"
+                className="min-h-11 w-full py-2 bg-primary hover:bg-primary disabled:opacity-50 text-xs font-sans uppercase tracking-widest rounded-md transition-colors"
               >
                 {commentLoading ? 'Sending...' : 'Send Comment'}
               </button>
@@ -247,6 +255,7 @@ export default function ClientLightbox({
           </div>
         )}
       </div>
-    </div>
+    </DialogContent>
+    </Dialog>
   );
 }

@@ -1,5 +1,44 @@
 # Changelog
 
+## Gallery video and branding follow-up — 2026-12-08
+
+- Externalized `ffmpeg-static` and `fluent-ffmpeg` from Next server bundling and traced the FFmpeg executable into the upload route. Metadata probing uses packaged FFmpeg because `ffmpeg-static` does not ship `ffprobe`.
+- Split shared studio branding into entitlement-protected `/api/creator/branding` save/discard controls, separate from per-gallery design.
+- Migration 0012 is applied and verified on the authorized current Neon target. Local-storage synthetic MP4 upload/processing, poster retrieval, allowed download, denied-download enforcement, Diptych cover persistence, and existing gallery reads passed. PIN client data hydrates in place, but headless client playback did not reach a confirmed playing state. The local demo lacks the existing custom-branding entitlement, so shared branding writes correctly return 403; cross-gallery save/reload was not tested. iPhone Safari was not tested. Two task fixtures were removed; earlier unrelated smoke fixtures remain.
+- Design-system checks and 10 focused tests pass; scoped lint has no code errors. Full typecheck is blocked by unrelated syntax errors in `src/components/admin/RecentActivityCarousel.tsx`.
+
+## Gallery workspace — 2026-12-08
+
+- Added a compact upload queue with set destinations, progress, and retry while the workspace stays usable.
+- Added visible-media selection, custom set order, move confirmation and undo, and visual set curation for the public portfolio.
+- Added live desktop and phone design previews with Monograph, Contact Sheet, Diptych, and Screening Room.
+- Added private drafts for creator previews, organized client access settings, and linked public portfolio galleries to their eligible media.
+
+## Gallery index — 2026-12-08
+
+- Made gallery covers and captions open the gallery directly, with only the title, media count, and publication status on each entry.
+- Moved sharing and deletion into the gallery workspace and kept portfolio curation accessible from the opened gallery.
+
+## Gallery storage — 2026-12-07
+
+- Added opt-in private Cloudflare R2 storage for gallery media and watermark uploads, with shared caps on stored bytes and daily requests.
+- Routed creator profile photo uploads through the same R2 caps and added a photo picker in account settings.
+
+## Gallery portfolio curation — 2026-12-07
+
+- Moved gallery portfolio actions under More and put set and media selection in Photos & Videos.
+- Preserved gallery settings on portfolio saves and surfaced why a gallery has no eligible media in Portfolio Management.
+
+## Gallery and workspace styling — 2026-12-07
+
+- Improved gallery cover label contrast in both themes, simplified the selected sidebar item to a green outline, and aligned the workspace header divider with the sidebar divider.
+
+## Mobile experience fixes — 2026-12-02
+
+- Added the public site menu on phones and corrected narrow layouts in public pages, the studio calendar and the new quote form.
+- Made gallery actions available on touch and keyboard focus, enabled inline video, and applied a scrollable dialog to demo downloads.
+- Connected the Work archive to the published-project feed and linked its cards by project slug.
+
 ## Documentation consolidation — 2026-10-21
 
 - Added `docs/PROJECT-HANDBOOK.md` as the canonical consolidated reference for product decisions, Better Auth, database safety, UI consistency, current requirements, and agent workflow.

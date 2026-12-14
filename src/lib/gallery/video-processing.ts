@@ -1,5 +1,6 @@
 import ffmpeg from 'fluent-ffmpeg';
 import ffmpegStatic from 'ffmpeg-static';
+import { execFile } from 'node:child_process';
 import { readFile, unlink, writeFile } from 'fs/promises';
 import { randomUUID } from 'crypto';
 
@@ -7,7 +8,10 @@ import { randomUUID } from 'crypto';
 if (!ffmpegStatic || typeof ffmpegStatic !== 'string') {
   throw new Error('FFmpeg static binary path not found. Install ffmpeg-static package.');
 }
-ffmpeg.setFfmpegPath(ffmpegStatic);
+const ffmpegBinaryPath = ffmpegStatic as string;
+ffmpeg.setFfmpegPath(ffmpegBinaryPath);
+// ffmpeg-static ships ffmpeg, not ffprobe. Probe via FFmpeg's input header output,
+// which keeps local and traced Node deployments on the same packaged executable.
 
 export type VideoWatermarkOptions = {
     enabled: boolean;
@@ -40,6 +44,29 @@ type VideoMetadata = {
   format: { duration?: number };
 };
 
+function probeVideo(inputPath: string): Promise<VideoMetadata> {
+  return new Promise((resolve, reject) => {
+    execFile(ffmpegBinaryPath, ['-hide_banner', '-i', inputPath, '-t', '0', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 2 * 1024 * 1024 }, (error, _stdout, stderr) => {
+      if (error && !/Duration:/.test(stderr)) {
+        reject(new Error(`Unable to probe video metadata: ${stderr.slice(-2000)}`));
+        return;
+      }
+      const durationMatch = stderr.match(/Duration:\s*(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)/);
+      const duration = durationMatch ? Number(durationMatch[1]) * 3600 + Number(durationMatch[2]) * 60 + Number(durationMatch[3]) : 0;
+      const streams: VideoStreamMetadata[] = [];
+      for (const line of stderr.split(/\r?\n/)) {
+        if (!/Stream #\d+:\d+/.test(line)) continue;
+        const codecType = /Video:/.test(line) ? 'video' : /Audio:/.test(line) ? 'audio' : null;
+        if (!codecType) continue;
+        const codecName = line.match(/(?:Video|Audio):\s*([\w-]+)/)?.[1];
+        const dimensions = codecType === 'video' ? line.match(/(?:,\s*)?(\d{2,5})x(\d{2,5})(?:\s|,|\[)/) : null;
+        streams.push({ codec_type: codecType, codec_name: codecName, width: dimensions ? Number(dimensions[1]) : undefined, height: dimensions ? Number(dimensions[2]) : undefined });
+      }
+      resolve({ streams, format: { duration } });
+    });
+  });
+}
+
 export type ProcessedVideo = {
     width: number;
     height: number;
@@ -70,13 +97,8 @@ export async function processVideo(
         tmpFilePath = `/tmp/video_${randomUUID()}.mp4`;
         await writeFile(tmpFilePath, input);
 
-        // Probe the video to get metadata
-        const metadata = await new Promise<VideoMetadata>((resolve, reject) => {
-            ffmpeg.ffprobe(tmpFilePath!, (err: Error | null, meta: VideoMetadata) => {
-                if (err) reject(err);
-                else resolve(meta);
-            });
-        });
+        // Probe via the packaged FFmpeg executable; ffmpeg-static does not install ffprobe.
+        const metadata = await probeVideo(tmpFilePath);
 
         const videoStream = metadata.streams.find(
             (stream: VideoStreamMetadata) => stream.codec_type === 'video'

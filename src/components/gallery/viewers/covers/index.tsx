@@ -84,10 +84,19 @@ const compositionLabels: Record<CoverComposition, string> = {
  */
 export function GalleryCoverRenderer({
   composition = 'full_image',
+  coverPhoto,
   ...props
 }: CoverRendererProps) {
   const CoverComponent = compositionMap[composition] ?? FullImageCover;
-  return <CoverComponent {...props} />;
+  // Covers are still images. Keep the playable clip in the gallery grid.
+  let cover = coverPhoto;
+  if (coverPhoto?.mimeType?.startsWith('video/')) {
+    const poster = coverPhoto.thumbnailUrl;
+    cover = poster && poster !== coverPhoto.displayUrl
+      ? { ...coverPhoto, displayUrl: poster, mimeType: null }
+      : null;
+  }
+  return <CoverComponent {...props} coverPhoto={cover} />;
 }
 
 export function getCoverCompositionLabel(composition: CoverComposition): string {

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { creatorProfiles, creatorBusinessProfiles, users } from "@/db/schema";
-import { withCreatorApi } from "@/lib/api/route-boundaries";
+import { ApiError, withCreatorApi } from "@/lib/api/route-boundaries";
+import { saveCreatorProfile } from "@/lib/auth/creator-profile-media";
 
 /* =========================================================
    GET /api/profile
@@ -52,6 +53,7 @@ export async function PATCH(request: Request) {
     const userUpdates = body?.user ?? null;
 
     const operations: Promise<unknown>[] = [];
+    let profileWrite: ReturnType<typeof saveCreatorProfile> | undefined;
 
     if (userUpdates) {
       const allowedUserUpdates: Partial<typeof users.$inferInsert> = {};
@@ -83,29 +85,13 @@ export async function PATCH(request: Request) {
       const allowedProfileUpdates: Partial<typeof creatorProfiles.$inferInsert> = {};
 
       if (typeof profile.bio === "string") allowedProfileUpdates.bio = profile.bio;
-      if (typeof profile.avatarUrl === "string") allowedProfileUpdates.avatarUrl = profile.avatarUrl;
+      if (typeof profile.avatarUrl === "string") allowedProfileUpdates.avatarUrl = profile.avatarUrl.trim() || null;
       if (typeof profile.website === "string") allowedProfileUpdates.website = profile.website;
       if (typeof profile.location === "string") allowedProfileUpdates.location = profile.location;
 
       if (Object.keys(allowedProfileUpdates).length > 0) {
-        operations.push(
-          db
-            .insert(creatorProfiles)
-            .values({
-              userId: user.id,
-              ...allowedProfileUpdates,
-              updatedAt: new Date(),
-            })
-            .onConflictDoUpdate({
-              target: creatorProfiles.userId,
-              set: {
-                ...allowedProfileUpdates,
-                updatedAt: new Date(),
-              },
-            })
-            .returning()
-            .then((result) => result[0])
-        );
+        profileWrite = saveCreatorProfile(user.id, allowedProfileUpdates, true);
+        operations.push(profileWrite);
       }
     }
 
@@ -168,8 +154,10 @@ export async function PATCH(request: Request) {
     return NextResponse.json({
       success: true,
       updated,
+      profile: await profileWrite,
     });
   } catch (error) {
+    if (error instanceof ApiError) throw error;
     console.error("PATCH /api/profile error:", error);
     return NextResponse.json(
       { error: "Failed to update profile" },

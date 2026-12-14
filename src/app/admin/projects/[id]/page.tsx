@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
+import { useTrackRecentAccess } from '@/hooks/useTrackRecentAccess';
 
 const resolveImage = (source?: string | null, fallbackUrl?: string) => {
   if (!source) return fallbackUrl || 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=1200&q=80';
@@ -157,6 +158,32 @@ export default function ProjectEditPage({ params }: { params: Promise<{ id: stri
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [uploading, setUploading] = useState(false);
+
+  // Track recent access - get id from params in useEffect
+  useEffect(() => {
+    let cancelled = false;
+    let projectId: string;
+
+    async function init() {
+      const { id } = await params;
+      projectId = id;
+      // Track recent access
+      if (projectId) {
+        try {
+          await fetch("/api/activity/track-access", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ entityType: "projects", entityId: projectId }),
+          });
+        } catch (err) {
+          console.warn("Failed to track recent access:", err);
+        }
+      }
+    }
+    init();
+
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

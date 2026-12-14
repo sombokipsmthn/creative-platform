@@ -7,6 +7,7 @@ import { Input, Textarea } from '@/components/ui/input';
 import { BUILT_IN_SERVICE_OPTIONS } from '@/lib/production-service-options';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ArrowLeft, ArrowRight, Check, FileText, CircleNotch as Loader2, Plus, Printer, ArrowsClockwise as RefreshCw, FloppyDisk as Save, Trash as Trash2, X } from "@phosphor-icons/react";
+import { useTrackRecentAccess } from '@/hooks/useTrackRecentAccess';
 
 type Client = {
   id: string;
@@ -272,6 +273,9 @@ export default function QuoteDetailPage() {
   const [openItemId, setOpenItemId] = useState<string | null>(null);
   const [equipmentSearch, setEquipmentSearch] = useState('');
   const [invoiceConflict, setInvoiceConflict] = useState<InvoiceConflict | null>(null);
+
+  // Track recent access
+  useTrackRecentAccess("quotes", quoteId || "");
 
   useEffect(() => {
     if (!quoteId) return;

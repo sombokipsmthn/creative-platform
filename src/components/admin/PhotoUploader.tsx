@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Upload, X, Check, CircleNotch as Loader2, Trash as Trash2, ArrowsClockwise as RefreshCw } from "@phosphor-icons/react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { Upload, X, Check, CircleNotch as Loader2, Trash as Trash2, ArrowsClockwise as RefreshCw, CaretDown } from "@phosphor-icons/react";
 import { Button } from '@/components/ui/button';
 
 
@@ -25,10 +25,16 @@ async function createOptimizedPreview(file: File): Promise<File | null> {
   } catch { return null; }
 }
 
-function uploadFormData(url: string, form: FormData, onProgress: (loaded: number, total: number) => void) {
+function uploadFormData(
+  url: string,
+  form: FormData,
+  onProgress: (loaded: number, total: number) => void,
+  onTransferComplete: () => void,
+) {
   return new Promise<Record<string, any>>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("POST", url);
+    request.upload.onload = onTransferComplete;
     request.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(event.loaded, event.total); };
     request.onload = () => {
       let response: Record<string, any> = {};
@@ -37,6 +43,7 @@ function uploadFormData(url: string, form: FormData, onProgress: (loaded: number
       else reject(new Error(response.error || "Upload failed."));
     };
     request.onerror = () => reject(new Error("Network error while uploading."));
+    request.onabort = () => reject(new Error("Upload interrupted."));
     request.send(form);
   });
 }
@@ -45,157 +52,105 @@ interface UploadItem {
   id: string;
   file: File;
   previewUrl: string;
-  status: 'queued' | 'uploading' | 'uploaded' | 'failed';
+  status: 'queued' | 'uploading' | 'processing' | 'uploaded' | 'failed';
   progress: number;
   error: string | null;
   photoId?: string;
+  collectionId: string | null;
 }
 
+export type PhotoUploaderHandle = { addFiles: (files: FileList | File[]) => void };
+
 interface PhotoUploaderProps {
+  ref?: Ref<PhotoUploaderHandle>;
   galleryId: string;
   onUploadComplete: () => void;
+  triggerUpload?: number;
+  compact?: boolean;
+  collectionId?: string | null;
+  collections?: Array<{ id: string; title: string }>;
+  className?: string;
 }
 
 export default function PhotoUploader({
+  ref,
   galleryId,
   onUploadComplete,
+  triggerUpload = 0,
+  compact = false,
+  collectionId = null,
+  collections = [],
+  className,
 }: PhotoUploaderProps) {
   const [uploadItems, setUploadItems] = useState<UploadItem[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const pending = useRef<UploadItem[]>([]);
+  const processingQueue = useRef(false);
+  const uploadCollectionId = collectionId ?? '';
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrlsRef = useRef(new Set<string>());
 
-  const generateId = () => Math.random().toString(36).substring(2, 9);
+  useEffect(() => {
+    if (triggerUpload > 0) fileInputRef.current?.click();
+  }, [triggerUpload]);
 
-  const addFiles = (files: FileList | File[] | null) => {
-    if (!files?.length) return;
-
-    const newItems: UploadItem[] = Array.from(files).map((file) => {
-      const previewUrl = URL.createObjectURL(file);
-      previewUrlsRef.current.add(previewUrl);
-      return {
-      id: generateId(),
-      file,
-      previewUrl,
-      status: 'queued',
-      progress: 0,
-      error: null,
-    };
-    });
-
-    setUploadItems((prev) => [...prev, ...newItems]);
-
-    if (!isUploading) {
-      processUploadQueue(newItems);
-    }
-  };
-
-  const handleFileInputChange = (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    addFiles(e.target.files);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  };
-
-  const removeItem = (id: string) => {
-    setUploadItems((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target) {
-        URL.revokeObjectURL(target.previewUrl);
-        previewUrlsRef.current.delete(target.previewUrl);
-      }
-      return prev.filter((item) => item.id !== id);
-    });
-  };
-
-  const retryItem = (id: string) => {
-    setUploadItems((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, status: 'queued', progress: 0, error: null }
-          : item
-      )
-    );
-    if (!isUploading) {
-      processUploadQueue(uploadItems.filter((i) => i.id === id));
-    }
-  };
-
-  const clearCompleted = () => {
-    setUploadItems((prev) => {
-      const completed = prev.filter(
-        (item) =>
-          item.status === 'uploaded' || item.status === 'failed'
-      );
-      completed.forEach((item) => {
-        URL.revokeObjectURL(item.previewUrl);
-        previewUrlsRef.current.delete(item.previewUrl);
-      });
-      return prev.filter(
-        (item) => item.status === 'queued' || item.status === 'uploading'
-      );
-    });
-  };
-
-  const processUploadQueue = async (queue: UploadItem[]) => {
-    const items = queue.length > 0 ? queue : [];
-
-    if (items.length === 0) {
-      setIsUploading(false);
-      onUploadComplete();
-      return;
-    }
-
+  const processUploadQueue = async () => {
+    if (processingQueue.current) return;
+    processingQueue.current = true;
     setIsUploading(true);
 
-    // Process one file at a time to avoid overwhelming the server
-    for (const item of items) {
+    // New files can join the queue while a transfer is in progress.
+    for (let item = pending.current.shift(); item; item = pending.current.shift()) {
+      const current = item;
       setUploadItems((prev) =>
         prev.map((i) =>
-          i.id === item.id
-            ? { ...i, status: 'uploading', progress: 0 }
+          i.id === current.id
+            ? { ...i, status: 'uploading', progress: current.photoId ? 70 : 0 }
             : i
         )
       );
 
+      const upload = (url: string, form: FormData, start: number, end: number) => uploadFormData(
+        url, form,
+        (loaded, total) => setUploadItems((previous) => previous.map((entry) => entry.id === current.id
+          ? { ...entry, progress: start + Math.round((loaded / total) * (end - start)) } : entry)),
+        () => setUploadItems((previous) => previous.map((entry) => entry.id === current.id
+          ? { ...entry, status: 'processing' } : entry)),
+      );
+
       try {
-        const optimizedPreview = item.photoId ? null : await createOptimizedPreview(item.file);
-        let photoId = item.photoId || "";
+        const optimizedPreview = current.photoId ? null : await createOptimizedPreview(current.file);
+        let photoId = current.photoId || "";
         if (optimizedPreview) {
           const previewForm = new FormData();
           previewForm.append("galleryId", galleryId);
+          if (current.collectionId) previewForm.append("collectionId", current.collectionId);
           previewForm.append("file", optimizedPreview);
-          const previewResponse = await uploadFormData("/api/galleries/upload", previewForm, (loaded, total) => {
-            setUploadItems((prev) => prev.map((i) => i.id === item.id ? { ...i, progress: Math.round((loaded / total) * 70) } : i));
-          });
+          const previewResponse = await upload("/api/galleries/upload", previewForm, 0, 70);
           photoId = typeof previewResponse.photo?.id === "string" ? previewResponse.photo.id : "";
           if (!photoId) throw new Error("Preview uploaded, but the media record was not returned.");
-          setUploadItems((prev) => prev.map((i) => i.id === item.id ? { ...i, photoId, progress: 70 } : i));
+          setUploadItems((prev) => prev.map((i) => i.id === current.id ? { ...i, photoId, status: 'uploading', progress: 70 } : i));
           onUploadComplete();
         }
         if (photoId) {
           const originalForm = new FormData();
           originalForm.append("galleryId", galleryId);
           originalForm.append("photoId", photoId);
-          originalForm.append("file", item.file);
-          await uploadFormData("/api/galleries/upload/original", originalForm, (loaded, total) => {
-            setUploadItems((prev) => prev.map((i) => i.id === item.id ? { ...i, progress: 70 + Math.round((loaded / total) * 30) } : i));
-          });
+          originalForm.append("file", current.file);
+          await upload("/api/galleries/upload/original", originalForm, 70, 100);
         } else {
           const form = new FormData();
           form.append("galleryId", galleryId);
-          form.append("file", item.file);
-          await uploadFormData("/api/galleries/upload", form, (loaded, total) => {
-            setUploadItems((prev) => prev.map((i) => i.id === item.id ? { ...i, progress: Math.round((loaded / total) * 100) } : i));
-          });
+          if (current.collectionId) form.append("collectionId", current.collectionId);
+          form.append("file", current.file);
+          await upload("/api/galleries/upload", form, 0, 100);
         }
 
         setUploadItems((prev) =>
           prev.map((i) =>
-            i.id === item.id
+            i.id === current.id
               ? { ...i, status: 'uploaded', progress: 100, error: null }
               : i
           )
@@ -208,8 +163,8 @@ export default function PhotoUploader({
 
         setUploadItems((prev) =>
           prev.map((i) =>
-            i.id === item.id
-              ? { ...i, status: 'failed', progress: 0, error: errorMessage }
+            i.id === current.id
+              ? { ...i, status: 'failed', error: errorMessage }
               : i
           )
         );
@@ -217,8 +172,80 @@ export default function PhotoUploader({
     }
 
     // Continue uploading while the user works on the rest of the page
+    processingQueue.current = false;
     setIsUploading(false);
     onUploadComplete();
+  };
+
+  const generateId = () => Math.random().toString(36).substring(2, 9);
+
+  const addFiles = (files: FileList | File[] | null) => {
+    if (!files?.length) return;
+
+    const newItems: UploadItem[] = Array.from(files).map((file) => {
+      const previewUrl = URL.createObjectURL(file);
+      previewUrlsRef.current.add(previewUrl);
+      return {
+        id: generateId(),
+        file,
+        previewUrl,
+        status: 'queued',
+        progress: 0,
+        error: null,
+        collectionId: uploadCollectionId || null,
+      };
+    });
+
+    setUploadItems((prev) => [...prev, ...newItems]);
+
+    pending.current.push(...newItems);
+    void processUploadQueue();
+  };
+
+  useImperativeHandle(ref, () => ({ addFiles }));
+
+  const handleFileInputChange = (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    addFiles(e.target.files);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const removeItem = (id: string) => {
+    pending.current = pending.current.filter((item) => item.id !== id);
+    setUploadItems((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target) {
+        URL.revokeObjectURL(target.previewUrl);
+        previewUrlsRef.current.delete(target.previewUrl);
+      }
+      return prev.filter((item) => item.id !== id);
+    });
+  };
+
+  const retryItem = (id: string) => {
+    const item = uploadItems.find((entry) => entry.id === id && entry.status === 'failed');
+    if (!item || pending.current.some((entry) => entry.id === id)) return;
+    const retried = { ...item, status: 'queued' as const, progress: item.photoId ? 70 : 0, error: null };
+    pending.current.push(retried);
+    setUploadItems((previous) => previous.map((entry) => entry.id === id ? retried : entry));
+    void processUploadQueue();
+  };
+
+  const clearCompleted = () => {
+    setUploadItems((prev) => {
+      const completed = prev.filter(
+        (item) =>
+          item.status === 'uploaded'
+      );
+      completed.forEach((item) => {
+        URL.revokeObjectURL(item.previewUrl);
+        previewUrlsRef.current.delete(item.previewUrl);
+      });
+      return prev.filter((item) => item.status !== 'uploaded');
+    });
   };
 
   // Keep previews alive while the queue updates; release them when each item clears or this uploader unmounts.
@@ -259,7 +286,7 @@ export default function PhotoUploader({
   ).length;
 
   return (
-    <div className="space-y-4">
+    <div className={className ?? 'space-y-4'}>
       {/* File Input */}
       <input
         ref={fileInputRef}
@@ -272,7 +299,7 @@ export default function PhotoUploader({
       />
 
       {/* Drop Zone - Compact */}
-      <div
+      {!compact && <div
         onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
         onDragOver={handleDragOver}
@@ -287,34 +314,31 @@ export default function PhotoUploader({
           }
         }}
         aria-label="Upload gallery media: drag and drop or press Enter to browse files"
-        className={`relative flex min-h-[6rem] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-4 text-center transition-colors ${
+        className={`relative flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           isDragging
-            ? 'border-[var(--color-accent)] bg-[var(--color-accent-light)]'
-            : 'border-[var(--color-border-subtle)] hover:border-[var(--color-accent)] hover:bg-[var(--color-bg-soft)]'
+            ? 'bg-[var(--color-accent-light)] text-[var(--color-accent)]'
+            : 'text-[var(--color-text-muted)] hover:bg-[var(--color-bg-soft)] hover:text-[var(--color-text-primary)]'
         }`}
       >
-        <Upload
-          className={`mb-2 h-6 w-6 ${
-            isDragging ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-muted)]'
-          }`}
-        />
+        <Upload className="h-4 w-4 shrink-0" />
         <p className="text-sm font-medium">
-          {isDragging
-            ? 'Drop photos to upload'
-            : 'Drag & drop photos here'}
+          {isDragging ? 'Drop media to upload' : 'Add media'}
         </p>
-        <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-          or{' '}
-          <span className="font-medium text-[var(--color-accent)]">
-            browse files
-          </span>{' '}
-          &mdash; JPEG, PNG, WebP, HEIC, HEIF, MP4, MOV, AVI, MKV, WebM, FLV, WMV (max 100MB each)
+        <p className="truncate text-xs text-[var(--color-text-muted)]">
+          or browse files · Images and video (max 100MB each)
         </p>
-      </div>
+      </div>}
+      {!compact && collections.length > 0 && <label className="flex items-center gap-2 text-sm text-muted-foreground">
+        Upload destination
+        <select aria-label="Upload destination" value={uploadCollectionId} disabled>
+          <option value="">Unassigned</option>
+          {collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.title}</option>)}
+        </select>
+      </label>}
 
       {/* Upload Queue */}
       {uploadItems.length > 0 && (
-        <div className="space-y-3">
+        <section className="space-y-2 rounded-lg border bg-card p-3" aria-label="Upload queue">
           {/* Summary Row */}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-xs font-medium text-[var(--color-text-muted)]" role="status" aria-live="polite">
@@ -329,6 +353,9 @@ export default function PhotoUploader({
             </span>
 
             <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="ghost" size="sm" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>
+                <CaretDown aria-hidden="true" className={detailsOpen ? 'rotate-180' : ''} /> {detailsOpen ? 'Hide files' : 'Show files'}
+              </Button>
               <Button
                 variant="secondary"
                 size="sm"
@@ -340,21 +367,21 @@ export default function PhotoUploader({
                 <Upload className="h-3.5 w-3.5" />
                 Add more
               </Button>
-              {(failedCount > 0 || uploadedCount > 0) && (
+              {uploadedCount > 0 && (
                 <Button
                   variant="secondary"
                   size="sm"
                   onClick={clearCompleted}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Clear
+                  Clear completed
                 </Button>
               )}
             </div>
           </div>
 
-          {/* File List */}
-          <ul className="divide-y divide-[var(--color-border-subtle)] rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg)]">
+          {isUploading && <progress aria-label="Overall upload progress" className="block h-1 w-full accent-primary" max={uploadItems.length * 100} value={uploadItems.reduce((sum, item) => sum + item.progress, 0)} />}
+          {detailsOpen && <ul className="max-h-52 divide-y overflow-y-auto rounded-md border">
             {uploadItems.map((item) => (
               <li
                 key={item.id}
@@ -375,7 +402,7 @@ export default function PhotoUploader({
                     {item.file.name}
                   </p>
                   <p className="text-xs text-[var(--color-text-muted)]">
-                    {(item.file.size / 1024 / 1024).toFixed(2)} MB
+                    {(item.file.size / 1024 / 1024).toFixed(2)} MB · {item.collectionId ? collections.find((collection) => collection.id === item.collectionId)?.title ?? 'Set removed' : 'Unassigned'}
                     {item.error && (
                       <span className="ml-2 text-[var(--color-danger)]">
                         {item.error}
@@ -402,10 +429,10 @@ export default function PhotoUploader({
                     </>
                   )}
 
-                  {item.status === 'uploading' && (
+                  {(item.status === 'uploading' || item.status === 'processing') && (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--color-accent)]" />
-                      <span aria-label={`Uploading ${item.file.name}: ${item.progress}%`}>{item.progress}%</span>
+                      <span>{item.status === 'processing' ? 'Processing' : `Uploading ${item.progress}%`}</span>
                     </>
                   )}
 
@@ -429,30 +456,16 @@ export default function PhotoUploader({
                         <RefreshCw className="h-3 w-3" />
                         Retry
                       </button>
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Dismiss failed upload ${item.file.name}`} onClick={() => removeItem(item.id)}>
+                        <X aria-hidden="true" />
+                      </Button>
                     </>
                   )}
                 </div>
               </li>
             ))}
-          </ul>
-
-          {/* Completion Message */}
-          {!isUploading &&
-            uploadItems.length > 0 &&
-            failedCount === 0 && (
-              <div className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-soft)] p-4 text-center">
-                <Check className="mx-auto mb-2 h-6 w-6 text-[var(--color-success)]" />
-                <p className="text-sm font-medium">
-                  {uploadedCount} photo{uploadedCount !== 1 ? 's' : ''}{' '}
-                  uploaded
-                </p>
-                <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-                  Your photos are now available in the gallery. You can keep
-                  working or upload more.
-                </p>
-              </div>
-            )}
-        </div>
+          </ul>}
+        </section>
       )}
     </div>
   );

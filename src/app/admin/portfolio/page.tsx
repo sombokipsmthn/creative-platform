@@ -45,6 +45,59 @@ type ApiData = Omit<PortfolioData, "projects"> & {
   };
 };
 
+const steps = [
+  { label: "Content", detail: "Choose the work", icon: Images },
+  { label: "Design", detail: "Shape the presentation", icon: Palette },
+  { label: "Publish", detail: "Share it with the world", icon: Globe },
+];
+
+function ProjectCard({
+  project,
+  selected,
+  onToggle,
+}: {
+  project: PortfolioProject;
+  selected: boolean;
+  onToggle: () => void;
+}) {
+  const cover = project.media.find((item) => item.isCover) || project.media[0];
+  const image = cover?.displayUrl || cover?.thumbnailUrl || cover?.originalUrl;
+
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={selected}
+      className={`group overflow-hidden rounded-2xl border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${selected ? "border-primary bg-primary/[0.04] shadow-sm" : "border-border bg-card hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"}`}
+    >
+      <div className="relative aspect-[16/10] overflow-hidden bg-muted">
+        {image ? (
+          <img src={image} alt={project.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" loading="lazy" />
+        ) : (
+          <div className="grid h-full place-items-center bg-[radial-gradient(circle_at_70%_20%,color-mix(in oklab,var(--primary) 16%,transparent),transparent_45%),linear-gradient(135deg,var(--muted),var(--background))]">
+            <ImageIcon className="h-8 w-8 text-muted-foreground/50" />
+          </div>
+        )}
+        <span className={`absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-full border shadow-sm backdrop-blur ${selected ? "border-primary bg-primary text-primary-foreground" : "border-white/70 bg-white/90 text-transparent"}`}>
+          <Check className="h-4 w-4" weight="bold" />
+        </span>
+        {project.category && (
+          <span className="absolute bottom-3 left-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur">
+            {project.category}
+          </span>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-3 p-3.5">
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">{project.name}</span>
+          <span className="mt-1 block text-xs text-muted-foreground">{project.media.length} media items{project.year ? ` · ${project.year}` : ""}</span>
+        </span>
+        <span className={`shrink-0 text-xs font-medium ${selected ? "text-primary" : "text-muted-foreground"}`}>{selected ? "Included" : "Add"}</span>
+      </div>
+    </button>
+  );
+}
+
 export default function PortfolioAdminPage() {
   const [data, setData] = useState<ApiData | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -58,6 +111,7 @@ export default function PortfolioAdminPage() {
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [previewMode, setPreviewMode] = useState<"full" | "gallery">("full");
 
   async function loadPortfolio() {
     setLoadError("");
@@ -98,6 +152,11 @@ export default function PortfolioAdminPage() {
     () => selected.map((id) => eligibleProjects.find((project) => project.id === id)).filter((project): project is PortfolioProject => Boolean(project)),
     [eligibleProjects, selected],
   );
+  const selectedMediaCount = useMemo(
+    () => selectedProjects.reduce((total, project) => total + project.media.length, 0),
+    [selectedProjects],
+  );
+  const galleryMediaCount = data?.gallerySelections.reduce((total, gallery) => total + gallery.mediaCount, 0) ?? 0;
 
   function moveSelectedProjectBefore(draggedId: string, targetId: string) {
     if (draggedId === targetId) return;
@@ -120,13 +179,7 @@ export default function PortfolioAdminPage() {
       const response = await fetch("/api/portfolio", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          headline,
-          contactEmail,
-          layout,
-          selectedProjectIds: selected,
-          isPublished: nextPublished,
-        }),
+        body: JSON.stringify({ headline, contactEmail, layout, selectedProjectIds: selected, isPublished: nextPublished }),
       });
       const body = await response.json().catch(() => ({})) as { error?: string; limit?: number; published?: number };
       if (!response.ok) {
@@ -170,12 +223,16 @@ export default function PortfolioAdminPage() {
     });
   }
 
+  function toggleProject(id: string) {
+    setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  }
+
   if (!data) {
     return (
       <div className="min-h-screen px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
         <div className="mx-auto w-full max-w-7xl">
           {loadError ? (
-            <section className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 sm:p-6" role="alert">
+            <section className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 sm:p-6" role="alert">
               <h1 className="text-lg font-semibold">Portfolio settings unavailable</h1>
               <p className="mt-2 text-sm text-muted-foreground">{loadError}</p>
               <Button type="button" variant="outline" className="mt-4" onClick={() => void loadPortfolio()}>Retry</Button>
@@ -184,7 +241,7 @@ export default function PortfolioAdminPage() {
             <section className="space-y-4" role="status" aria-live="polite" aria-label="Loading portfolio settings">
               <div className="h-8 w-56 animate-pulse rounded bg-muted" />
               <div className="h-4 w-80 max-w-full animate-pulse rounded bg-muted" />
-              <div className="h-48 rounded-xl border bg-card" />
+              <div className="h-56 rounded-2xl border bg-card" />
             </section>
           )}
         </div>
@@ -204,18 +261,9 @@ export default function PortfolioAdminPage() {
     },
     projects: [...selectedProjects, ...data.galleryPreviewProjects],
   };
-
-  // Build gallery preview data for the gallery-only view
   const galleryPreviewData: PortfolioData = {
     ...data,
-    portfolio: {
-      ...data.portfolio,
-      headline,
-      contactEmail,
-      layout,
-      selectedProjectIds: selected,
-      isPublished: published,
-    },
+    portfolio: { ...data.portfolio, headline, contactEmail, layout, selectedProjectIds: selected, isPublished: published },
     projects: [...data.galleryPreviewProjects],
   };
 
@@ -225,7 +273,7 @@ export default function PortfolioAdminPage() {
         <div className="mx-auto w-full max-w-7xl">
           <AdminPageHeader
             title="Portfolio preview"
-            description="Preview the selected projects and presentation settings before publishing."
+            description="See how your selected work and presentation settings come together."
             breadcrumb={{ label: "Portfolio editor", href: "/admin/portfolio" }}
             primaryAction={
               <>
@@ -252,11 +300,7 @@ export default function PortfolioAdminPage() {
             }
           />
           <div className="mt-6 overflow-hidden rounded-2xl border bg-background">
-            {previewMode === 'gallery' ? (
-              <PortfolioRenderer data={galleryPreviewData} preview />
-            ) : (
-              <PortfolioRenderer data={previewData} preview />
-            )}
+            {previewMode === "gallery" ? <PortfolioRenderer data={galleryPreviewData} preview /> : <PortfolioRenderer data={previewData} preview />}
           </div>
         </div>
       </div>
@@ -264,8 +308,8 @@ export default function PortfolioAdminPage() {
   }
 
   return (
-    <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
-      <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="min-h-screen px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
+      <div className="mx-auto w-full max-w-[1500px] space-y-7">
         <AdminPageHeader
           title="Your portfolio"
           description="Curate public-safe gallery media and published projects, preview privately, then publish or unpublish explicitly."
@@ -318,6 +362,7 @@ export default function PortfolioAdminPage() {
               )}
             </div>
           </div>
+          <WorkspaceIllustration variant="portfolio" className="min-h-[220px] lg:min-h-[260px]" label="Abstract preview of a visual portfolio layout" />
         </section>
 
         <section className="rounded-xl border bg-card text-card-foreground shadow-sm">
@@ -388,12 +433,33 @@ export default function PortfolioAdminPage() {
                 <p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">Create a gallery to feature its sets or individual media on your portfolio.</p>
                 <Button className="mt-4" type="button" variant="outline" onClick={() => { window.location.href = "/admin/galleries"; }}>Manage galleries <ExternalLink className="h-4 w-4" aria-hidden="true" /></Button>
               </div>
-            </div>
-          )}
+            ) : (
+              <div className="mt-5 grid items-center gap-4 rounded-xl border border-dashed p-4 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] sm:p-5">
+                <WorkspaceIllustration variant="empty" className="min-h-[160px]" label="Illustration of an empty portfolio collection" />
+                <div className="py-2"><h3 className="font-semibold">Your portfolio is ready for its first collection</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">Choose a gallery, then include all eligible media or select individual images inside the gallery editor.</p><Button className="mt-4" type="button" variant="outline" onClick={() => { window.location.href = "/admin/galleries"; }}>Explore galleries <ExternalLink className="h-4 w-4" /></Button></div>
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-2xl border bg-card p-4 sm:p-6">
+            <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="font-semibold">Additional projects</h3><p className="mt-1 text-sm text-muted-foreground">Select published projects that are not already included through gallery curation.</p></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{selected.length} selected</span></div>
+            {eligibleProjects.length ? (
+              <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {eligibleProjects.map((project) => <ProjectCard key={project.id} project={project} selected={selected.includes(project.id)} onToggle={() => toggleProject(project.id)} />)}
+              </div>
+            ) : (
+              <div className="mt-5 flex items-center gap-3 rounded-xl border border-dashed p-4"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-muted"><SquaresFour className="h-5 w-5 text-muted-foreground" /></span><p className="text-sm text-muted-foreground">No additional published projects are available. You can still build your portfolio from curated gallery content.</p></div>
+            )}
+          </section>
         </section>
 
-        <section className="rounded-xl border bg-card text-card-foreground shadow-sm">
-          <div className="flex flex-col gap-2 border-b px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-7">
+        <section id="portfolio-design" className="scroll-mt-6 rounded-2xl border bg-card p-4 sm:p-6">
+          <div className="mb-5"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">02 · Design</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">Set the visual direction</h2><p className="mt-1 text-sm text-muted-foreground">Your choices shape the public-facing introduction and project layout.</p></div>
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+            <div className="space-y-4">
+              <label className="block space-y-1.5"><span className="text-sm font-medium">Portfolio headline</span><Input value={headline} onChange={(event) => setHeadline(event.target.value)} placeholder="A short statement about your practice" /><span className="text-xs text-muted-foreground">A clear introduction works best. Keep it personal and concise.</span></label>
+              <label className="block space-y-1.5"><span className="text-sm font-medium">Public contact email</span><Input type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} placeholder={data.user.email} /></label>
+            </div>
             <div>
               <h2 className="text-xl font-semibold tracking-tight">Additional projects</h2>
               <p className="mt-1 text-sm text-muted-foreground">Include published projects not already represented by galleries. Drag selected projects to reorder them; keyboard Move up/down buttons are also available.</p>
@@ -459,12 +525,6 @@ export default function PortfolioAdminPage() {
             <span>{message || (published ? 'Public portfolio is live. Unpublish to remove it from public access.' : 'Draft changes stay private until you publish.')}</span>
           </div>
         </section>
-
-        {published && data.user.handle && (
-          <a className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline" href={`/p/${data.user.handle}`} target="_blank" rel="noreferrer">
-            Open public portfolio <ExternalLink className="h-4 w-4" />
-          </a>
-        )}
       </div>
     </div>
   );

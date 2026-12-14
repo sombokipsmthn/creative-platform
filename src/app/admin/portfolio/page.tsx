@@ -70,7 +70,7 @@ function ProjectCard({
         {image ? (
           <img src={image} alt={project.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" loading="lazy" />
         ) : (
-          <div className="grid h-full place-items-center bg-[radial-gradient(circle_at_70%_20%,hsl(var(--primary)/.16),transparent_45%),linear-gradient(135deg,hsl(var(--muted)),hsl(var(--background)))]">
+          <div className="grid h-full place-items-center bg-[radial-gradient(circle_at_70%_20%,color-mix(in oklab,var(--primary) 16%,transparent),transparent_45%),linear-gradient(135deg,var(--muted),var(--background))]">
             <ImageIcon className="h-8 w-8 text-muted-foreground/50" />
           </div>
         )}

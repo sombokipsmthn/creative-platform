@@ -6,7 +6,6 @@ import Image from 'next/image';
 
 import ClientLightbox from '@/components/ClientLightbox';
 import DownloadModal from '@/components/DownloadModal';
-import ThemeToggle from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import Header from '@/components/header';
 import Footer from '@/components/Footer';
@@ -89,6 +88,7 @@ export default function ClientGalleryPortal({
 
   const [pin, setPin] = useState('');
   const [verified, setVerified] = useState(false);
+  const [invalidPin, setInvalidPin] = useState(false);
 
   const [favorites, setFavorites] = useState<string[]>([]);
   const [lightbox, setLightbox] = useState<number | null>(null);
@@ -104,7 +104,7 @@ export default function ClientGalleryPortal({
 
   if (!verified) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-black p-6">
+      <div className="min-h-dvh flex items-center justify-center bg-slate-50 dark:bg-black p-6">
         <Card className="max-w-md w-full p-6 text-center space-y-4">
           <p className="text-xs font-sans uppercase text-primary dark:text-primary">
             Private Client Gallery
@@ -118,23 +118,25 @@ export default function ClientGalleryPortal({
             PIN: {gallery.pin}
           </p>
 
-          <input
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            className="w-full text-center text-3xl tracking-widest p-3 rounded-lg bg-slate-100 dark:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-ring"
-            maxLength={4}
-          />
+          <form className="space-y-4" onSubmit={(event) => {
+            event.preventDefault();
+            const valid = pin.trim() === gallery.pin;
+            setVerified(valid);
+            setInvalidPin(!valid);
+          }}>
+            <input
+              aria-invalid={invalidPin}
+              aria-label="Gallery PIN"
+              inputMode="numeric"
+              value={pin}
+              onChange={(e) => { setPin(e.target.value); setInvalidPin(false); }}
+              className="w-full text-center text-3xl tracking-widest p-3 rounded-lg bg-slate-100 dark:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-ring"
+              maxLength={4}
+            />
 
-          <Button
-            onClick={() => {
-              if (pin === gallery.pin) {
-                setVerified(true);
-              }
-            }}
-            className="w-full mt-4"
-          >
-            Access Gallery
-          </Button>
+            {invalidPin && <p role="alert" className="text-sm text-destructive">Incorrect PIN. Try again.</p>}
+            <Button type="submit" className="min-h-11 w-full">Access Gallery</Button>
+          </form>
         </Card>
       </div>
     );
@@ -160,19 +162,22 @@ export default function ClientGalleryPortal({
         <main className="grid md:grid-cols-3 gap-6 mt-6">
           {gallery.items.map((item, index) => (
             <Card key={item.id}>
-              <div className="relative aspect-square cursor-pointer" onClick={() => setLightbox(index)}>
+              <button type="button" className="relative block aspect-square w-full cursor-pointer rounded-t-lg" onClick={() => setLightbox(index)} aria-label={`Open ${item.title}`}>
                 <Image
                   src={item.url}
                   alt={item.title}
                   fill
+                  sizes="(min-width: 768px) 33vw, calc(100vw - 3rem)"
                   className="object-cover rounded-t-lg"
                 />
-              </div>
+              </button>
 
               <div className="p-4 flex justify-between items-center">
                 <span className="text-xs font-medium">{item.title}</span>
 
                 <Button
+                  aria-label={favorites.includes(item.id) ? "Remove from selects" : "Add to selects"}
+                  aria-pressed={favorites.includes(item.id)}
                   onClick={() => toggleFavorite(item.id)}
                   size="lg"
                 >

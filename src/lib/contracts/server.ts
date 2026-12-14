@@ -6,6 +6,7 @@ import { generateContractNumber } from '@/lib/utils'; // We'll create this helpe
 
 // Helper to get current user ID from Better Auth (assuming we have a helper)
 import getCurrentUser from '@/lib/auth/get-current-user';
+import { publishActivity } from '@/lib/activity/service';
 
 // Contracts API functions
 
@@ -44,10 +45,9 @@ export async function fetchContracts({ search, status, clientId, limit = 50, off
   clientId?: string;
   limit?: number;
   offset?: number;
-}) {
-      const user = await getCurrentUser();
-    if (!user) throw new Error("Unauthenticated");
-    const userId = user.id;
+}, authenticatedUserId?: string) {
+  const userId = authenticatedUserId ?? (await getCurrentUser())?.id;
+  if (!userId) throw new Error("Unauthenticated");
   if (!userId) throw new Error('Unauthenticated');
 
   let where = and(eq(contracts.creatorId, userId));
@@ -121,6 +121,19 @@ export async function createContract(data: NewContractInput) {
     eventType: 'created',
     metadata: { ...data },
     createdAt: new Date(),
+  });
+
+  // Publish activity
+  await publishActivity({
+    creatorId: userId,
+    module: "contracts",
+    eventType: "created",
+    entityType: "contract",
+    entityId: newContract.id,
+    title: "Contract created",
+    description: newContract.title,
+    href: `/admin/contracts/${newContract.id}`,
+    idempotencyKey: `${userId}:contracts:created:${newContract.id}`,
   });
 
   return newContract;
@@ -197,6 +210,19 @@ export async function sendContract(id: string) {
     eventType: 'sent',
     metadata: {},
     createdAt: new Date(),
+  });
+
+  // Publish activity
+  await publishActivity({
+    creatorId: userId,
+    module: "contracts",
+    eventType: "sent",
+    entityType: "contract",
+    entityId: updatedContract.id,
+    title: "Contract sent to client",
+    description: updatedContract.title,
+    href: `/admin/contracts/${updatedContract.id}`,
+    idempotencyKey: `${userId}:contracts:sent:${updatedContract.id}`,
   });
 
   return updatedContract;
@@ -277,10 +303,9 @@ export async function saveContractAsTemplate(id: string, data: ContractTemplateI
   return newTemplate;
 }
 
-export async function fetchContractStats() {
-      const user = await getCurrentUser();
-    if (!user) throw new Error("Unauthenticated");
-    const userId = user.id;
+export async function fetchContractStats(authenticatedUserId?: string) {
+  const userId = authenticatedUserId ?? (await getCurrentUser())?.id;
+  if (!userId) throw new Error("Unauthenticated");
   if (!userId) throw new Error('Unauthenticated');
 
   const stats = await db.select({
@@ -303,10 +328,9 @@ export async function fetchContractTemplates({ search, category, limit = 50, off
   category?: string;
   limit?: number;
   offset?: number;
-}) {
-      const user = await getCurrentUser();
-    if (!user) throw new Error("Unauthenticated");
-    const userId = user.id;
+}, authenticatedUserId?: string) {
+  const userId = authenticatedUserId ?? (await getCurrentUser())?.id;
+  if (!userId) throw new Error("Unauthenticated");
   if (!userId) throw new Error('Unauthenticated');
 
   let where = and(
@@ -423,6 +447,21 @@ export async function getPublicContract(token: string) {
         metadata: {},
         createdAt: viewedAt,
       });
+
+      // Publish activity for viewed contract
+      await publishActivity({
+        creatorId: contract.creatorId,
+        module: "contracts",
+        eventType: "viewed",
+        entityType: "contract",
+        entityId: contract.id,
+        title: "Contract viewed",
+        description: contract.title,
+        href: `/admin/contracts/${contract.id}`,
+        idempotencyKey: `${contract.creatorId}:contracts:viewed:${contract.id}:${Date.now()}`,
+        actorType: "client",
+      });
+
       return viewedContract;
     }
   }
@@ -464,6 +503,20 @@ export async function signPublicContract(token: string, signatureData: unknown) 
     createdAt: new Date(),
   });
 
+  // Publish activity for signed contract
+  await publishActivity({
+    creatorId: contract.creatorId,
+    module: "contracts",
+    eventType: "signed",
+    entityType: "contract",
+    entityId: contract.id,
+    title: "Contract signed",
+    description: contract.title,
+    href: `/admin/contracts/${contract.id}`,
+    idempotencyKey: `${contract.creatorId}:contracts:signed:${contract.id}`,
+    actorType: "client",
+  });
+
   return contract;
 }
 
@@ -499,6 +552,20 @@ export async function declinePublicContract(token: string, signatureData: unknow
     eventType: 'declined',
     metadata: signatureData,
     createdAt: declinedAt,
+  });
+
+  // Publish activity for declined contract
+  await publishActivity({
+    creatorId: contract.creatorId,
+    module: "contracts",
+    eventType: "declined",
+    entityType: "contract",
+    entityId: contract.id,
+    title: "Contract declined",
+    description: contract.title,
+    href: `/admin/contracts/${contract.id}`,
+    idempotencyKey: `${contract.creatorId}:contracts:declined:${contract.id}`,
+    actorType: "client",
   });
 
   return contract;

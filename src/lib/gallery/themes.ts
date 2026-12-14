@@ -3,7 +3,15 @@ export type GalleryThemeId =
   | 'editorial'
   | 'cinematic'
   | 'mosaic'
-  | 'story';
+  | 'story'
+  | 'monograph'
+  | 'contact'
+  | 'diptych'
+  | 'screening';
+
+export function isComposedGalleryTheme(id: GalleryThemeId) {
+  return id === 'monograph' || id === 'contact' || id === 'diptych' || id === 'screening';
+}
 
 export type GalleryThemeCategory =
   | 'modern'
@@ -13,7 +21,7 @@ export type GalleryThemeCategory =
   | 'narrative';
 
 export type GalleryFontFamily = 'sans' | 'serif' | 'modern' | 'editorial' | 'system-rounded';
-export type GalleryCoverStyle = 'image' | 'split' | 'centered' | 'minimal' | 'immersive' | 'none';
+export type GalleryCoverStyle = 'image' | 'split' | 'centered' | 'minimal' | 'immersive' | 'none' | 'offset';
 export type GalleryCoverComposition =
   | 'full_image'
   | 'framed'
@@ -23,7 +31,7 @@ export type GalleryCoverComposition =
   | 'minimal'
   | 'label'
   | 'editorial';
-export type GalleryImageLayout = 'small_columns' | 'small_rows' | 'large_rows';
+export type GalleryImageLayout = 'small_columns' | 'small_rows' | 'large_rows' | 'monograph' | 'contact' | 'diptych' | 'screening';
 export type GalleryImageOrientation = 'portrait' | 'landscape' | 'balanced';
 export type GalleryImageSizing = 'small' | 'medium' | 'large';
 export type GalleryGalleryWidth = 'focused' | 'wide' | 'full';
@@ -33,6 +41,9 @@ export type GalleryGridSpacing = 'tight' | 'regular' | 'wide';
 export type GalleryNavigationStyle = 'icons-only' | 'icons-and-text';
 
 export interface GalleryThemePreset {
+  themeLayout?: GalleryThemeId;
+  coverImageId?: string | null;
+  companionCoverImageId?: string | null;
   layout: 'single' | 'magazine' | 'fullscreen' | 'masonry' | 'vertical';
   aspectRatio: 'auto' | '1:1' | '16:9' | '4:3' | '3:2';
   masonryColumns: number;
@@ -224,6 +235,66 @@ export const GALLERY_THEMES: GalleryThemeDefinition[] = [
       imageOrientation: "portrait",
       imageSizing: "small",
       galleryWidth: "focused"
+    },
+    customizable: { colors: true, cover: true, grid: true, typography: true },
+  },
+  {
+    id: 'monograph',
+    label: 'Monograph',
+    description: 'A book-like title page, mounted cover print, and tall sequence of large photographs.',
+    category: 'editorial',
+    icon: 'book-open',
+    preset: {
+      layout: 'vertical', aspectRatio: 'auto', masonryColumns: 1, showTitle: true, showDescription: true,
+      showCollections: true, showLogo: true, accentColor: '#8b5e3c', backgroundColor: '#ffffff', textColor: '#241f1a',
+      borderRadius: 0, fontFamily: 'editorial', coverStyle: 'centered', coverComposition: 'framed', coverFocalX: 50,
+      coverFocalY: 50, coverOverlayOpacity: 0, gridStyle: 'vertical', thumbnailSize: 'large', gridSpacing: 'wide',
+      navigationStyle: 'icons-and-text', imageLayout: 'monograph', imageOrientation: 'portrait', imageSizing: 'large', galleryWidth: 'focused',
+    },
+    customizable: { colors: true, cover: true, grid: true, typography: true },
+  },
+  {
+    id: 'contact',
+    label: 'Contact Sheet',
+    description: 'A compact masthead, set rail, and dense proofing grid with filenames.',
+    category: 'modern',
+    icon: 'grid',
+    preset: {
+      layout: 'magazine', aspectRatio: '3:2', masonryColumns: 4, showTitle: true, showDescription: true,
+      showCollections: true, showLogo: true, accentColor: '#176661', backgroundColor: '#f4f4f1', textColor: '#202724',
+      borderRadius: 0, fontFamily: 'sans', coverStyle: 'minimal', coverComposition: 'minimal', coverFocalX: 50,
+      coverFocalY: 50, coverOverlayOpacity: 0, gridStyle: 'uniform', thumbnailSize: 'small', gridSpacing: 'tight',
+      navigationStyle: 'icons-and-text', imageLayout: 'contact', imageOrientation: 'balanced', imageSizing: 'small', galleryWidth: 'full',
+    },
+    customizable: { colors: true, cover: true, grid: true, typography: true },
+  },
+  {
+    id: 'diptych',
+    label: 'Diptych',
+    description: 'Oversized display typography, an asymmetric image spread, and paired media.',
+    category: 'editorial',
+    icon: 'columns',
+    preset: {
+      layout: 'magazine', aspectRatio: 'auto', masonryColumns: 2, showTitle: true, showDescription: true,
+      showCollections: true, showLogo: true, accentColor: '#965133', backgroundColor: '#ebdfcd', textColor: '#30211b',
+      borderRadius: 0, fontFamily: 'modern', coverStyle: 'offset', coverComposition: 'offset', coverFocalX: 50,
+      coverFocalY: 50, coverOverlayOpacity: 0, gridStyle: 'horizontal', thumbnailSize: 'regular', gridSpacing: 'wide',
+      navigationStyle: 'icons-and-text', imageLayout: 'diptych', imageOrientation: 'balanced', imageSizing: 'large', galleryWidth: 'full',
+    },
+    customizable: { colors: true, cover: true, grid: true, typography: true },
+  },
+  {
+    id: 'screening',
+    label: 'Screening Room',
+    description: 'A dark, film-led opening with user-initiated playback and image-backed set navigation.',
+    category: 'cinematic',
+    icon: 'film',
+    preset: {
+      layout: 'fullscreen', aspectRatio: '16:9', masonryColumns: 3, showTitle: true, showDescription: true,
+      showCollections: true, showLogo: true, accentColor: '#efa968', backgroundColor: '#121212', textColor: '#f7f2eb',
+      borderRadius: 0, fontFamily: 'modern', coverStyle: 'immersive', coverComposition: 'editorial', coverFocalX: 50,
+      coverFocalY: 50, coverOverlayOpacity: 30, gridStyle: 'uniform', thumbnailSize: 'regular', gridSpacing: 'regular',
+      navigationStyle: 'icons-and-text', imageLayout: 'screening', imageOrientation: 'landscape', imageSizing: 'large', galleryWidth: 'full',
     },
     customizable: { colors: true, cover: true, grid: true, typography: true },
   },

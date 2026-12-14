@@ -15,8 +15,9 @@ import { getLocalUser } from "@/lib/auth/get-local-user";
 import { hashPin } from "@/lib/gallery/pin";
 
 import { getGalleryStorage } from "@/lib/gallery/storage";
+import { PortfolioGalleryLimitError, withPortfolioGalleryAllowance } from "@/lib/portfolio/entitlements";
 
-import { galleries, galleryCollections, galleryPhotos, galleryApprovals, galleryDownloadPresets, galleryWatermarks, clients, projects } from "@/db/schema";
+import { galleries, galleryCollections, galleryPhotos, galleryApprovals, galleryDownloadPresets, galleryWatermarks, galleryAccessSessions, clients, projects } from "@/db/schema";
 
 
 
@@ -112,7 +113,16 @@ export async function GET(request: Request, context: Context) {
 
         category: galleries.category,
 
+        slug: galleries.slug,
+
         accessPin: galleries.accessPin,
+        clientId: galleries.clientId,
+        allowDownloads: galleries.allowDownloads,
+        allowFavorites: galleries.allowFavorites,
+        allowSelections: galleries.allowSelections,
+        expiresAt: galleries.expiresAt,
+        focalPoint: galleries.focal_point,
+
 
         status: galleries.status,
 
@@ -269,7 +279,11 @@ export async function GET(request: Request, context: Context) {
 
         mimeType: galleryPhotos.mimeType,
 
+        captureDate: galleryPhotos.captureDate,
+
         sortOrder: galleryPhotos.sortOrder,
+
+        collectionId: galleryPhotos.collectionId,
 
         isHidden: galleryPhotos.isHidden,
 
@@ -441,7 +455,11 @@ export async function GET(request: Request, context: Context) {
 
     return NextResponse.json({
 
-      gallery,
+      gallery: {
+        ...gallery,
+        hasAccessPin: Boolean(gallery.accessPin),
+        accessPin: gallery.accessPin?.startsWith("$2") ? null : gallery.accessPin,
+      },
 
       collections: collectionsResult,
 
@@ -695,7 +713,7 @@ export async function PATCH(
 
     const portfolioPublishMode =
 
-      body.portfolioPublishMode === "all" || body.portfolioPublishMode === "selected" || body.portfolioPublishMode === "none"
+      body.portfolioPublishMode === "all" || body.portfolioPublishMode === "selected" || body.portfolioPublishMode === "off" || body.portfolioPublishMode === "none"
 
         ? body.portfolioPublishMode
 
@@ -763,9 +781,11 @@ export async function PATCH(
 
 
 
-    const result = await db
-
-      .update(galleries)
+    const changesPortfolioExposure =
+      status !== undefined || portfolioPublishMode !== undefined ||
+      body.accessPin !== undefined || body.expiresAt !== undefined || body.projectId !== undefined;
+    const operation = async (executor: typeof db) => {
+      const result = await executor.update(galleries)
 
       .set({
 
@@ -775,17 +795,17 @@ export async function PATCH(
 
         category: category ?? undefined,
 
-        clientId: clientId ?? null,
+        clientId,
 
-        projectId: projectId ?? null,
+        projectId,
 
         slug: slug ?? undefined,
 
-        accessPin: accessPin ?? undefined,
+        accessPin,
 
         status: status ?? undefined,
 
-        coverPhotoId: coverPhotoId ?? null,
+        coverPhotoId,
 
         allowDownloads: allowDownloads ?? undefined,
 
@@ -795,11 +815,11 @@ export async function PATCH(
 
         portfolioPublishMode: portfolioPublishMode ?? undefined,
 
-        expiresAt: expiresAt ?? undefined,
+        expiresAt,
 
         expiryBehavior: expiryBehavior ?? undefined,
 
-        publishedAt: status === "published" ? (publishedAt ?? new Date()) : null,
+        publishedAt: status === undefined ? undefined : publishedAt,
 
         updatedAt: new Date(),
 
@@ -808,14 +828,29 @@ export async function PATCH(
       .where(and(eq(galleries.id, id), eq(galleries.creatorId, creator.id)))
 
       .returning();
+      if (result.length && accessPin !== undefined) {
+        await executor.update(galleryAccessSessions)
+          .set({ expiresAt: new Date() })
+          .where(eq(galleryAccessSessions.galleryId, id));
+      }
+      return result.map(({ accessPin, ...gallery }) => ({
+        ...gallery,
+        hasAccessPin: Boolean(accessPin),
+        accessPin: accessPin?.startsWith("$2") ? null : accessPin,
+      }));
+    };
 
-
-
-    return NextResponse.json({
-
-      gallery: result,
-
-    });
+    try {
+      const result = changesPortfolioExposure
+        ? await withPortfolioGalleryAllowance(creator.id, async (transaction) => operation(transaction as typeof db))
+        : await operation(db);
+      return NextResponse.json({ gallery: result });
+    } catch (error) {
+      if (error instanceof PortfolioGalleryLimitError) {
+        return NextResponse.json({ error: error.message, published: error.published, limit: error.limit, upgrade: "Portfolio Pro coming soon" }, { status: 403 });
+      }
+      throw error;
+    }
 
   } catch (error) {
 
@@ -932,6 +967,8 @@ export async function DELETE(
     await Promise.allSettled(objectPaths.map((objectPath) => storage.deleteObject(objectPath)));
 
     await db.delete(galleries).where(and(eq(galleries.id, id), eq(galleries.creatorId, creator.id)));
+    // gallery_themes intentionally has no FK to galleries because it is initialized lazily.
+    await db.execute(sql`DELETE FROM gallery_themes WHERE gallery_id = ${id}`);
 
 
 

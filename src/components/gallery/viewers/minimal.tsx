@@ -96,6 +96,7 @@ export function GalleryViewerMinimal({
                 height={currentPhoto.height || 800}
                 className="h-full w-full object-cover"
                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 80vw, 60vw"
+                loading="eager"
               />
             </div>
           </div>

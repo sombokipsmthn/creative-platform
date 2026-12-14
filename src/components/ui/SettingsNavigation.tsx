@@ -67,7 +67,7 @@ export function SettingsNavigation({ activeSection, onSectionChange }: SettingsN
       aria-label="Settings sections"
     >
       <div className="sticky top-24">
-        <ul className="space-y-1" role="list">
+        <ul className="admin-settings-section-tabs admin-settings-section-tabs-vertical" role="tablist" aria-label="Settings sections">
           {navigationItems.map((item) => {
             const isActive = activeSection === item.id;
             return (
@@ -75,34 +75,22 @@ export function SettingsNavigation({ activeSection, onSectionChange }: SettingsN
                 <button
                   type="button"
                   onClick={() => onSectionChange(item.id)}
-                  className={`w-full flex items-start gap-3 rounded-xl px-3 py-3 text-left transition-all duration-150 ${
-                    isActive
-                      ? 'bg-primary text-primary-foreground shadow-sm'
-                      : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-                  }`}
-                  aria-current={isActive ? 'true' : 'false'}
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`admin-settings-section-tab admin-settings-section-tab-vertical ${isActive ? 'is-active' : ''}`}
                   aria-label={isActive ? `${item.label} (current)` : item.label}
                 >
-                  <span
-                    className={`flex-shrink-0 ${isActive ? 'text-primary-foreground' : 'text-muted-foreground'}`}
-                    aria-hidden="true"
-                  >
+                  <span className="flex-shrink-0" aria-hidden="true">
                     {item.icon}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className={`font-medium truncate ${isActive ? '' : ''}`}>
                       {item.label}
                     </p>
-                    <p className={`text-[11px] truncate ${isActive ? 'text-primary-foreground/70' : 'text-muted-foreground/70'}`}>
+                    <p className="text-[11px] truncate text-muted-foreground/70">
                       {item.description}
                     </p>
                   </div>
-                  {isActive && (
-                    <span
-                      className="flex-shrink-0 w-1.5 h-1.5 rounded-full bg-primary-foreground"
-                      aria-hidden="true"
-                    />
-                  )}
                 </button>
               </li>
             );
@@ -121,7 +109,7 @@ interface MobileSettingsTabsProps {
 export function MobileSettingsTabs({ activeSection, onSectionChange }: MobileSettingsTabsProps) {
   return (
     <div className="lg:hidden mb-6">
-      <div className="flex gap-1 overflow-x-auto pb-2 scrollbar-hide" role="tablist">
+      <div className="admin-settings-section-tabs flex gap-1 overflow-x-auto scrollbar-hide" role="tablist" aria-label="Settings sections">
         {navigationItems.map((item) => {
           const isActive = activeSection === item.id;
           return (
@@ -131,11 +119,7 @@ export function MobileSettingsTabs({ activeSection, onSectionChange }: MobileSet
               role="tab"
               aria-selected={isActive}
               onClick={() => onSectionChange(item.id)}
-              className={`flex-shrink-0 flex items-center gap-2 rounded-xl px-3 py-2.5 whitespace-nowrap transition-all duration-150 ${
-                isActive
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground bg-accent hover:bg-accent/80'
-              }`}
+              className={`admin-settings-section-tab flex-shrink-0 flex items-center gap-2 whitespace-nowrap ${isActive ? 'is-active' : ''}`}
             >
               <span className="h-4 w-4" aria-hidden="true" role="img" aria-label={item.label}>{item.icon}</span>
               <span className="text-xs font-medium">{item.label}</span>

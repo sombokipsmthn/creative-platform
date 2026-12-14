@@ -60,6 +60,8 @@ export interface AdminToolbarAction {
   mobileOnly?: boolean;
   /** Whether to hide on mobile */
   hideOnMobile?: boolean;
+  /** Whether the action is currently unavailable */
+  disabled?: boolean;
 }
 
 /**
@@ -99,6 +101,10 @@ export interface AdminResourceToolbarProps {
   onClearAll?: () => void;
   /** Secondary actions (refresh, export, etc.) - primary creation actions should live in page header */
   secondaryActions?: AdminToolbarAction[];
+  /** Optional trailing action nodes used by compatibility adapters. */
+  trailingActions?: React.ReactNode;
+  /** Optional primary action node for compatibility adapters and specialized lists. */
+  primaryAction?: React.ReactNode;
   /** Selection/bulk action state */
   selection?: AdminToolbarSelectionState;
   /** Total result count (when available) */
@@ -153,6 +159,8 @@ export function AdminResourceToolbar({
   onFilterChange,
   onClearAll,
   secondaryActions = [],
+  trailingActions,
+  primaryAction,
   selection,
   resultCount,
   filteredCount,
@@ -443,7 +451,7 @@ export function AdminResourceToolbar({
     <div
       ref={filterMenuRef}
       className={cn(
-        'admin-filter-bar ui-fade-in flex flex-col gap-4 rounded-2xl border border-border bg-card p-4',
+        'admin-filter-bar ui-fade-in flex flex-col gap-3',
         'md:flex-row md:items-center md:justify-between',
         'gap-3 md:gap-4',
         className
@@ -479,6 +487,7 @@ export function AdminResourceToolbar({
             size="sm"
             className="md:hidden flex items-center gap-1.5"
             onClick={() => setFilterMenuOpen(!filterMenuOpen)}
+            aria-label={filterToggleLabel}
             aria-expanded={filterMenuOpen}
             aria-haspopup="menu"
             disabled={loading}
@@ -552,15 +561,17 @@ export function AdminResourceToolbar({
               action.hideOnMobile && 'hidden md:inline-flex',
               action.mobileOnly && 'md:hidden'
             )}
-            disabled={loading}
-            aria-label={action.label}
+            disabled={loading || Boolean(action.disabled)}
+            aria-label={action.label || undefined}
+            title={action.label || undefined}
           >
             {action.icon}
             {action.label && !action.icon && action.label}
           </Button>
         ))}
 
-        {/* No primary action - it belongs in the page header */}
+        {primaryAction}
+        {trailingActions}
       </div>
 
       {/* Active filters display */}

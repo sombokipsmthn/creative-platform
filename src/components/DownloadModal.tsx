@@ -2,6 +2,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
 interface DownloadModalProps {
   isOpen: boolean;
@@ -44,21 +45,21 @@ export default function DownloadModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-6 text-white">
-      <div className="max-w-md w-full p-8 border border-zinc-800 bg-zinc-950 rounded-2xl space-y-6 shadow-2xl relative">
-        <button onClick={onClose} className="absolute top-6 right-6 text-zinc-500 hover:text-white">✕</button>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent aria-describedby={undefined} scrollable className="gap-4 p-4 sm:max-w-md sm:gap-6 sm:p-8">
 
-        <div className="space-y-1">
-          <p className="text-xs font-sans uppercase text-primary tracking-widest">Digital Delivery Engine</p>
-          <h2 className="text-2xl font-light text-white">Download Photos & Video</h2>
+        <div className="space-y-1 pr-12">
+          <DialogTitle className="text-xl font-medium">Download Photos &amp; Video</DialogTitle>
         </div>
 
         <form onSubmit={handleDownload} className="space-y-6">
           {/* PIN Input if required */}
           {requiresPin && (
             <div className="space-y-2">
-              <label className="text-xs text-zinc-400 font-sans">4-Digit Download PIN</label>
+              <label htmlFor="download-pin" className="text-xs font-medium">4-Digit Download PIN</label>
               <input
+                id="download-pin"
+                inputMode="numeric"
                 type="password"
                 maxLength={4}
                 placeholder="••••"
@@ -133,7 +134,7 @@ export default function DownloadModal({
             {isProcessing ? 'Generating ZIP Archive...' : 'Download ZIP Archive'}
           </button>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

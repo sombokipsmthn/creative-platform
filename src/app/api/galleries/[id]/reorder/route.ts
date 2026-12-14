@@ -14,6 +14,7 @@ type Context = {
 type ReorderPhoto = {
   id: string;
   collectionId?: string | null;
+  sortOrder?: number;
 };
 
 export async function POST(
@@ -64,6 +65,17 @@ export async function POST(
         ? body.photos
         : [];
 
+    if (!photos.length) return NextResponse.json({ error: 'At least one media item is required.' }, { status: 400 });
+    const ownedIds = sql.join([...new Set(photos.map((photo) => String(photo.id)))].map((photoId) => sql`${photoId}`), sql`, `);
+    const owned = await db.execute(sql`SELECT id, collection_id FROM gallery_photos WHERE gallery_id = ${galleryId} AND id IN (${ownedIds})`);
+    if (owned.rows.length !== new Set(photos.map((photo) => String(photo.id))).size) return NextResponse.json({ error: 'One or more media items do not belong to this gallery.' }, { status: 404 });
+    const collectionIds = [...new Set(photos.map((photo) => photo.collectionId).filter((value): value is string => Boolean(value)))];
+    if (collectionIds.length) {
+      const idsSql = sql.join(collectionIds.map((collectionId) => sql`${collectionId}`), sql`, `);
+      const validCollections = await db.execute(sql`SELECT id FROM gallery_collections WHERE gallery_id = ${galleryId} AND id IN (${idsSql})`);
+      if (validCollections.rows.length !== collectionIds.length) return NextResponse.json({ error: 'One or more destination sets do not belong to this gallery.' }, { status: 404 });
+    }
+
     const updatesByPhotoId = new Map<
       string,
       { photo: ReorderPhoto; index: number }
@@ -78,7 +90,7 @@ export async function POST(
         .slice(offset, offset + 1000)
         .map(
           ({ photo, index }) =>
-            sql`(${photo.id}::uuid, ${index}::integer, ${photo.collectionId || null}::uuid)`
+            sql`(${photo.id}::uuid, ${typeof photo.sortOrder === 'number' ? photo.sortOrder : index}::integer, ${photo.collectionId || null}::uuid)`
         );
 
       await db.execute(sql`

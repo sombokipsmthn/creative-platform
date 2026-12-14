@@ -1,8 +1,9 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 
 import { db } from "@/db";
 import { clients, quoteItems, quotes } from "@/db/schema";
 import { ApiError } from "@/lib/api/route-boundaries";
+import { publishActivity } from "@/lib/activity/service";
 
 export function normalizeStatus(status: unknown) {
   const value = String(status ?? "draft")
@@ -99,10 +100,14 @@ export async function listQuotesForCreator({
   userId,
   status,
   clientId,
+  from,
+  to,
 }: {
   userId: string;
   status?: string | null;
   clientId?: string | null;
+  from?: string | null;
+  to?: string | null;
 }) {
   const conditions = [eq(quotes.creatorId, userId)];
 
@@ -112,6 +117,19 @@ export async function listQuotesForCreator({
 
   if (clientId) {
     conditions.push(eq(quotes.clientId, clientId));
+  }
+
+  if (from) {
+    const start = new Date(from);
+    if (Number.isFinite(start.getTime())) conditions.push(gte(quotes.createdAt, start));
+  }
+
+  if (to) {
+    const end = new Date(to);
+    if (Number.isFinite(end.getTime())) {
+      end.setHours(23, 59, 59, 999);
+      conditions.push(lt(quotes.createdAt, new Date(end.getTime() + 1)));
+    }
   }
 
   const results = await db
@@ -304,9 +322,94 @@ export async function createQuoteForCreator({
     )
     .returning();
 
+  await publishActivity({ creatorId: userId, module: "quotes", eventType: "created", entityType: "quote", entityId: quote.id, title: "Quotation created", description: quote.title, href: `/admin/quotes/${quote.id}`, idempotencyKey: `${userId}:quotes:created:${quote.id}` });
   return {
     ...quote,
     client,
     items: createdItems,
   };
+}
+
+export async function sendQuoteForCreator({
+  userId,
+  quoteId,
+}: {
+  userId: string;
+  quoteId: string;
+}) {
+  const quote = await db.query.quotes.findFirst({ where: and(eq(quotes.id, quoteId), eq(quotes.creatorId, userId)) });
+  if (!quote) throw new ApiError("Quote not found", 404);
+  if (quote.status !== "draft") throw new ApiError("Only draft quotes can be sent", 409);
+
+  const [updated] = await db.update(quotes).set({ status: "sent", updatedAt: new Date() }).where(and(eq(quotes.id, quoteId), eq(quotes.creatorId, userId))).returning();
+  if (!updated) throw new ApiError("Quote could not be sent", 500);
+
+  await publishActivity({ creatorId: userId, module: "quotes", eventType: "sent", entityType: "quote", entityId: quote.id, title: "Quotation sent to client", description: quote.title, href: `/admin/quotes/${quote.id}`, idempotencyKey: `${userId}:quotes:sent:${quote.id}` });
+  return updated;
+}
+
+export async function acceptQuoteForCreator({
+  userId,
+  quoteId,
+}: {
+  userId: string;
+  quoteId: string;
+}) {
+  const quote = await db.query.quotes.findFirst({ where: and(eq(quotes.id, quoteId), eq(quotes.creatorId, userId)) });
+  if (!quote) throw new ApiError("Quote not found", 404);
+  if (quote.status !== "sent") throw new ApiError("Only sent quotes can be accepted", 409);
+
+  const [updated] = await db.update(quotes).set({ status: "accepted", updatedAt: new Date() }).where(and(eq(quotes.id, quoteId), eq(quotes.creatorId, userId))).returning();
+  if (!updated) throw new ApiError("Quote could not be accepted", 500);
+
+  await publishActivity({ creatorId: userId, module: "quotes", eventType: "accepted", entityType: "quote", entityId: quote.id, title: "Quotation accepted", description: quote.title, href: `/admin/quotes/${quote.id}`, idempotencyKey: `${userId}:quotes:accepted:${quote.id}`, actorType: "client" });
+  return updated;
+}
+
+export async function declineQuoteForCreator({
+  userId,
+  quoteId,
+}: {
+  userId: string;
+  quoteId: string;
+}) {
+  const quote = await db.query.quotes.findFirst({ where: and(eq(quotes.id, quoteId), eq(quotes.creatorId, userId)) });
+  if (!quote) throw new ApiError("Quote not found", 404);
+  if (quote.status !== "sent") throw new ApiError("Only sent quotes can be declined", 409);
+
+  const [updated] = await db.update(quotes).set({ status: "declined", updatedAt: new Date() }).where(and(eq(quotes.id, quoteId), eq(quotes.creatorId, userId))).returning();
+  if (!updated) throw new ApiError("Quote could not be declined", 500);
+
+  await publishActivity({ creatorId: userId, module: "quotes", eventType: "declined", entityType: "quote", entityId: quote.id, title: "Quotation declined", description: quote.title, href: `/admin/quotes/${quote.id}`, idempotencyKey: `${userId}:quotes:declined:${quote.id}`, actorType: "client" });
+  return updated;
+}
+
+export async function requestQuoteRevisionForCreator({
+  userId,
+  quoteId,
+  feedback,
+}: {
+  userId: string;
+  quoteId: string;
+  feedback: string;
+}) {
+  const quote = await db.query.quotes.findFirst({ where: and(eq(quotes.id, quoteId), eq(quotes.creatorId, userId)) });
+  if (!quote) throw new ApiError("Quote not found", 404);
+
+  await publishActivity({ creatorId: userId, module: "quotes", eventType: "revision_requested", entityType: "quote", entityId: quote.id, title: "Revision requested", description: feedback || quote.title, href: `/admin/quotes/${quote.id}?tab=feedback`, idempotencyKey: `${userId}:quotes:revision_requested:${quote.id}:${Date.now()}`, actorType: "client" });
+  return { success: true };
+}
+
+export async function viewQuoteForCreator({
+  userId,
+  quoteId,
+}: {
+  userId: string;
+  quoteId: string;
+}) {
+  const quote = await db.query.quotes.findFirst({ where: and(eq(quotes.id, quoteId), eq(quotes.creatorId, userId)) });
+  if (!quote) throw new ApiError("Quote not found", 404);
+
+  await publishActivity({ creatorId: userId, module: "quotes", eventType: "viewed", entityType: "quote", entityId: quote.id, title: "Quotation viewed", description: quote.title, href: `/admin/quotes/${quote.id}`, idempotencyKey: `${userId}:quotes:viewed:${quote.id}:${Date.now()}`, actorType: "client" });
+  return { success: true };
 }

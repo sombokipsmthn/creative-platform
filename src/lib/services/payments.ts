@@ -3,6 +3,7 @@ import { and, desc, eq, gte, ilike, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { clients, invoices, paymentAuditEvents, paymentSchedules, paymentTermAmendments, payments, projects } from "@/db/schema";
 import { ApiError } from "@/lib/api/route-boundaries";
+import { publishActivity } from "@/lib/activity/service";
 
 export const PAYMENT_METHODS = ["mpesa", "bank_transfer", "cash", "card", "cheque", "other"] as const;
 export const PAYMENT_STATUSES = ["pending_verification", "confirmed", "failed", "cancelled", "reversed", "refunded"] as const;
@@ -168,8 +169,53 @@ export async function recordPayment(userId: string, payload: Record<string, unkn
     if (!payment) throw new ApiError("Payment could not be recorded", 500);
     await tx.insert(paymentAuditEvents).values({ creatorId: userId, paymentId: payment.id, eventType: "created", actorId: userId, metadata: { status, amount, currency, invoiceId } });
     if (invoiceId && status === "confirmed") await syncInvoiceStatus(tx, invoiceId, userId);
+
+    // Publish activity for payment recorded/received
+    await publishActivity({
+      creatorId: userId,
+      module: "payments",
+      eventType: status === "confirmed" ? "received" : "recorded",
+      entityType: "payment",
+      entityId: payment.id,
+      title: status === "confirmed" ? "Payment received" : "Payment recorded",
+      description: `${currency} ${amount} for ${invoice ? invoice.invoiceNumber : reference}`,
+      href: `/admin/payments?search=${encodeURIComponent(reference)}`,
+      idempotencyKey: `${userId}:payments:${status === "confirmed" ? "received" : "recorded"}:${payment.id}`,
+      actorType: status === "confirmed" ? "client" : "user"
+    });
+
     return { ...payment, client, invoice };
   });
+}
+
+export async function recordFailedPayment({
+  userId,
+  reference,
+  amount,
+  currency,
+  invoiceId,
+  reason,
+}: {
+  userId: string;
+  reference: string;
+  amount: number;
+  currency: string;
+  invoiceId?: string;
+  reason: string;
+}) {
+  await publishActivity({
+    creatorId: userId,
+    module: "payments",
+    eventType: "failed",
+    entityType: "payment",
+    entityId: reference,
+    title: "Payment failed",
+    description: `${currency} ${amount} - ${reason}`,
+    href: `/admin/payments?search=${encodeURIComponent(reference)}`,
+    idempotencyKey: `${userId}:payments:failed:${reference}`,
+    actorType: "system"
+  });
+  return { success: true };
 }
 
 export async function verifyPayment(userId: string, paymentId: string) {

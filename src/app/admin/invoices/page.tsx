@@ -142,6 +142,13 @@ export default function InvoicesPage() {
   const [clientId, setClientId] = useState('all');
   const [search, setSearch] = useState('');
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setStatus(params.get('status') || 'all');
+    setSearch(params.get('search') || '');
+    setCurrency(params.get('currency') || 'all');
+  }, []);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);

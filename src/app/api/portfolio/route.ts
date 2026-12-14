@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { creatorPortfolios, creatorProfiles, projectMedia, projects, users } from "@/db/schema";
+import { creatorPortfolios, creatorProfiles, galleries, projectMedia, projects, users } from "@/db/schema";
 import { withCreatorApi } from "@/lib/api/route-boundaries";
 import { getCuratedGalleryMedia } from "@/lib/portfolio/gallery-curation";
+import { getPortfolioUsage, PortfolioGalleryLimitError, withPortfolioGalleryAllowance } from "@/lib/portfolio/entitlements";
 
 const clean = (value: unknown, max: number) =>
   typeof value === "string" ? value.trim().slice(0, max) : null;
@@ -14,7 +15,7 @@ const ids = (value: unknown) =>
     : [];
 
 async function readPortfolio(userId: string) {
-  const [user, profile, portfolio, eligibleProjects] = await Promise.all([
+  const [user, profile, portfolio, eligibleProjects, ownedGalleries, galleryMedia] = await Promise.all([
     db.query.users.findFirst({ where: eq(users.id, userId) }),
     db.query.creatorProfiles.findFirst({ where: eq(creatorProfiles.userId, userId) }),
     db.query.creatorPortfolios.findFirst({ where: eq(creatorPortfolios.userId, userId) }),
@@ -24,6 +25,19 @@ async function readPortfolio(userId: string) {
       eq(projects.status, "published"),
       isNotNull(projects.publishedAt),
     )),
+    db.select({
+      id: galleries.id,
+      title: galleries.title,
+      category: galleries.category,
+      mode: galleries.portfolioPublishMode,
+      status: galleries.status,
+      publishedAt: galleries.publishedAt,
+      protected: sql<boolean>`${galleries.accessPin} is not null`,
+      expiresAt: galleries.expiresAt,
+      projectId: galleries.projectId,
+    }).from(galleries).where(eq(galleries.creatorId, userId))
+      .orderBy(asc(galleries.createdAt)),
+    getCuratedGalleryMedia(userId),
   ]);
 
   const projectIds = eligibleProjects.map((project) => project.id);
@@ -45,7 +59,6 @@ async function readPortfolio(userId: string) {
     media: mediaByProject.get(project.id) ?? [],
   }));
 
-  const galleryMedia = await getCuratedGalleryMedia(userId);
   const galleryGroups = galleryMedia.reduce((groups, entry) => {
     const current = groups.get(entry.gallery.id) ?? {
       id: `gallery-${entry.gallery.id}`,
@@ -85,12 +98,21 @@ async function readPortfolio(userId: string) {
     mediaCount: number;
   }>());
   const galleryPreviewProjects = Array.from(galleryGroups.values()).map(({ mediaCount: _mediaCount, galleryId: _galleryId, ...project }) => project);
-  const gallerySelections = Array.from(galleryGroups.values()).map((gallery) => ({
-    id: gallery.galleryId,
-    title: gallery.name,
-    category: gallery.category,
-    mediaCount: gallery.mediaCount,
-  }));
+  const eligibleProjectIds = new Set(projectIds);
+  const now = new Date();
+  const gallerySelections = ownedGalleries.map((gallery) => {
+    const mediaCount = galleryGroups.get(gallery.id)?.mediaCount ?? 0;
+    const { id, title, category, mode } = gallery;
+    let status = "No eligible media selected";
+    if (mediaCount > 0) status = "Ready for portfolio";
+    else if (mode === "off") status = "Hidden from portfolio";
+    else if (gallery.status !== "published" || !gallery.publishedAt) status = "Gallery is unpublished";
+    else if (gallery.protected) status = "Gallery is PIN-protected";
+    else if (gallery.expiresAt && gallery.expiresAt <= now) status = "Gallery has expired";
+    else if (gallery.projectId && !eligibleProjectIds.has(gallery.projectId)) status = "Linked project is private or unpublished";
+    else if (!gallery.projectId && mode === "none") status = "Choose a portfolio option in the gallery";
+    return { id, title, category, mode, mediaCount, status };
+  });
 
   const selectedProjectIds = Array.isArray(portfolio?.selectedProjectIds)
     ? portfolio.selectedProjectIds.filter((id): id is string => typeof id === "string")
@@ -103,6 +125,7 @@ async function readPortfolio(userId: string) {
     user,
     profile,
     portfolio,
+    usage: await getPortfolioUsage(userId),
     projects: projectsWithMedia,
     gallerySelections,
     galleryPreviewProjects,
@@ -159,18 +182,27 @@ export async function PATCH(request: Request) {
         linkedin: clean(body?.socialLinks?.linkedin, 300),
       },
       selectedProjectIds,
-      layout: body?.layout === "grid" ? "grid" : "editorial",
+      layout: body?.layout === "grid" || body?.layout === "mosaic" ? body.layout : "editorial",
       isPublished,
       publishedAt: isPublished ? new Date() : null,
       updatedAt: new Date(),
     };
 
-    const [portfolio] = await db
-      .insert(creatorPortfolios)
-      .values(values)
-      .onConflictDoUpdate({ target: creatorPortfolios.userId, set: values })
-      .returning();
-
-    return NextResponse.json({ portfolio });
+    try {
+      const portfolio = await withPortfolioGalleryAllowance(user.id, async (transaction) => {
+        const [saved] = await transaction
+          .insert(creatorPortfolios)
+          .values(values)
+          .onConflictDoUpdate({ target: creatorPortfolios.userId, set: values })
+          .returning();
+        return saved;
+      });
+      return NextResponse.json({ portfolio });
+    } catch (error) {
+      if (error instanceof PortfolioGalleryLimitError) {
+        return NextResponse.json({ error: error.message, published: error.published, limit: error.limit, upgrade: "Portfolio Pro coming soon" }, { status: 403 });
+      }
+      throw error;
+    }
   });
 }

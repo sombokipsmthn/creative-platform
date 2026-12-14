@@ -27,18 +27,15 @@ try {
   await page.goto(`${baseURL}/admin/portfolio`, { waitUntil: "networkidle", timeout: 30_000 });
   check(await page.getByText("Your portfolio starts in Galleries").isVisible(), "portfolio editor identifies gallery curation as primary");
   check(await page.getByText(/Additional projects/i).isVisible(), "project workflow remains secondary");
+  await page.goto(`${baseURL}/admin/portfolio?preview=true`, { waitUntil: "networkidle", timeout: 30_000 });
+  check(await page.getByText("Portfolio preview", { exact: true }).isVisible(), "shared preview URL opens the draft preview");
+  check((await portfolio.json()).portfolio?.isPublished === portfolioBody.portfolio?.isPublished, "preview does not change publication status");
   await page.goto(`${baseURL}/admin`, { waitUntil: "networkidle", timeout: 30_000 });
   const sidebarLink = page.getByRole("link", { name: "Public portfolio", exact: true });
-  if (portfolioBody.hasPublishedContent && publicHandle) {
-    check(await sidebarLink.isVisible(), "public portfolio sidebar link is visible when content exists");
-    check((await sidebarLink.getAttribute("href")) === `/p/${publicHandle}`, "sidebar points to the canonical public portfolio URL");
-  } else {
-    const disabledItem = page.getByRole("link", { name: "Public portfolio", exact: true }).or(
-      page.locator('[aria-disabled="true"]').filter({ hasText: "Public portfolio" })
-    );
-    check(await disabledItem.isVisible(), "public portfolio sidebar item remains visible when no content exists");
-    check(await disabledItem.getAttribute("aria-disabled") === "true", "public portfolio sidebar item is disabled when no content exists");
-  }
+  check(await sidebarLink.isVisible(), "public portfolio management link is always visible");
+  check((await sidebarLink.getAttribute("href")) === "/admin/portfolio", "sidebar opens portfolio management without requiring publication");
+  await Promise.all([page.waitForURL("**/admin/portfolio"), sidebarLink.click()]);
+  check(page.url().includes("/admin/portfolio"), "sidebar navigation opens the management page");
   await page.close();
 
   const mobilePage = await context.newPage();
@@ -46,23 +43,9 @@ try {
   await mobilePage.goto(`${baseURL}/admin`, { waitUntil: "networkidle", timeout: 30_000 });
   check(await mobilePage.locator("body").evaluate((body) => body.scrollWidth <= window.innerWidth), "mobile admin layout has no horizontal overflow");
   await mobilePage.getByRole("button", { name: /toggle navigation menu/i }).click();
-  const mobileDisabledItem = mobilePage.locator('[aria-disabled="true"]').filter({ hasText: "Public portfolio" });
-  if (portfolioBody.hasPublishedContent && publicHandle) {
-    const mobilePortfolioLink = mobilePage.getByRole("link", { name: "Public portfolio", exact: true });
-    check(await mobilePortfolioLink.isVisible(), "mobile public portfolio link is visible when content exists");
-  } else {
-    const mobileDisabledState = await mobileDisabledItem.evaluateAll((items) => ({
-      visible: items.some((item) => {
-        const style = window.getComputedStyle(item);
-        return style.display !== "none" && style.visibility !== "hidden";
-      }),
-      disabled: items.every((item) => item.getAttribute("aria-disabled") === "true"),
-      focusable: items.some((item) => item.getAttribute("tabindex") !== null),
-    }));
-    check(mobileDisabledState.visible, "mobile public portfolio item remains visible when no content exists");
-    check(mobileDisabledState.disabled, "mobile public portfolio item is disabled");
-    check(!mobileDisabledState.focusable, "disabled public portfolio item is not keyboard-focusable");
-  }
+  const mobilePortfolioLink = mobilePage.getByRole("link", { name: "Public portfolio", exact: true });
+  check(await mobilePortfolioLink.isVisible(), "mobile public portfolio management link is visible");
+  check((await mobilePortfolioLink.getAttribute("href")) === "/admin/portfolio", "mobile navigation opens portfolio management");
   await mobilePage.close();
 
   const galleries = await context.request.get(`${baseURL}/api/galleries`);

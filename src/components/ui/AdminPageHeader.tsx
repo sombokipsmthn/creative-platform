@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 interface AdminPageHeaderTab {
   label: string;
@@ -20,6 +21,7 @@ interface AdminPageHeaderProps {
   primaryAction?: React.ReactNode;
   secondaryActions?: React.ReactNode[];
   tabs?: AdminPageHeaderTab[];
+  compact?: boolean;
   className?: string;
 }
 
@@ -30,12 +32,13 @@ export function AdminPageHeader({
   primaryAction,
   secondaryActions,
   tabs,
+  compact = false,
   className = '',
 }: AdminPageHeaderProps) {
   return (
-    <header className={`mb-6 min-w-0 w-full border-b border-border pb-6 sm:mb-8 ${className}`}>
-      <div className="flex w-full min-w-0 flex-col gap-5">
-        <div className="flex w-full min-w-0 flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-6">
+    <header className={cn('min-w-0 w-full', !compact && 'mb-4 border-b border-border/70 pb-4 sm:mb-5', className)}>
+      <div className={cn('flex w-full min-w-0 flex-col', compact ? 'gap-2' : 'gap-4')}>
+        <div className={cn('flex w-full min-w-0 justify-between', compact ? 'items-end gap-2' : 'flex-col gap-3 md:flex-row md:items-start md:gap-6')}>
           <div className="mb-1 min-w-0 flex-1 md:mb-0">
             {breadcrumb && (
               <Link
@@ -56,7 +59,7 @@ export function AdminPageHeader({
           </div>
 
           {(primaryAction || (secondaryActions && secondaryActions.length > 0)) && (
-            <div className="flex w-full min-w-0 max-w-full flex-wrap gap-2 md:w-auto md:justify-end">
+            <div className={cn('flex min-w-0 max-w-full flex-wrap gap-2', compact ? 'shrink-0 justify-end' : 'w-full md:w-auto md:justify-end')}>
               {primaryAction && (
                 <div className="flex min-w-0 max-w-full flex-wrap">{primaryAction}</div>
               )}

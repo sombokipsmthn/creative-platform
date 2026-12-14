@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import AdminDataTable from '@/components/admin/AdminDataTable';
 import { BUILT_IN_SERVICE_OPTIONS } from '@/lib/production-service-options';
+import { useTrackRecentAccess } from '@/hooks/useTrackRecentAccess';
 
 /* =========================================================
    TYPES
@@ -148,6 +149,9 @@ export default function InvoiceDetailPage() {
   const [itemSearch, setItemSearch] = useState('');
   const [openItemId, setOpenItemId] = useState<string | null>(null);
   const [itemsSaving, setItemsSaving] = useState(false);
+
+  // Track recent access
+  useTrackRecentAccess("invoices", invoiceId || "");
 
   useEffect(() => {
     if (!invoiceId) return;

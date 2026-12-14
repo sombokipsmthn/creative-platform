@@ -1,0 +1,482 @@
+{
+  "recordedAt": "2026-12-07T08:39:52.791Z",
+  "auth": "Better Auth session",
+  "viewports": [
+    390,
+    1440
+  ],
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "results": [
+    {
+      "route": "/admin",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/calendar",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/calendar",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/clients",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/clients",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/contracts",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/contracts",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/expenses",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/expenses",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/galleries",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/galleries",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/invoices",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/invoices",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/payments",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/payments",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/projects",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/projects",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/quotes",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/quotes",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/profile",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/profile",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/settings",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/portfolio",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/portfolio",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/calendar",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/calendar",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/clients",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/clients",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/contracts",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/contracts",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/expenses",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/expenses",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/galleries",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/galleries",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/invoices",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/invoices",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/payments",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/payments",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/projects",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/projects",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/quotes",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/quotes",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/profile",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/profile",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/settings",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/portfolio",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/portfolio",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/calendar",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/calendar",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/clients",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/clients",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/contracts",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/contracts",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/expenses",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/expenses",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/galleries",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/galleries",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/invoices",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/invoices",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/payments",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/payments",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/projects",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/projects",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/quotes",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/quotes",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/profile",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/profile",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/settings",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/portfolio",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "landed": "/admin/portfolio",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/calendar",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/calendar",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/clients",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/clients",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/contracts",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/contracts",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/expenses",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/expenses",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/galleries",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/galleries",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/invoices",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/invoices",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/payments",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/payments",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/projects",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/projects",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/quotes",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/quotes",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/profile",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/profile",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/settings",
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "route": "/admin/portfolio",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "landed": "/admin/portfolio",
+      "overflow": false,
+      "passed": true
+    }
+  ]
+}

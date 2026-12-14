@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import WatermarkStudio from '@/components/WatermarkStudio';
 import { authClient } from '@/lib/auth-client';
+import { makeAvatarDataUrl } from '@/lib/auth/prepare-profile-photo';
 import CreatorOnboardingModal from '@/components/CreatorOnboardingModal';
 import { PortfolioRenderer } from '@/components/portfolio-renderer';
 
@@ -122,6 +123,7 @@ export default function AdminSettingsPage() {
   });
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileSaving, setProfileSaving] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
 
   // Portfolio State
   const [portfolio, setPortfolio] = useState<{
@@ -345,6 +347,20 @@ export default function AdminSettingsPage() {
       const data = await response.json();
       throw new Error(data?.error || 'Failed to save profile');
     }
+    const data = await response.json();
+    if (data.profile) updateProfile('avatarUrl', data.profile.avatarUrl || '');
+  };
+
+  const chooseProfilePhoto = async (file: File) => {
+    setAvatarBusy(true);
+    setSaveMessage(null);
+    try {
+      updateProfile('avatarUrl', await makeAvatarDataUrl(file));
+    } catch (error) {
+      setSaveMessage(error instanceof Error ? error.message : 'Unable to edit that image.');
+    } finally {
+      setAvatarBusy(false);
+    }
   };
 
   const saveBranding = async () => {
@@ -452,11 +468,11 @@ export default function AdminSettingsPage() {
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Current account</p>
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Current account</p>
                     <h3 className="mt-1 truncate text-2xl font-semibold tracking-tight">{profile.name || 'Creator'}</h3>
-                    <p className="text-sm text-muted-foreground">{profile.email || 'No email available'}</p>
+                    <p className="text-sm text-[var(--color-text-primary)]">{profile.email || 'No email available'}</p>
                     {profile.handle && (
-                      <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground mt-1">@{profile.handle}</p>
+                      <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-secondary)] mt-1">@{profile.handle}</p>
                     )}
                   </div>
                 </div>
@@ -484,8 +500,9 @@ export default function AdminSettingsPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium leading-none">Email address</label>
+                    <label htmlFor="profile-email" className="text-sm font-medium leading-none">Email address</label>
                     <Input
+                      id="profile-email"
                       type="email"
                       value={profile.email}
                       readOnly
@@ -544,11 +561,23 @@ export default function AdminSettingsPage() {
                     />
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
-                    <label htmlFor="profile-avatar" className="text-sm font-medium leading-none">Profile avatar URL</label>
+                    <label htmlFor="profile-photo" className="ui-label">Profile photo</label>
+                    <Input
+                      id="profile-photo"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={avatarBusy || profileSaving}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) void chooseProfilePhoto(file);
+                        event.target.value = '';
+                      }}
+                    />
+                    <label htmlFor="profile-avatar" className="ui-label">Or enter an image URL</label>
                     <Input
                       id="profile-avatar"
-                      type="url"
-                      value={profile.avatarUrl}
+                      inputMode="url"
+                      value={/^https?:\/\//i.test(profile.avatarUrl) ? profile.avatarUrl : ''}
                       onChange={(e) => updateProfile('avatarUrl', e.target.value)}
                       placeholder="https://..."
                     />
@@ -627,8 +656,8 @@ export default function AdminSettingsPage() {
                     </div>
                   )}
                   {(!profile.onboardingStatus || profile.onboardingStatus === "pending") && (
-                    <div className="flex items-center gap-3 rounded-xl border border-border bg-muted p-4 dark:border-border dark:bg-muted">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground">
+                    <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 p-4 dark:border-border dark:bg-muted/40">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground dark:bg-muted/60 dark:text-muted-foreground">
                         <BriefcaseBusiness className="h-5 w-5" />
                       </div>
                       <div className="flex-1">
@@ -667,7 +696,7 @@ export default function AdminSettingsPage() {
               <Button
                 type="button"
                 onClick={() => handleSave('Profile', saveProfile)}
-                disabled={profileSaving}
+                disabled={profileSaving || avatarBusy}
                 variant="primary"
                 className="px-6 py-3 text-xs font-sans uppercase tracking-widest w-full sm:w-auto"
               >

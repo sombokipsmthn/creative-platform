@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Header from '@/components/header';
 import Footer from '@/components/Footer';
 import ThemeToggle from '@/components/ThemeToggle';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card';
 
 interface ProjectData {
@@ -107,7 +107,7 @@ export function PortfolioContent({
 
       {/* Hero Section */}
       <section className="ui-shell relative pt-36 pb-20 text-center space-y-8">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-150 h-100 bg-[var(--color-accent)]/15 blur-3xl pointer-events-none rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-150 h-100 bg-[var(--color-accent)]/15 blur-3xl pointer-events-none rounded-full" />
 
         <p className="ui-eyebrow">
           PUBLIC PORTFOLIO
@@ -225,6 +225,7 @@ export function PortfolioContent({
               />
               <CardContent className="space-y-1 p-4">
                 <h3 className="font-medium">{project.name}</h3>
+                {project.id.startsWith('gallery-') && <Link href={`/portfolio/${user.handle}/gallery/${project.id.slice('gallery-'.length)}`} onClick={(event) => event.stopPropagation()} className="mt-2 inline-flex text-sm font-medium text-primary underline underline-offset-4">View complete gallery</Link>}
                 <p className="text-sm text-muted-foreground">
                   {project.category || 'Creative'}
                 </p>

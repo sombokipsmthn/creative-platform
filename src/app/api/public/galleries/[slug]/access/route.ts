@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { createGallerySession } from "@/lib/gallery/session";
 import { comparePin } from "@/lib/gallery/pin";
+import { publishActivity } from "@/lib/activity/service";
 
 type Context = {
   params: Promise<{
@@ -31,7 +32,8 @@ export async function POST(
         client_id,
         access_pin,
         expires_at,
-        status
+        status,
+        creator_id
       FROM galleries
       WHERE (slug = ${slug} OR id::text = ${slug})
       LIMIT 1
@@ -77,6 +79,21 @@ export async function POST(
         gallery.client_id ? String(gallery.client_id) : null,
       );
 
+      // Publish activity for gallery shared/viewed
+      await publishActivity({
+        creatorId: String(gallery.creator_id),
+        module: "galleries",
+        eventType: "shared",
+        entityType: "gallery",
+        entityId: String(gallery.id),
+        title: "Gallery shared with client",
+        description: `Gallery accessed via direct link`,
+        href: `/admin/galleries/${gallery.id}`,
+        idempotencyKey: `${gallery.creator_id}:galleries:shared:${gallery.id}:${session.id}`,
+        actorType: "user",
+        metadata: { sessionId: session.id }
+      });
+
       return NextResponse.json({
         success: true,
         sessionId: session.id,
@@ -106,6 +123,21 @@ export async function POST(
       String(gallery.id),
       gallery.client_id ? String(gallery.client_id) : null,
     );
+
+    // Publish activity for gallery viewed
+    await publishActivity({
+      creatorId: String(gallery.creator_id),
+      module: "galleries",
+      eventType: "viewed",
+      entityType: "gallery",
+      entityId: String(gallery.id),
+      title: "Gallery viewed",
+      description: `Gallery accessed by ${gallery.client_id ? "client" : "visitor"}`,
+      href: `/admin/galleries/${gallery.id}?tab=activity`,
+      idempotencyKey: `${gallery.creator_id}:galleries:viewed:${gallery.id}:${session.id}`,
+      actorType: "client",
+      metadata: { sessionId: session.id }
+    });
 
     return NextResponse.json({
       success: true,

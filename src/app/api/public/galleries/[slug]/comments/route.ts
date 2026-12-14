@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { requireGallerySession } from "@/lib/gallery/session";
+import { publishActivity } from "@/lib/activity/service";
 
 type Context = {
   params: Promise<{
@@ -16,7 +17,8 @@ async function getGallery(slug: string) {
       id,
       client_id,
       access_pin,
-      expires_at
+      expires_at,
+      creator_id
     FROM galleries
     WHERE (slug = ${slug} OR id::text = ${slug})
     LIMIT 1
@@ -53,6 +55,8 @@ export async function GET(
         },
       );
     }
+
+    const creatorId = String(gallery.creator_id);
 
     if (
       gallery.expires_at &&
@@ -167,6 +171,8 @@ export async function POST(
         },
       );
     }
+
+    const creatorId = String(gallery.creator_id);
 
     if (
       gallery.expires_at &&
@@ -289,6 +295,21 @@ export async function POST(
         resolved_at,
         created_at
     `);
+
+    // Publish activity for new comment
+    await publishActivity({
+      creatorId: creatorId,
+      module: "galleries",
+      eventType: "comment",
+      entityType: "gallery",
+      entityId: String(gallery.id),
+      title: "New gallery comment",
+      description: `${authorName} commented on a photo`,
+      href: `/admin/galleries/${gallery.id}?tab=comments`,
+      idempotencyKey: `${creatorId}:galleries:comment:${gallery.id}:${result.rows[0]?.id}`,
+      actorType: "client",
+      metadata: { authorName, photoId }
+    });
 
     return NextResponse.json(
       {

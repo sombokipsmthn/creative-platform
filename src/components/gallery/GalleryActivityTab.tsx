@@ -25,6 +25,7 @@ export default function GalleryActivityTab({ galleryId }: GalleryActivityTabProp
   const [activity, setActivity] = useState<ActivityItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let isMounted = true
@@ -55,7 +56,7 @@ export default function GalleryActivityTab({ galleryId }: GalleryActivityTabProp
       isMounted = false
       clearInterval(interval)
     }
-  }, [galleryId])
+  }, [galleryId, reloadKey])
 
   const getEventLabel = (eventType: string): string => {
     const labels: Record<string, string> = {
@@ -90,7 +91,7 @@ export default function GalleryActivityTab({ galleryId }: GalleryActivityTabProp
       <Card><CardContent className="space-y-4 p-6">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">Client Activity</h2>
-          <Button type="button" disabled={loading} variant="outline" size="sm"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Refresh</Button>
+          <Button type="button" disabled={loading} onClick={() => setReloadKey((key) => key + 1)} variant="outline" size="sm"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Refresh</Button>
         </div>
 
         {error && (

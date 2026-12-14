@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { projects, clients } from "@/db/schema";
 import { withCreatorApi } from "@/lib/api/route-boundaries";
+import { publishActivity } from "@/lib/activity/service";
 
 /* =========================================================
    GET /api/projects
@@ -137,6 +138,7 @@ export async function POST(request: Request) {
         throw new Error("Project could not be created");
       }
 
+      await publishActivity({ creatorId: user.id, module: "projects", eventType: "created", entityType: "project", entityId: project.id, title: "Project created", description: project.name, href: `/admin/projects/${project.id}` });
       return NextResponse.json(project, { status: 201 });
     } catch (error) {
       console.error("POST /api/projects error:", error);

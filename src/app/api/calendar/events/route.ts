@@ -4,6 +4,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { clients, projects, studioEvents } from "@/db/schema";
 import { withCreatorApi } from "@/lib/api/route-boundaries";
+import { publishActivity } from "@/lib/activity/service";
 
 function parseDate(value: unknown) {
   if (typeof value !== "string" || !value.trim()) return null;
@@ -62,6 +63,20 @@ export async function POST(request: Request) {
       allDay: Boolean(body?.allDay),
       location: typeof body?.location === "string" ? body.location.trim() || null : null,
     }).returning();
+
+    // Publish activity for booking created
+    await publishActivity({
+      creatorId: user.id,
+      module: "bookings",
+      eventType: "created",
+      entityType: "studio_event",
+      entityId: event.id,
+      title: "Booking created",
+      description: event.title,
+      href: `/admin/calendar?event=${event.id}`,
+      idempotencyKey: `${user.id}:bookings:created:${event.id}`,
+      actorType: "user",
+    });
 
     return NextResponse.json(event, { status: 201 });
   }, { status: 201 });

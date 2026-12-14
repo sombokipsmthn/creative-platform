@@ -275,6 +275,63 @@ Build a phased Studio Command Center for `/admin` that combines operational KPIs
 - Overpayment policy: confirmed payments cannot exceed the invoice total; overpayments are rejected with a clear validation error.
 - Provider, webhook, email-ingestion, and automated-verification work remains deferred.
 
+## Smart Recents & Unified Activity System — initial implementation status
+
+### Audit findings
+
+- `/admin` is the actual dashboard; `/admin/dashboard` redirects to it. The existing dashboard statistics endpoint synthesized a small recent-items array from current client, project, quote, invoice, and gallery tables, and the old UI placed that list below business statistics.
+- The platform already has `gallery_activity`, gallery access/download/comment/favorite records, payment audit events, contract events, notification preferences, creator-scoped APIs, real portfolio view analytics and dashboard statistics. These are separate sources, not a unified event infrastructure.
+- No generic activity store, event outbox, general reminder delivery worker, scheduler, or enabled-workspace membership/role model was found. The current ownership boundary is the authenticated creator ID.
+- Existing UI uses the canonical shadcn primitives, semantic theme tokens, and responsive admin shell. Existing contextual dropdowns can be reused.
+- Relevant live modules include clients, projects, galleries, quotes, invoices, payments, contracts and portfolio analytics. Tasks/team/bookings and event catalog entries not backed by current operations must not be shown as supported.
+
+### Implemented / verified in source, not runtime
+
+- Added a shared event registry and deterministic priority scoring, with a small unit-test suite for registry lookups, scoring, and finance-safe grouping behavior.
+- Added a non-destructive Drizzle migration and schema for creator-scoped normalized events, personal read/pin/dismiss/snooze/reminder state, reminder records, and deduplicated recent-access rows.
+- Added an authenticated activity API and state mutation endpoint that scope events to the authenticated creator and persist personal actions. Added a validated recent-access write endpoint.
+- Connected successful client, project, quote, invoice, and gallery create operations to an idempotent central publisher. Publishing failures are isolated from completed business operations.
+- Added the compact collapsible Recent dashboard section above the existing dashboard business-statistics and schedule areas, with filters, contextual actions and an activity-history route.
+- Added search and cursor-based history pagination endpoints/UI; dashboard list size is capped responsively to five desktop and three narrow-screen rows. Feed filters, scoped state operations, and history search/pagination have not yet been exercised against a test database.
+
+### Follow-up: dashboard latency and reminder delivery
+
+- Reworked `/api/dashboard/stats` to start gallery counts concurrently with other dashboard reads and replace the many separate count/status/sum queries with one parameterized SQL summary query. Confirmed sample client/project/quote/invoice counts and quote/invoice status maps match direct queries against the authorized creator's records.
+- Added `Server-Timing: dashboard;dur=...`, a reusable `npm run perf:dashboard` Playwright script (bounded sample count; requires local bypass or auth env), JSON/status mapping tests, and a dashboard performance measurement procedure.
+- Added cron-protected `GET /api/cron/activity-reminders`, timing-safe `CRON_SECRET` authorization, existing `sendEmail`/Resend integration, due reminder claiming using row locks and skip-locked semantics, record permission revalidation before delivery, delivered/failed/cancelled statuses, and lease recovery for stale processing rows. `vercel.json` schedules the endpoint every five minutes. Deployment cron invocation and mail delivery remain unverified.
+- Added `activity_reminders.updated_at` via additive migration `drizzle/0011_activity_reminder_updated_at.sql`, Drizzle schema/snapshot/journal, and verified the column is present in the authorized database. Both activity migration records are reconciled in its Drizzle migration journal.
+- Added reminder cron authorization and no-due reminders unit tests. Live cron delivery returned HTTP 401 because `CRON_SECRET` is absent; no email was sent. Database inspection confirms no due reminders remain; the only temporary test reminder was cancelled and removed without modifying its activity/business record.
+- Performance evidence after aggregation change: one 5-sample run reported HTTP median 674ms, server median 663ms, p95/max 5,691ms, min 631ms. Previous runs ranged from median 1,420ms/p95 11,136ms to median 1,339ms/max 11,355ms; pre-aggregation samples included median 1,521ms/p95 5,048ms. The latest 5-sample run later timed out on its first dashboard request after 60 seconds. Results are unstable; stop repeated benchmarking until the dashboard/DB latency issue is diagnosed.
+- Full test suite passed after this follow-up: 37 files, 156 tests. Production build, lint, TypeScript, design-system check, Drizzle generation and `git diff --check` passed. The repeatable performance script timed out on a subsequent 60-second request; do not report performance as accepted.
+
+### Partial / unverified / not implemented
+
+- The initial activity migration backfilled current client, project, gallery, quote, invoice and contract records as created events on the authorized database; existing detailed module logs remain available in their current workflows.
+- Event coverage currently includes created events only for clients, projects, galleries, quotations and invoices. State changes, client-side gallery events, payment creation, contract lifecycle, analytics summaries and upload failures are not yet published into the unified store.
+- Recent access tracking has a user-scoped API/data model and checks creator ownership before recording allowed record types, but dashboard routes are not instrumented and the dashboard does not yet display recent-access results.
+- Reminder delivery code and a Vercel cron endpoint now exist, but live delivery is unverified because `CRON_SECRET` is not configured. A controlled provider send, retry/failure integration tests and time-zone boundary tests remain outstanding.
+- Snoozes, dismissals, undo, read states and event-level creator scoping are implemented in code but have not been API/integration/E2E tested. Grouping is a tested pure helper, not applied as a grouped feed. Multi-user role/member isolation cannot be validated because the current data model is creator-owned.
+- The activity schema migrations were applied and journaled on the user-authorized database. A destructive rollback procedure was not applied or validated; preserve activity data before any rollback.
+- Dashboard performance remains unstable after aggregation consolidation: before-change 5-sample median 1,521ms/p95 5,048ms; after-change 5-sample median 1,420ms/p95 11,136ms; additional 3-sample median 1,339ms/max 11,355ms. Median improved modestly, while the tail worsened; query-plan and connection-pool tracing are required before release. Responsive screenshots and creator isolation checks are recorded under `/tmp/creative-activity-evidence/`; full E2E and timezone-boundary checks remain outstanding.
+- Follow-up validation: the user explicitly authorized use of the configured Neon `neondb` target and stated it will be cleaned before public deployment. The configured unpooled/pooler variables resolved to that same database; the user-approved `DATABASE_URL` endpoint was checked read-only before writes.
+- Applied `drizzle/0010_smart_activity.sql` transactionally to the user-approved database. Verified `activity_events`, `activity_user_state`, `activity_reminders`, and `recent_access`; the migration backfilled 50 events. No temporary test event/state/reminder rows remained after verification.
+- Authenticated local-bypass API checks passed: feed returns 200, unauthenticated feed returns 401, pin/read/unread/dismiss/undo and snooze/unsnooze persist, future reminder time/time zone persists, cancellation sets reminder status to cancelled, and dismissed history remains queryable.
+- Direct creator-isolation probe passed: creator A’s feed excludes creator B’s event; creator A’s attempt to mutate creator B’s event returns 404 and creates no personal state. Recent-access write for another creator’s project was not recorded.
+- Browser QA passed at phone (390px), small phone (320px), tablet (768px), and desktop (1440px) in light and dark themes for `/admin/activity`; no horizontal overflow or page errors. Dashboard checks passed at phone, tablet and desktop widths; the dashboard section showed three phone rows and five desktop rows. Screenshots were captured under `/tmp/creative-activity-evidence/` for the active local environment.
+- Performance is concerning and not a baseline comparison: seven sequential `/api/dashboard/stats?range=30d` requests measured median 1,307ms and maximum 8,576ms; a later single request took 9,198ms. A page request sample took 175ms. There is no pre-feature benchmark, so no regression delta can be claimed. Dashboard aggregation latency needs profiling before release.
+- Reminder scheduling, protected batch processing and permission revalidation are implemented in code. Live delivery remains unverified because `CRON_SECRET` is unset; delivery against Resend and time-zone boundary behavior are outstanding.
+- Latest local checks: focused reminder/activity/dashboard mapping tests passed (7 tests); `npx tsc --noEmit`, `npm run lint`, `npm run design-system:check`, `npm run db:generate`, `git diff --check`, and production build passed. The complete suite was not rerun for this follow-up.
+- No database rollback was run. Migration rollback must preserve generated activity/user-state data by an approved retention/export plan before any destructive table removal.
+- No formal project roadmap file exists; this active Studio Command Center progress document is updated as the relevant implementation record.
+
+### Files introduced or modified for Smart Recents
+
+- Added `src/lib/activity/registry.ts`, `src/lib/activity/service.ts`, and `src/lib/activity/registry.test.ts`.
+- Added `src/app/api/activity/route.ts`, `src/app/api/activity/[id]/route.ts`, and `src/app/api/activity/access/route.ts`.
+- Added `src/components/admin/RecentActivity.tsx` and `src/app/admin/activity/page.tsx`.
+- Modified `src/db/schema.ts`, `drizzle/meta/_journal.json`, `src/app/admin/page.tsx`, client/project/gallery create APIs, quote/invoice service flows.
+- Added `drizzle/0010_smart_activity.sql`.
+
 ## Known blockers and remaining tasks
 
 - The requested `dev` branch is not checked out; current work must avoid switching branches because the worktree contains user changes.

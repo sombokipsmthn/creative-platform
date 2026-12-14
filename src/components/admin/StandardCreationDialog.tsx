@@ -31,7 +31,7 @@ export function StandardCreationDialog({
       <DialogContent
         aria-describedby={description ? undefined : undefined}
         className={cn(
-          "max-h-[calc(100dvh-2rem)] max-w-2xl overflow-hidden gap-0 p-0 sm:max-w-2xl",
+          "max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1rem)] max-w-2xl overflow-hidden gap-0 p-0 sm:max-w-2xl",
           className,
         )}
       >
@@ -39,7 +39,7 @@ export function StandardCreationDialog({
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </div>
-        <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-6">
+        <div className="min-h-0 max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1rem)] overflow-y-auto overscroll-contain p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6">
           {children}
         </div>
       </DialogContent>

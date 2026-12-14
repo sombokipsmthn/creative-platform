@@ -10,6 +10,7 @@ import type { Contract, ContractEvent } from '@/lib/types/contracts';
 import { ContractDocument } from '@/components/contracts/ContractDocument';
 import { Button } from '@/components/ui/button';
 import { ContractBuilder } from '@/components/contracts/ContractBuilder';
+import { useTrackRecentAccess } from '@/hooks/useTrackRecentAccess';
 
 export default function ContractDetailPage({
   params,
@@ -24,6 +25,9 @@ export default function ContractDetailPage({
   const [events, setEvents] = useState<ContractEvent[]>([]);
   const [isDraft, setIsDraft] = useState(false);
   const [isSending, setIsSending] = useState(false);
+
+  // Track recent access
+  useTrackRecentAccess("contracts", id || "");
 
   useEffect(() => {
     const loadData = async () => {

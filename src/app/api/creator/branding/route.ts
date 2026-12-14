@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
-import { getCurrentSession } from "@/lib/auth";
+import { getCurrentUserFromRequest } from "@/lib/auth/get-current-user";
 import { db } from "@/db";
 import { creatorBranding, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { canUseCustomBranding } from "@/lib/entitlements";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const session = await getCurrentSession();
-    const userId = session?.user?.id ?? null;
+    const user = await getCurrentUserFromRequest(request);
+    const userId = user?.id ?? null;
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -49,8 +49,8 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    const session = await getCurrentSession();
-    const userId = session?.user?.id ?? null;
+    const user = await getCurrentUserFromRequest(request);
+    const userId = user?.id ?? null;
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

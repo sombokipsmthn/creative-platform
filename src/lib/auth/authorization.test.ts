@@ -84,7 +84,7 @@ describe("Authorization matrix", () => {
     expect(res.status).toBe(410);
   });
 
-  it("public gallery returns 401 when PIN required and no session", async () => {
+  it("public gallery returns a locked gallery when PIN is required and no session exists", async () => {
     // Mock a gallery with PIN required
     const pinProtectedGallery = {
       id: "gallery_1",
@@ -119,6 +119,12 @@ describe("Authorization matrix", () => {
     const req = new Request("https://example.com/api/public/galleries/pin-slug");
     const res = await getPublicGallery(req, { params: Promise.resolve({ slug: "pin-slug" }) });
 
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.requiresPin).toBe(true);
+    expect(body.gallery).toMatchObject({ id: "gallery_1", slug: "pin-slug" });
+    expect(body.gallery).not.toHaveProperty("accessPin");
+    expect(body.photos).toEqual([]);
+    expect(body.collections).toEqual([]);
   });
 });

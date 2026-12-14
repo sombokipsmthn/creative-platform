@@ -146,6 +146,7 @@ export function GalleryViewerStory({
         <div className="flex w-max gap-8 px-6 py-8 sm:px-10 lg:px-16">
           {displayPhotos.map((photo, idx) => {
             const isFavorite = favorites.has(photo.id) || (photo as SamplePhoto).isFavorite;
+            const isFirstCard = idx === 0;
 
             return (
               <div key={photo.id} className="flex-shrink-0 w-96 scroll-snap-align-start">
@@ -170,6 +171,7 @@ export function GalleryViewerStory({
                       className="object-cover"
                       sizes="(max-width: 768px) 100vw, 384px"
                       unoptimized
+                      loading={isFirstCard ? 'eager' : 'lazy'}
                     />
                   </div>
                 </div>

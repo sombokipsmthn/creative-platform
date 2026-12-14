@@ -47,7 +47,7 @@ export default async function EquipmentPage() {
       <Header />
 
       <section className="relative mx-auto max-w-7xl px-6 pb-12 pt-36 text-center">
-        <div className="pointer-events-none absolute top-1/4 left-1/2 h-100 w-150 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-3xl" />
+        <div className="pointer-events-none absolute top-1/4 left-1/2 h-100 w-full max-w-150 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-3xl" />
 
         <p className="text-xs font-sans font-bold uppercase tracking-widest text-primary dark:text-primary">
           Production kit

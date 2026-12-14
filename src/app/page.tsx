@@ -137,15 +137,15 @@ export default function HomePage() {
       <PublicLandingHeader />
       <main id="main">
         {/* HERO SECTION */}
-        <section className="relative overflow-hidden pt-20 lg:pt-28 pb-20 lg:pb-28">
+        <section className="relative overflow-hidden pt-8 pb-12 sm:pt-12 sm:pb-16 lg:pt-16 lg:pb-20">
           <div className="pointer-events-none absolute inset-0" aria-hidden="true">
             <div className="absolute left-1/2 top-20 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-primary/5 blur-3xl" />
             <div className="absolute right-0 top-1/3 h-[300px] w-[300px] translate-x-1/2 translate-y-1/2 rounded-full bg-primary/5 blur-3xl" />
             <div className="absolute left-0 bottom-0 h-[200px] w-[200px] -translate-x-1/2 translate-y-1/2 rounded-full bg-primary/5 blur-3xl" />
           </div>
 
-          <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
-            <div className="max-w-4xl mx-auto text-center">
+          <div className="relative mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:items-center lg:gap-12 lg:px-10">
+            <div className="mx-auto max-w-4xl text-center lg:mx-0 lg:text-left">
               <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary dark:text-primary">
                 The creative business platform
               </p>
@@ -154,10 +154,10 @@ export default function HomePage() {
                 <br />
                 <span className="font-medium">creative business.</span>
               </h1>
-              <p className="mt-8 max-w-2xl mx-auto text-base leading-8 text-slate-600 dark:text-zinc-400 md:text-lg">
+              <p className="mx-auto mt-6 max-w-2xl text-base leading-8 text-muted-foreground md:text-lg lg:mx-0">
                 Bring clients, projects, quotes, invoices, and delivery into one connected workspace — built for photographers, filmmakers, studios, and creative teams.
               </p>
-              <div className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-4">
+              <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row lg:justify-start">
                 <Link
                   href="/sign-up"
                   className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-4 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
@@ -171,16 +171,14 @@ export default function HomePage() {
                   Explore the platform
                 </Link>
               </div>
-              <p className="mt-6 text-sm text-slate-500 dark:text-zinc-500">
+              <p className="mt-5 text-sm text-muted-foreground">
                 No credit card required · 14-day free trial · Cancel anytime
               </p>
             </div>
-
-            <div className="relative mt-16">
-              <ProductPreview className="max-w-7xl mx-auto" />
+            <div className="relative mx-auto mt-0 w-full max-w-5xl">
+              <ProductPreview />
             </div>
-
-            <div className="mt-10 grid gap-6 sm:grid-cols-3 max-w-4xl mx-auto text-center">
+            <div className="mx-auto mt-10 grid max-w-4xl gap-6 text-center sm:grid-cols-3 lg:col-span-2">
               {[
                 ["One workspace", "Stop stitching together disconnected tools."],
                 ["One workflow", "Move from client enquiry to delivery with full context."],

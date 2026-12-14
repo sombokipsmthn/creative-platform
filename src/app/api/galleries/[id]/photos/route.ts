@@ -7,7 +7,10 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { getLocalUser } from "@/lib/auth/get-local-user";
 import { getGalleryStorage } from "@/lib/gallery/storage";
+import { R2BudgetError } from "@/lib/gallery/r2-budget";
 import { processImage } from "@/lib/gallery/image-processing";
+import { PortfolioGalleryLimitError, withPortfolioGalleryAllowance } from "@/lib/portfolio/entitlements";
+import { publishActivity } from "@/lib/activity/service";
 
 type Context = {
   params: Promise<{
@@ -311,6 +314,9 @@ export async function POST(
       );
     }
 
+    // creator is guaranteed non-null here due to earlier check
+    const creatorId = creator!.id;
+
     const maxOrder =
       await db.execute(sql`
         SELECT
@@ -376,37 +382,24 @@ export async function POST(
       const basePath =
         `galleries/${galleryId}/${photoId}`;
 
-      const original =
-        await storage.putObject({
-          path: `${basePath}/original.jpg`,
-          body: processed.original,
-          contentType:
-            "image/jpeg",
-        });
-
-      const display =
-        await storage.putObject({
-          path: `${basePath}/display.jpg`,
-          body: processed.display,
-          contentType:
-            "image/jpeg",
-        });
-
-      const thumbnail =
-        await storage.putObject({
-          path: `${basePath}/thumbnail.jpg`,
-          body: processed.thumbnail,
-          contentType:
-            "image/jpeg",
-        });
-
-      const watermarked =
-        await storage.putObject({
-          path: `${basePath}/watermark.jpg`,
-          body: processed.watermark,
-          contentType:
-            "image/jpeg",
-        });
+      const variants = [
+        ["original", processed.original],
+        ["display", processed.display],
+        ["thumbnail", processed.thumbnail],
+        ["watermark", processed.watermark],
+      ] as const;
+      const uploads = await Promise.allSettled(variants.map(async ([variant, buffer]) => storage.putObject({
+        path: `${basePath}/${variant}.jpg`,
+        body: buffer,
+        contentType: "image/jpeg",
+      })));
+      const stored = uploads.flatMap((upload) => upload.status === "fulfilled" ? [upload.value] : []);
+      const failed = uploads.find((upload) => upload.status === "rejected");
+      if (failed) {
+        await Promise.allSettled(stored.map((object) => storage.deleteObject(object.path)));
+        throw failed.reason;
+      }
+      const [original, display, thumbnail, watermarked] = stored;
 
       const result =
         await db.execute(sql`
@@ -480,7 +473,24 @@ export async function POST(
         status: 201,
       },
     );
+
+    // Publish activity for upload completed
+    for (const photo of insertedPhotos) {
+      await publishActivity({
+        creatorId: creatorId,
+        module: "media",
+        eventType: "upload_completed",
+        entityType: "gallery_photo",
+        entityId: photo.id,
+        title: "Upload completed",
+        description: `Photo ${photo.filename} uploaded to gallery`,
+        href: `/admin/galleries/${galleryId}?tab=media`,
+        idempotencyKey: `${creatorId}:media:upload_completed:${photo.id}`,
+        actorType: "user"
+      });
+    }
   } catch (error) {
+    if (error instanceof R2BudgetError) return NextResponse.json({ error: error.message }, { status: 429 });
     console.error(
       "POST gallery photos",
       error,
@@ -541,6 +551,48 @@ export async function PATCH(
     const body =
       await request.json();
 
+    if (body.restoreCollections !== undefined) {
+      const { restoreCollections, movedTo } = body;
+      const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+      const isId = (value: unknown): value is string => typeof value === "string" && uuid.test(value);
+      const isSet = (value: unknown) => value === null || isId(value);
+      if (!isSet(movedTo) || !Array.isArray(restoreCollections) || !restoreCollections.length ||
+        restoreCollections.some((entry) => !entry || !isId(entry.id) || !isSet(entry.collectionId)) ||
+        new Set(restoreCollections.map((entry) => entry.id)).size !== restoreCollections.length) {
+        return NextResponse.json({ error: "The previous set assignment is invalid." }, { status: 400 });
+      }
+      const targetRows = sql.join(restoreCollections.map((entry: { id: string; collectionId: string | null }) =>
+        sql`(${entry.id}::uuid, ${entry.collectionId}::uuid)`), sql`, `);
+      try {
+        return await withPortfolioGalleryAllowance(creator.id, async (transaction) => {
+          const result = await transaction.execute(sql`
+            WITH requested(photo_id, set_id) AS (VALUES ${targetRows}),
+            eligible AS (
+              SELECT photo.id, requested.set_id FROM requested
+              JOIN gallery_photos AS photo ON photo.id = requested.photo_id
+              WHERE photo.gallery_id = ${galleryId}
+                AND photo.collection_id IS NOT DISTINCT FROM ${movedTo}::uuid
+                AND (requested.set_id IS NULL OR EXISTS (
+                  SELECT 1 FROM gallery_collections AS collection
+                  WHERE collection.id = requested.set_id AND collection.gallery_id = ${galleryId}
+                ))
+            )
+            UPDATE gallery_photos AS photo
+            SET collection_id = eligible.set_id, updated_at = now()
+            FROM eligible
+            WHERE photo.id = eligible.id AND (SELECT COUNT(*) FROM eligible) = ${restoreCollections.length}
+          `);
+          if (result.rowCount !== restoreCollections.length) {
+            return NextResponse.json({ error: "Undo is unavailable because the media or its previous sets changed." }, { status: 409 });
+          }
+          return NextResponse.json({ success: true });
+        });
+      } catch (error) {
+        if (error instanceof PortfolioGalleryLimitError) return NextResponse.json({ error: error.message }, { status: 403 });
+        throw error;
+      }
+    }
+
     const photoIds: string[] = Array.isArray(body.photoIds)
       ? [...new Set(body.photoIds.filter((value: unknown): value is string => typeof value === "string" && value.length > 0))]
       : typeof body.photoId === "string" && body.photoId.length > 0
@@ -572,19 +624,27 @@ export async function PATCH(
       return NextResponse.json({ error: "One or more photos were not found in this gallery." }, { status: 404 });
     }
 
-    if (["inherit", "include", "exclude"].includes(body.portfolioSelection)) {
-      await db.execute(sql`
+    const changesPortfolioSelection = ["inherit", "include", "exclude"].includes(body.portfolioSelection);
+    const changesPortfolioExposure = changesPortfolioSelection || body.collectionId !== undefined || body.isHidden !== undefined;
+    const updatePhoto = async (executor: typeof db) => {
+    if (changesPortfolioSelection) {
+      await executor.execute(sql`
         UPDATE gallery_photos
         SET portfolio_selection = ${body.portfolioSelection}, updated_at = now()
         WHERE id IN (${photoIdList}) AND gallery_id = ${galleryId}
       `);
     }
 
-    if (
-      body.collectionId !==
-      undefined
-    ) {
-      await db.execute(sql`
+    const previousCollectionAssignments = body.collectionId !== undefined
+      ? (await executor.execute(sql`
+          SELECT id, collection_id AS "collectionId"
+          FROM gallery_photos WHERE id IN (${photoIdList}) AND gallery_id = ${galleryId}
+          FOR UPDATE
+        `)).rows
+      : undefined;
+
+    if (body.collectionId !== undefined) {
+      await executor.execute(sql`
         UPDATE gallery_photos
         SET collection_id = ${body.collectionId || null}, updated_at = now()
         WHERE id IN (${photoIdList}) AND gallery_id = ${galleryId}
@@ -595,7 +655,7 @@ export async function PATCH(
       body.isHidden !==
       undefined
     ) {
-      await db.execute(sql`
+      await executor.execute(sql`
         UPDATE gallery_photos
         SET
           is_hidden = ${Boolean(
@@ -611,7 +671,7 @@ export async function PATCH(
       body.isFavorite !==
       undefined
     ) {
-      await db.execute(sql`
+      await executor.execute(sql`
         UPDATE gallery_photos
         SET
           is_favorite = ${Boolean(
@@ -627,7 +687,7 @@ export async function PATCH(
       body.isSelected !==
       undefined
     ) {
-      await db.execute(sql`
+      await executor.execute(sql`
         UPDATE gallery_photos
         SET
           is_selected = ${Boolean(
@@ -640,31 +700,38 @@ export async function PATCH(
     }
 
     if (body.isCover) {
-      if (photoIds.length !== 1) {
-        return NextResponse.json({ error: "Select exactly one photo to set as cover." }, { status: 400 });
-      }
-      await db.execute(sql`
+      await executor.execute(sql`
         UPDATE galleries
         SET cover_photo_id = ${photoId}, updated_at = now()
         WHERE id = ${galleryId} AND creator_id = ${creator.id}
       `);
     }
 
-    const result = await db.execute(sql`
+    const result = await executor.execute(sql`
       SELECT *
       FROM gallery_photos
       WHERE id IN (${photoIdList}) AND gallery_id = ${galleryId}
       ORDER BY sort_order ASC, created_at ASC
     `);
 
-    if (result.rows.length !== photoIds.length) {
-      return NextResponse.json({ error: "One or more photos were not found in this gallery." }, { status: 404 });
+    return { result, previousCollectionAssignments };
+    };
+
+    if (body.isCover && photoIds.length !== 1) {
+      return NextResponse.json({ error: "Select exactly one photo to set as cover." }, { status: 400 });
     }
 
-    return NextResponse.json({
-      photo: result.rows[0],
-      photos: result.rows,
-    });
+    try {
+      const { result, previousCollectionAssignments } = changesPortfolioExposure
+        ? await withPortfolioGalleryAllowance(creator.id, updatePhoto)
+        : await updatePhoto(db);
+      return NextResponse.json({ photo: result.rows[0], photos: result.rows, previousCollectionAssignments });
+    } catch (error) {
+      if (error instanceof PortfolioGalleryLimitError) {
+        return NextResponse.json({ error: error.message, published: error.published, limit: error.limit, upgrade: "Portfolio Pro coming soon" }, { status: 403 });
+      }
+      throw error;
+    }
   } catch (error) {
     console.error(
       "PATCH gallery photo",

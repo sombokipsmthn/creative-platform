@@ -18,7 +18,7 @@ export function WorkspaceIllustration({
     <div
       aria-label={label}
       role={label ? "img" : undefined}
-      className={`relative isolate overflow-hidden rounded-2xl border border-border/70 bg-[linear-gradient(135deg,hsl(var(--muted))_0%,hsl(var(--background))_70%)] ${className}`}
+      className={`relative isolate overflow-hidden rounded-2xl border border-border/70 bg-[linear-gradient(135deg,var(--muted)_0%,var(--background)_70%)] ${className}`}
     >
       <div className="absolute -right-12 -top-16 h-44 w-44 rounded-full bg-primary/10 blur-2xl" />
       <div className="absolute -bottom-20 -left-12 h-48 w-48 rounded-full bg-primary/10 blur-2xl" />

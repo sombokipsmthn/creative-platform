@@ -116,10 +116,8 @@ export async function GET(
       );
 
       if (!existingSession) {
-        const { accessPin: _accessPin, ...lockedGallery } = gallery;
-
         return NextResponse.json({
-          gallery: lockedGallery,
+          gallery: { id: gallery.id, slug: gallery.slug, title: gallery.title },
           requiresPin: true,
           collections: [],
           photos: [],
@@ -167,15 +165,17 @@ export async function GET(
       .select({
         id: galleryPhotos.id,
         filename: galleryPhotos.filename,
-        originalUrl: sql<string>`'/api/public/galleries/media?key=' || COALESCE(${galleryPhotos.originalPath}, ${galleryPhotos.storagePath})`,
+        originalUrl: sql<string>`CASE WHEN ${galleryPhotos.displayPath} IS NULL AND ${galleryPhotos.storagePath} LIKE 'http%' THEN ${galleryPhotos.displayUrl} ELSE '/api/public/galleries/media?key=' || COALESCE(${galleryPhotos.displayPath}, ${galleryPhotos.storagePath}) END`,
 
-        displayUrl: sql<string>`'/api/public/galleries/media?key=' || COALESCE(${galleryPhotos.displayPath}, ${galleryPhotos.storagePath})`,
+        displayUrl: sql<string>`CASE WHEN ${galleryPhotos.displayPath} IS NULL AND ${galleryPhotos.storagePath} LIKE 'http%' THEN ${galleryPhotos.displayUrl} ELSE '/api/public/galleries/media?key=' || COALESCE(${galleryPhotos.displayPath}, ${galleryPhotos.storagePath}) END`,
 
-        thumbnailUrl: sql<string>`'/api/public/galleries/media?key=' || COALESCE(${galleryPhotos.thumbnailPath}, ${galleryPhotos.storagePath})`,
+        thumbnailUrl: sql<string>`CASE WHEN ${galleryPhotos.thumbnailPath} IS NULL AND ${galleryPhotos.storagePath} LIKE 'http%' THEN ${galleryPhotos.thumbnailUrl} ELSE '/api/public/galleries/media?key=' || COALESCE(${galleryPhotos.thumbnailPath}, ${galleryPhotos.storagePath}) END`,
 
         mimeType: galleryPhotos.mimeType,
 
         sortOrder: galleryPhotos.sortOrder,
+
+        collectionId: galleryPhotos.collectionId,
 
         isHidden: galleryPhotos.isHidden,
 
@@ -248,13 +248,18 @@ export async function GET(
     }
 
 
-    const { accessPin: _accessPin, ...publicGallery } = gallery;
-
+    const { accessPin: _accessPin, creatorId: _creatorId, ...publicGallery } = gallery;
+    const publicPhotos = photosResult.map((photo) => ({
+      id: photo.id, filename: photo.filename, originalUrl: photo.originalUrl, displayUrl: photo.displayUrl,
+      thumbnailUrl: photo.thumbnailUrl, mimeType: photo.mimeType, sortOrder: photo.sortOrder,
+      collectionId: photo.collectionId, isHidden: photo.isHidden, width: photo.width, height: photo.height,
+      isFavorite: photo.isFavorite, isSelected: photo.isSelected, collectionTitle: photo.collectionTitle,
+    }))
 
     return NextResponse.json({
       gallery: publicGallery,
       collections: collectionsResult,
-      photos: photosResult,
+      photos: publicPhotos,
       approval,
       theme: theme ? { ...theme, branding } : null,
       sessionId: session?.id || null,

@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { eq, and } from "drizzle-orm";
 import type { InferInsertModel } from "drizzle-orm";
 import crypto from "node:crypto";
+import { publishActivity } from "@/lib/activity/service";
 
 function cleanString(value: unknown): string | null {
   if (typeof value !== "string") {
@@ -82,6 +83,7 @@ export async function POST(request: Request) {
       if (!client) {
         return NextResponse.json({ error: "Client could not be created" }, { status: 500 });
       }
+      await publishActivity({ creatorId: user.id, module: "clients", eventType: "created", entityType: "client", entityId: client.id, title: "New client", description: client.name, href: `/admin/clients?search=${encodeURIComponent(client.name)}` });
       return NextResponse.json(client, { status: 201 });
     },
     { status: 201 }

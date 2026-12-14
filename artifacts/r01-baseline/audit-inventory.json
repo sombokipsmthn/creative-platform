@@ -1,0 +1,2604 @@
+{
+  "audit_id": "R01",
+  "priority": "P0",
+  "title": "Inventory and baseline",
+  "generated_at": "2026-12-03T12:40:25.793182+00:00",
+  "status": "PARTIAL — 53 page routes, 85 API handlers, 106 component files, and 30 test files mapped; 38 baseline screenshots and selected checks captured. Exhaustive acceptance remains unmet.",
+  "repository": {
+    "branch": "audit/platform-performance-review",
+    "head": "8c4213a1",
+    "recent_commits_reviewed": [
+      "8c4213a1 fix(auth): scope gallery themes and contracts to their owner",
+      "c34a8a85 fix(ui): improve responsive admin layouts and theme contrast",
+      "f9df21a6 feat(web): improve mobile navigation and work archive",
+      "0ce32bcc feat(galleries): improve design workspace and media interactions",
+      "9352b7fc feat(portfolio): enforce published gallery limits"
+    ],
+    "existing_untracked_screenshots_preserved": [
+      "test-results/gallery-workspace-after-dark-1440x900.png",
+      "test-results/gallery-workspace-after-light-1440x900.png"
+    ],
+    "no_application_source_changes": true,
+    "runtime_node_observed": "24.21.0; package declares 22.x; environment mismatch is a validation caveat."
+  },
+  "coverage": {
+    "page_routes": 53,
+    "api_handlers": 85,
+    "component_source_files": 106,
+    "test_files": 30,
+    "declared_roles": [
+      "admin",
+      "client"
+    ],
+    "access_contexts": [
+      "anonymous/public",
+      "creator/admin session",
+      "client/bearer-token gallery or contract access"
+    ],
+    "authenticated_role_session_verified": false,
+    "tested_component_files": 106,
+    "tested_component_files_note": "File inventory only; component-level modal, drawer, menu, form, table and state transitions were not exhaustively exercised.",
+    "route_baseline_sample_count": 36,
+    "route_baseline_screenshots": 38,
+    "responsive_admin_smoke_checks": 48,
+    "route_inventory_screenshots": "Only 9 of 53 page routes have screenshot coverage in four viewport/theme combinations; not every route has a screenshot.",
+    "breakpoint_validation": "Repository breakpoints are sm 640, md 768, lg 1024, xl 1280. Browser pass sampled 390px and 1440px for public/auth/settings; admin suite sampled 390px and 1440px across 12 admin routes."
+  },
+  "route_inventory": [
+    {
+      "route": "/Portal/g/[secretToken]/[slug]",
+      "area": "client/bearer-token",
+      "role_or_access": [
+        "client or token holder"
+      ],
+      "component_path": "src/app/Portal/g/[secretToken]/[slug]/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/VideoPlayer",
+        "src/components/ui/input",
+        "src/components/ui/button"
+      ],
+      "dynamic_segments": [
+        "[secretToken]",
+        "[slug]"
+      ],
+      "page_file_responsive_utility_tokens": 9,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/Portal/g/[secretToken]",
+      "area": "client/bearer-token",
+      "role_or_access": [
+        "client or token holder"
+      ],
+      "component_path": "src/app/Portal/g/[secretToken]/page.tsx",
+      "direct_component_imports": [
+        "src/components/gallery/viewers/wrapper",
+        "src/components/ThemeToggle",
+        "src/components/ui/input",
+        "src/components/ui/button",
+        "src/components/ui/DesignSystemProvider"
+      ],
+      "dynamic_segments": [
+        "[secretToken]"
+      ],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/Portal",
+      "area": "client/bearer-token",
+      "role_or_access": [
+        "client or token holder"
+      ],
+      "component_path": "src/app/Portal/page.tsx",
+      "direct_component_imports": [
+        "src/components/ClientLightbox",
+        "src/components/DownloadModal",
+        "src/components/ui/button",
+        "src/components/header",
+        "src/components/Footer",
+        "src/components/ui/card"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 4,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/about",
+      "area": "public",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/about/page.tsx",
+      "direct_component_imports": [
+        "src/components/header"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/calendar",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/calendar/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/AdminPageHeader",
+        "src/components/ui/badge"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 3,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Captured in route-baseline.json for sampled routes only.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/clients",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/clients/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/ui/badge",
+        "src/components/ui/AdminPageHeader",
+        "src/components/admin/AdminDataTable",
+        "src/components/admin/StatusBadge",
+        "src/components/admin/StatCards",
+        "src/components/admin/AdminResourceToolbar",
+        "src/components/admin/AdminDataTable"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 4,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Captured in route-baseline.json for sampled routes only.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/contracts/[id]",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/contracts/[id]/page.tsx",
+      "direct_component_imports": [
+        "src/components/contracts/ContractDocument",
+        "src/components/ui/button",
+        "src/components/contracts/ContractBuilder"
+      ],
+      "dynamic_segments": [
+        "[id]"
+      ],
+      "page_file_responsive_utility_tokens": 6,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/contracts/builder",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/contracts/builder/page.tsx",
+      "direct_component_imports": [
+        "src/components/contracts/ContractBuilder"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/contracts/new",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/contracts/new/page.tsx",
+      "direct_component_imports": [],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/contracts",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/contracts/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/skeleton",
+        "src/components/ui/AdminPageHeader",
+        "src/components/admin/StandardCreationDialog",
+        "src/components/admin/AdminDataTable",
+        "src/components/admin/AdminResourceToolbar",
+        "src/components/admin/StatusBadge",
+        "src/components/admin/StatCards",
+        "src/components/ui/tabs",
+        "src/components/contracts/TemplateLibrary"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 6,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/contracts/templates",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/contracts/templates/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/ui/select"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 6,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/dashboard",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/dashboard/page.tsx",
+      "direct_component_imports": [],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/equipment",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/equipment/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/AdminPageHeader",
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/admin/StandardCreationDialog",
+        "src/components/admin/EmptyState",
+        "src/components/admin/AdminDataTable",
+        "src/components/admin/AdminResourceToolbar"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 4,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/expenses",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/expenses/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/ui/select",
+        "src/components/admin/AdminResourceToolbar",
+        "src/components/ui/AdminPageHeader",
+        "src/components/admin/StatusBadge",
+        "src/components/admin/StatCards"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 32,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/galleries/[id]",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/galleries/[id]/page.tsx",
+      "direct_component_imports": [
+        "src/components/admin/GalleryWorkspace"
+      ],
+      "dynamic_segments": [
+        "[id]"
+      ],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/galleries",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/galleries/page.tsx",
+      "direct_component_imports": [
+        "src/components/admin/GalleryManager"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Captured in route-baseline.json for sampled routes only.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/invoices/[id]",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/invoices/[id]/page.tsx",
+      "direct_component_imports": [
+        "src/components/admin/AdminDataTable"
+      ],
+      "dynamic_segments": [
+        "[id]"
+      ],
+      "page_file_responsive_utility_tokens": 25,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/invoices/new",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/invoices/new/page.tsx",
+      "direct_component_imports": [],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/invoices",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/invoices/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/skeleton",
+        "src/components/ui/AdminPageHeader",
+        "src/components/admin/AdminDataTable",
+        "src/components/admin/AdminResourceToolbar",
+        "src/components/admin/StatusBadge",
+        "src/components/admin/StatCards"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 3,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/login",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/login/page.tsx",
+      "direct_component_imports": [],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/onboarding",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/onboarding/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/ui/select"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 16,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/CreatorOnboardingModal",
+        "src/components/DashboardTour",
+        "src/components/ui/AdminPageHeader",
+        "src/components/ui/separator",
+        "src/components/admin/StatusBadge"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 25,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Captured in route-baseline.json for sampled routes only.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/payments",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/payments/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/AdminPageHeader",
+        "src/components/ui/button",
+        "src/components/admin/StatCards",
+        "src/components/ui/input",
+        "src/components/ui/label",
+        "src/components/admin/StatusBadge",
+        "src/components/admin/AdminDataTable",
+        "src/components/admin/AdminResourceToolbar"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 3,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Captured in route-baseline.json for sampled routes only.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/portfolio",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/portfolio/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/ui/select",
+        "src/components/ui/AdminPageHeader",
+        "src/components/portfolio-renderer",
+        "src/components/admin/StatusBadge"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 34,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/profile",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/profile/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/ui/AdminPageHeader"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 19,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/projects/[id]",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/projects/[id]/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/ui/select",
+        "src/components/ui/AdminPageHeader"
+      ],
+      "dynamic_segments": [
+        "[id]"
+      ],
+      "page_file_responsive_utility_tokens": 20,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/projects",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/projects/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/ui/badge",
+        "src/components/ui/AdminPageHeader",
+        "src/components/admin/AdminDataTable",
+        "src/components/admin/StatusBadge",
+        "src/components/admin/StatCards",
+        "src/components/admin/AdminResourceToolbar",
+        "src/components/admin/AdminDataTable"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 9,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/quotes/[id]",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/quotes/[id]/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/input",
+        "src/components/ui/select"
+      ],
+      "dynamic_segments": [
+        "[id]"
+      ],
+      "page_file_responsive_utility_tokens": 32,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/quotes/new",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/quotes/new/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/select-compat"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 16,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/quotes",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/quotes/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/skeleton",
+        "src/components/admin/AdminDataTable",
+        "src/components/admin/AdminResourceToolbar",
+        "src/components/admin/StatusBadge",
+        "src/components/admin/StatCards"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 3,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/settings/business",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/settings/business/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/ui/select",
+        "src/components/ui/AdminPageHeader"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 10,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/settings/gallery-defaults",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/settings/gallery-defaults/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/ui/select",
+        "src/components/ui/AdminPageHeader"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 10,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/settings/integrations",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/settings/integrations/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/ui/AdminPageHeader"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 9,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/settings/notifications",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/settings/notifications/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/AdminPageHeader"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 11,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/settings",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/settings/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/AdminPageHeader",
+        "src/components/ui/tabs",
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/ui/textarea",
+        "src/components/ui/select",
+        "src/components/ui/badge",
+        "src/components/ui/card",
+        "src/components/WatermarkStudio",
+        "src/components/CreatorOnboardingModal",
+        "src/components/portfolio-renderer"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 41,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Captured in route-baseline.json for sampled routes only.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/settings/profile",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/settings/profile/page.tsx",
+      "direct_component_imports": [],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/admin/settings/security",
+      "area": "creator workspace",
+      "role_or_access": [
+        "admin"
+      ],
+      "component_path": "src/app/admin/settings/security/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input",
+        "src/components/ui/badge",
+        "src/components/ui/AdminPageHeader"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 6,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/auth",
+      "area": "authentication",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/auth/page.tsx",
+      "direct_component_imports": [],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/contact",
+      "area": "public",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/contact/page.tsx",
+      "direct_component_imports": [
+        "src/components/header",
+        "src/components/Footer",
+        "src/components/ui/button",
+        "src/components/ui/card",
+        "src/components/ui/badge"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 1,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/contract/[token]",
+      "area": "client/bearer-token",
+      "role_or_access": [
+        "client or token holder"
+      ],
+      "component_path": "src/app/contract/[token]/page.tsx",
+      "direct_component_imports": [
+        "src/components/documents/ContractDocument",
+        "src/components/ui/button",
+        "src/components/UpdateContractStatus"
+      ],
+      "dynamic_segments": [
+        "[token]"
+      ],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/equipment",
+      "area": "public",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/equipment/page.tsx",
+      "direct_component_imports": [
+        "src/components/header",
+        "src/components/ThemeToggle"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 2,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/forgot-password",
+      "area": "authentication",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/forgot-password/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/p/[handle]",
+      "area": "public",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/p/[handle]/page.tsx",
+      "direct_component_imports": [
+        "src/components/portfolio-renderer"
+      ],
+      "dynamic_segments": [
+        "[handle]"
+      ],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/",
+      "area": "public",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/page.tsx",
+      "direct_component_imports": [
+        "src/components/PublicLandingHeader",
+        "src/components/ProductPreview",
+        "src/components/Footer",
+        "src/components/ui/card"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 71,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Captured in route-baseline.json for sampled routes only.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/portfolio/[handle]",
+      "area": "public",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/portfolio/[handle]/page.tsx",
+      "direct_component_imports": [],
+      "dynamic_segments": [
+        "[handle]"
+      ],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/privacy",
+      "area": "public",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/privacy/page.tsx",
+      "direct_component_imports": [],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/reset-password",
+      "area": "authentication",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/reset-password/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/services",
+      "area": "public",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/services/page.tsx",
+      "direct_component_imports": [
+        "src/components/header",
+        "src/components/ThemeToggle",
+        "src/components/ui/button"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 15,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/sign-in",
+      "area": "authentication",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/sign-in/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 1,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Captured in route-baseline.json for sampled routes only.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/sign-up/[...rest]",
+      "area": "authentication",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/sign-up/[[...rest]]/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button",
+        "src/components/ui/input"
+      ],
+      "dynamic_segments": [
+        "[...rest]"
+      ],
+      "page_file_responsive_utility_tokens": 1,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/thanks",
+      "area": "public",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/thanks/page.tsx",
+      "direct_component_imports": [
+        "src/components/ui/button"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/work/[slug]",
+      "area": "public",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/work/[slug]/page.tsx",
+      "direct_component_imports": [],
+      "dynamic_segments": [
+        "[slug]"
+      ],
+      "page_file_responsive_utility_tokens": 0,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Not individually captured in this run.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    },
+    {
+      "route": "/work",
+      "area": "public",
+      "role_or_access": [
+        "anonymous"
+      ],
+      "component_path": "src/app/work/page.tsx",
+      "direct_component_imports": [
+        "src/components/header",
+        "src/components/ui/button"
+      ],
+      "dynamic_segments": [],
+      "page_file_responsive_utility_tokens": 2,
+      "breakpoint_behavior": "Source utility count is recorded; full visual behavior is not inferred from source alone. Shared admin/public shells also affect rendering.",
+      "existing_related_tests": [],
+      "screenshot_baseline": "Captured in route-baseline.json for sampled routes only.",
+      "severity": "Not assigned absent a reproduced defect; full live audit pending.",
+      "reproduction": "Open route at 390×844 and 1440×900 in light/dark using assigned access context. Dynamic routes require valid fixture ids/tokens.",
+      "expected_behavior": "Route and role-specific behavior must be confirmed against current product requirements; not inferred where no requirement/test was found."
+    }
+  ],
+  "api_inventory": [
+    {
+      "path": "/api/auth/[...all]",
+      "component_path": "src/app/api/auth/[...all]/route.ts",
+      "methods": []
+    },
+    {
+      "path": "/api/badge-counts",
+      "component_path": "src/app/api/badge-counts/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/business-preferences",
+      "component_path": "src/app/api/business-preferences/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/calendar/events/[id]",
+      "component_path": "src/app/api/calendar/events/[id]/route.ts",
+      "methods": [
+        "DELETE",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/calendar/events",
+      "component_path": "src/app/api/calendar/events/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/calendar",
+      "component_path": "src/app/api/calendar/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/calendar-events",
+      "component_path": "src/app/api/calendar-events/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/clients/[id]",
+      "component_path": "src/app/api/clients/[id]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/clients",
+      "component_path": "src/app/api/clients/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/contracts/[id]/duplicate",
+      "component_path": "src/app/api/contracts/[id]/duplicate/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/contracts/[id]/events",
+      "component_path": "src/app/api/contracts/[id]/events/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/contracts/[id]",
+      "component_path": "src/app/api/contracts/[id]/route.ts",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/contracts/[id]/send",
+      "component_path": "src/app/api/contracts/[id]/send/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/contracts/[id]/template",
+      "component_path": "src/app/api/contracts/[id]/template/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/contracts",
+      "component_path": "src/app/api/contracts/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/contracts/templates",
+      "component_path": "src/app/api/contracts/templates/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/creator/branding",
+      "component_path": "src/app/api/creator/branding/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/dashboard/attention",
+      "component_path": "src/app/api/dashboard/attention/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/dashboard/revenue",
+      "component_path": "src/app/api/dashboard/revenue/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/dashboard/stats",
+      "component_path": "src/app/api/dashboard/stats/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/db-test",
+      "component_path": "src/app/api/db-test/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/dev-auth/bootstrap",
+      "component_path": "src/app/api/dev-auth/bootstrap/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/drive/scan",
+      "component_path": "src/app/api/drive/scan/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/email-templates",
+      "component_path": "src/app/api/email-templates/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/equipment",
+      "component_path": "src/app/api/equipment/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/equipment/search",
+      "component_path": "src/app/api/equipment/search/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/expenses",
+      "component_path": "src/app/api/expenses/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/galleries/[id]/activity",
+      "component_path": "src/app/api/galleries/[id]/activity/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/galleries/[id]/approval",
+      "component_path": "src/app/api/galleries/[id]/approval/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/galleries/[id]/collections",
+      "component_path": "src/app/api/galleries/[id]/collections/route.ts",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PATCH",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/galleries/[id]/photos",
+      "component_path": "src/app/api/galleries/[id]/photos/route.ts",
+      "methods": [
+        "DELETE",
+        "PATCH",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/galleries/[id]/presets",
+      "component_path": "src/app/api/galleries/[id]/presets/route.ts",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PATCH",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/galleries/[id]/publish",
+      "component_path": "src/app/api/galleries/[id]/publish/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/galleries/[id]/reorder",
+      "component_path": "src/app/api/galleries/[id]/reorder/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/galleries/[id]",
+      "component_path": "src/app/api/galleries/[id]/route.ts",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/galleries/[id]/theme",
+      "component_path": "src/app/api/galleries/[id]/theme/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/galleries/[id]/watermark",
+      "component_path": "src/app/api/galleries/[id]/watermark/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/galleries/activity",
+      "component_path": "src/app/api/galleries/activity/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/galleries/media",
+      "component_path": "src/app/api/galleries/media/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/galleries",
+      "component_path": "src/app/api/galleries/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/galleries/upload/original",
+      "component_path": "src/app/api/galleries/upload/original/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/galleries/upload",
+      "component_path": "src/app/api/galleries/upload/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/gallery-defaults",
+      "component_path": "src/app/api/gallery-defaults/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/health",
+      "component_path": "src/app/api/health/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/integrations",
+      "component_path": "src/app/api/integrations/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/invoices/[id]/payments/[scheduleId]",
+      "component_path": "src/app/api/invoices/[id]/payments/[scheduleId]/route.ts",
+      "methods": [
+        "DELETE",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/invoices/[id]/payments",
+      "component_path": "src/app/api/invoices/[id]/payments/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/invoices/[id]",
+      "component_path": "src/app/api/invoices/[id]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH",
+        "PUT"
+      ]
+    },
+    {
+      "path": "/api/invoices",
+      "component_path": "src/app/api/invoices/route.ts",
+      "methods": [
+        "GET",
+        "PATCH",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/metrics/queries",
+      "component_path": "src/app/api/metrics/queries/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/metrics",
+      "component_path": "src/app/api/metrics/route.ts",
+      "methods": [
+        "DELETE",
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/notifications",
+      "component_path": "src/app/api/notifications/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/onboarding/dismiss",
+      "component_path": "src/app/api/onboarding/dismiss/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/onboarding",
+      "component_path": "src/app/api/onboarding/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/payments/[id]",
+      "component_path": "src/app/api/payments/[id]/route.ts",
+      "methods": [
+        "PATCH",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/payments",
+      "component_path": "src/app/api/payments/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/portfolio",
+      "component_path": "src/app/api/portfolio/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/profile",
+      "component_path": "src/app/api/profile/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/projects/[id]/media/[mediaId]",
+      "component_path": "src/app/api/projects/[id]/media/[mediaId]/route.ts",
+      "methods": [
+        "DELETE",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/projects/[id]/media",
+      "component_path": "src/app/api/projects/[id]/media/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/projects/[id]/publish",
+      "component_path": "src/app/api/projects/[id]/publish/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/projects/[id]",
+      "component_path": "src/app/api/projects/[id]/route.ts",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/projects/calendar",
+      "component_path": "src/app/api/projects/calendar/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/projects/reorder",
+      "component_path": "src/app/api/projects/reorder/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/projects",
+      "component_path": "src/app/api/projects/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/public/contracts/[token]",
+      "component_path": "src/app/api/public/contracts/[token]/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/public/galleries/[slug]/access",
+      "component_path": "src/app/api/public/galleries/[slug]/access/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/public/galleries/[slug]/approval",
+      "component_path": "src/app/api/public/galleries/[slug]/approval/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/public/galleries/[slug]/comments",
+      "component_path": "src/app/api/public/galleries/[slug]/comments/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/public/galleries/[slug]/download",
+      "component_path": "src/app/api/public/galleries/[slug]/download/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/public/galleries/[slug]/photos",
+      "component_path": "src/app/api/public/galleries/[slug]/photos/route.ts",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "path": "/api/public/galleries/[slug]",
+      "component_path": "src/app/api/public/galleries/[slug]/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/public/galleries/media",
+      "component_path": "src/app/api/public/galleries/media/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/public/portfolio/[handle]",
+      "component_path": "src/app/api/public/portfolio/[handle]/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/public/projects/[slug]",
+      "component_path": "src/app/api/public/projects/[slug]/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/public/projects",
+      "component_path": "src/app/api/public/projects/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/quotes/[id]/invoice",
+      "component_path": "src/app/api/quotes/[id]/invoice/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/quotes/[id]",
+      "component_path": "src/app/api/quotes/[id]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH",
+        "PUT"
+      ]
+    },
+    {
+      "path": "/api/quotes",
+      "component_path": "src/app/api/quotes/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/services",
+      "component_path": "src/app/api/services/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/services/search",
+      "component_path": "src/app/api/services/search/route.ts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/users/sync",
+      "component_path": "src/app/api/users/sync/route.ts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/watermark-presets/image",
+      "component_path": "src/app/api/watermark-presets/image/route.ts",
+      "methods": [
+        "DELETE",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/watermark-presets",
+      "component_path": "src/app/api/watermark-presets/route.ts",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PATCH",
+        "POST"
+      ]
+    },
+    {
+      "path": "/api/workspace/branding",
+      "component_path": "src/app/api/workspace/branding/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ]
+    }
+  ],
+  "component_file_inventory": [
+    {
+      "path": "src/components/ClientLightbox.tsx",
+      "category_by_filename_or_directory": "modal/dialog/media overlay",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ContractEditor.tsx",
+      "category_by_filename_or_directory": "form/editor/input",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ContractEvents.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/CreatorOnboardingModal.tsx",
+      "category_by_filename_or_directory": "modal/dialog/media overlay",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/DashboardTour.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/DownloadModal.tsx",
+      "category_by_filename_or_directory": "modal/dialog/media overlay",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/EditCreatorProfileModal.tsx",
+      "category_by_filename_or_directory": "modal/dialog/media overlay",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/EquipmentCatalog.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/EquipmentServicesSelector.tsx",
+      "category_by_filename_or_directory": "form/editor/input",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/Footer.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ProductPreview.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ProfileMenu.tsx",
+      "category_by_filename_or_directory": "navigation/menu",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ProjectSidebar.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/PublicLandingHeader.tsx",
+      "category_by_filename_or_directory": "navigation/menu",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/QueryProvider.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/QuotationDocument.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/RichEditor.tsx",
+      "category_by_filename_or_directory": "form/editor/input",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/SidebarProfile.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ThemeEditor.tsx",
+      "category_by_filename_or_directory": "form/editor/input",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ThemeScript.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ThemeToggle.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/UpdateContractStatus.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/VariableMapper.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/WatermarkPreview.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/WatermarkStudio.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/AdminDataTable.tsx",
+      "category_by_filename_or_directory": "table/list/card",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/AdminListToolbar.tsx",
+      "category_by_filename_or_directory": "table/list/card",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/AdminPagination.tsx",
+      "category_by_filename_or_directory": "creator workspace domain UI",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/AdminResourceToolbar.tsx",
+      "category_by_filename_or_directory": "creator workspace domain UI",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/ContractDetailContent.tsx",
+      "category_by_filename_or_directory": "creator workspace domain UI",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/EmptyState.tsx",
+      "category_by_filename_or_directory": "creator workspace domain UI",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/GalleryManager.tsx",
+      "category_by_filename_or_directory": "media/gallery/portfolio",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/GalleryWorkspace.tsx",
+      "category_by_filename_or_directory": "media/gallery/portfolio",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/PageHeader.tsx",
+      "category_by_filename_or_directory": "navigation/menu",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/PhotoUploader.tsx",
+      "category_by_filename_or_directory": "form/editor/input",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/ProductionCalendar.tsx",
+      "category_by_filename_or_directory": "creator workspace domain UI",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/StandardCreationDialog.tsx",
+      "category_by_filename_or_directory": "modal/dialog/media overlay",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/StatCards.tsx",
+      "category_by_filename_or_directory": "table/list/card",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/StatusBadge.tsx",
+      "category_by_filename_or_directory": "creator workspace domain UI",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/admin/TableFilterBar.tsx",
+      "category_by_filename_or_directory": "table/list/card",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/contracts/ContractBuilder.tsx",
+      "category_by_filename_or_directory": "form/editor/input",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/contracts/ContractDocument.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/contracts/EditableContractDocument.tsx",
+      "category_by_filename_or_directory": "table/list/card",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/contracts/EditableField.tsx",
+      "category_by_filename_or_directory": "table/list/card",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/contracts/InlineFieldEditor.tsx",
+      "category_by_filename_or_directory": "form/editor/input",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/contracts/TemplateLibrary.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/documents/ContractDocument.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/documents/InvoiceDocument.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/documents/QuotationDocument.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/GalleryActivityTab.tsx",
+      "category_by_filename_or_directory": "media/gallery/portfolio",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/GalleryDesignTab.tsx",
+      "category_by_filename_or_directory": "media/gallery/portfolio",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/GallerySettingsTab.tsx",
+      "category_by_filename_or_directory": "media/gallery/portfolio",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/GalleryThemeSelector.tsx",
+      "category_by_filename_or_directory": "form/editor/input",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/cinematic.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/covers/centered.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/covers/editorial.tsx",
+      "category_by_filename_or_directory": "form/editor/input",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/covers/framed.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/covers/full-image.tsx",
+      "category_by_filename_or_directory": "media/gallery/portfolio",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/covers/index.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/covers/label.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/covers/minimal.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/covers/offset.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/covers/split.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/editorial.tsx",
+      "category_by_filename_or_directory": "form/editor/input",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/large-rows.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/media.tsx",
+      "category_by_filename_or_directory": "media/gallery/portfolio",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/minimal.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/mosaic.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/small-columns.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/small-rows.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/story.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/gallery/viewers/wrapper.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/header.tsx",
+      "category_by_filename_or_directory": "navigation/menu",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/portfolio-renderer.tsx",
+      "category_by_filename_or_directory": "media/gallery/portfolio",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/public-landing-header.tsx",
+      "category_by_filename_or_directory": "navigation/menu",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/quotes/EquipmentSearch.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/quotes/QuotePreview.tsx",
+      "category_by_filename_or_directory": "application component",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/AdminPageHeader.tsx",
+      "category_by_filename_or_directory": "navigation/menu",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/DesignSystemProvider.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/GalleryTopNav.tsx",
+      "category_by_filename_or_directory": "media/gallery/portfolio",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/ImageCard.tsx",
+      "category_by_filename_or_directory": "table/list/card",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/MediaCard.tsx",
+      "category_by_filename_or_directory": "table/list/card",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/SettingsNavigation.tsx",
+      "category_by_filename_or_directory": "navigation/menu",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/VideoPlayer.tsx",
+      "category_by_filename_or_directory": "media/gallery/portfolio",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/alert.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/avatar.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/badge.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/button.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/card.tsx",
+      "category_by_filename_or_directory": "table/list/card",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/chart.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/checkbox.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/command-palette.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/dialog.tsx",
+      "category_by_filename_or_directory": "modal/dialog/media overlay",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/dropdown-menu.tsx",
+      "category_by_filename_or_directory": "navigation/menu",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/input.tsx",
+      "category_by_filename_or_directory": "form/editor/input",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/keyboard-shortcuts.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/label.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/select-compat.tsx",
+      "category_by_filename_or_directory": "form/editor/input",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/select.tsx",
+      "category_by_filename_or_directory": "form/editor/input",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/separator.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/sheet.tsx",
+      "category_by_filename_or_directory": "drawer/sheet",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/skeleton.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/table.tsx",
+      "category_by_filename_or_directory": "table/list/card",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/tabs.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/textarea.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    },
+    {
+      "path": "src/components/ui/theme-toggle.tsx",
+      "category_by_filename_or_directory": "shared UI primitive",
+      "interaction_states": "Not exhaustively exercised in this inventory pass."
+    }
+  ],
+  "existing_tests": [
+    "src/app/api/badge-counts/route.test.ts",
+    "src/app/api/calendar/events/route.test.ts",
+    "src/app/api/galleries/[id]/theme/route.test.ts",
+    "src/app/api/galleries/upload/route.integration.test.ts",
+    "src/app/api/galleries/upload/route.test.ts",
+    "src/app/api/metrics/queries/route.test.ts",
+    "src/app/api/onboarding/dismiss/route.test.ts",
+    "src/app/api/onboarding/route.test.ts",
+    "src/app/api/public/contracts/[token]/route.test.ts",
+    "src/app/api/public/galleries/[slug]/route.test.ts",
+    "src/app/api/public/galleries/media/route.test.ts",
+    "src/app/api/quotes/route.test.ts",
+    "src/app/api/users/sync/route.test.ts",
+    "src/app/api/watermark-presets/route.test.ts",
+    "src/lib/api/route-boundaries.test.ts",
+    "src/lib/auth/authorization.test.ts",
+    "src/lib/auth/get-or-create-local-user.test.ts",
+    "src/lib/auth/local-bypass.test.ts",
+    "src/lib/auth/pin.test.ts",
+    "src/lib/email.test.ts",
+    "src/lib/gallery/media-access.test.ts",
+    "src/lib/gallery/storage.test.ts",
+    "src/lib/invoicequote-integration.test.ts",
+    "src/lib/portfolio/entitlements.test.ts",
+    "src/lib/portfolio/gallery-curation.test.ts",
+    "src/lib/rate-limiter.test.ts",
+    "src/lib/roles.test.ts",
+    "src/lib/services/calendar.test.ts",
+    "src/lib/services/payments.test.ts",
+    "src/lib/ui/keyboard-shortcuts.test.ts"
+  ],
+  "interaction_surface_counts_by_source_search": {
+    "dialog_modal_related_files": 21,
+    "drawer_sheet_related_files": 4,
+    "menu_dropdown_related_files": 4,
+    "form_related_files": 30,
+    "table_related_files": 13,
+    "popover_tooltip_search_hits": 1,
+    "note": "Overlapping filename/content search counts; not a count of rendered controls or independently tested instances."
+  },
+  "baseline": {
+    "screenshots": [
+      "artifacts/r01-baseline/calendar-desktop-dark.png",
+      "artifacts/r01-baseline/calendar-desktop-light.png",
+      "artifacts/r01-baseline/calendar-mobile-dark.png",
+      "artifacts/r01-baseline/calendar-mobile-light.png",
+      "artifacts/r01-baseline/clients-desktop-dark.png",
+      "artifacts/r01-baseline/clients-desktop-light.png",
+      "artifacts/r01-baseline/clients-mobile-dark.png",
+      "artifacts/r01-baseline/clients-mobile-light.png",
+      "artifacts/r01-baseline/creator-dashboard-desktop-dark.png",
+      "artifacts/r01-baseline/creator-dashboard-desktop-light.png",
+      "artifacts/r01-baseline/creator-dashboard-mobile-dark.png",
+      "artifacts/r01-baseline/creator-dashboard-mobile-light-auth-bypass-20s.png",
+      "artifacts/r01-baseline/creator-dashboard-mobile-light-settled.png",
+      "artifacts/r01-baseline/creator-dashboard-mobile-light.png",
+      "artifacts/r01-baseline/gallery-list-desktop-dark.png",
+      "artifacts/r01-baseline/gallery-list-desktop-light.png",
+      "artifacts/r01-baseline/gallery-list-mobile-dark.png",
+      "artifacts/r01-baseline/gallery-list-mobile-light.png",
+      "artifacts/r01-baseline/home-desktop-dark.png",
+      "artifacts/r01-baseline/home-desktop-light.png",
+      "artifacts/r01-baseline/home-mobile-dark.png",
+      "artifacts/r01-baseline/home-mobile-light.png",
+      "artifacts/r01-baseline/payments-desktop-dark.png",
+      "artifacts/r01-baseline/payments-desktop-light.png",
+      "artifacts/r01-baseline/payments-mobile-dark.png",
+      "artifacts/r01-baseline/payments-mobile-light.png",
+      "artifacts/r01-baseline/settings-desktop-dark.png",
+      "artifacts/r01-baseline/settings-desktop-light.png",
+      "artifacts/r01-baseline/settings-mobile-dark.png",
+      "artifacts/r01-baseline/settings-mobile-light.png",
+      "artifacts/r01-baseline/signin-desktop-dark.png",
+      "artifacts/r01-baseline/signin-desktop-light.png",
+      "artifacts/r01-baseline/signin-mobile-dark.png",
+      "artifacts/r01-baseline/signin-mobile-light.png",
+      "artifacts/r01-baseline/work-desktop-dark.png",
+      "artifacts/r01-baseline/work-desktop-light.png",
+      "artifacts/r01-baseline/work-mobile-dark.png",
+      "artifacts/r01-baseline/work-mobile-light.png"
+    ],
+    "route_baseline_json": "artifacts/r01-baseline/route-baseline.json",
+    "method": "Playwright Chromium on local Next dev server; sampled public/auth/workspace routes; 390×844 and 1440×900; light/dark. Workspace uses local bypass cookie, not an authenticated Better Auth session.",
+    "results": {
+      "sampled_navigation_contexts": 36,
+      "http_200_count": 36,
+      "horizontal_overflow_count": 0,
+      "pageerror_count": 0,
+      "dom_content_loaded_median_ms": 80.3,
+      "lcp": "Not collected in this first route sample; values are null.",
+      "caveat": "Local development navigation timings include route warm-up and shared-machine variance; not production Core Web Vitals.",
+      "performance_sample_count": 16,
+      "performance_sample_context": "16 sampled route/theme/viewport combinations across /, /work, /sign-in and /admin/settings; dev server, local Chromium; workspace via local bypass only.",
+      "dom_content_loaded_p95_ms": 596.8,
+      "load_median_ms": 218.5,
+      "load_p95_ms": 760.4,
+      "lcp_median_ms": 126.0,
+      "lcp_p95_ms": 660.0,
+      "cls_median": 0.000629,
+      "cls_p95": 0.007928,
+      "performance_caveat": "Development build, local hardware/network, route warm-up and shared server load; these are comparative baseline observations, not field Core Web Vitals."
+    },
+    "performance_samples_json": "artifacts/r01-baseline/performance-samples.json"
+  },
+  "checks": {
+    "npm_test": "PASS — 30 files, 126 tests",
+    "npm_run_lint": "PASS",
+    "npm_run_design_system_check": "PASS",
+    "npx_tsc_noEmit": "PASS",
+    "npm_run_build": "PASS — 92 static pages generated, API routes compiled",
+    "npm_run_test_responsive_admin": "PASS — 48 checks; 12 configured routes × two viewports × two themes. This script injects a local bypass cookie; it validates response/layout smoke, not an authenticated application role or every interaction state.",
+    "npm_run_test_authenticated_settings": "FAIL — local sign-in/profile persistence passed, then stale role=button selectors could not find current role=tab controls. Current tabs were independently exercised and switched successfully. This is a reproduced test-script mismatch, not a confirmed application defect."
+  },
+  "findings": [
+    {
+      "id": "R01-F01",
+      "classification": "reproduced",
+      "severity": "Low — test coverage/maintenance; no production user path shown broken.",
+      "area": "authenticated-settings smoke test",
+      "route": "/admin/settings",
+      "component_path": "scripts/authenticated-settings-smoke.mjs; src/app/admin/settings/page.tsx",
+      "screenshot": "artifacts/r01-baseline/settings-mobile-light.png",
+      "reproduction": "Run npm run test:authenticated-settings. Script searches for tab names as role=button; current settings use role=tab.",
+      "observed": "Script failed after 4 successful preliminary checks (Better Auth login, session, profile save visibility and profile persistence); it then reported eight tab lookup misses and timed out. Current settings expose role=tab, not role=button. Direct browser checks using role=tab selected all seven secondary tabs and the profile tab and synchronized URL state.",
+      "expected": "Smoke test should target current accessible tab semantics and continue validation.",
+      "existing_tests": [
+        "scripts/authenticated-settings-smoke.mjs"
+      ],
+      "classification_basis": "Test script mismatch reproduced; no source change made."
+    },
+    {
+      "id": "R01-F02",
+      "classification": "needs investigation",
+      "severity": "unassigned",
+      "area": "creator dashboard data states",
+      "route": "/admin",
+      "component_path": "src/app/admin/page.tsx",
+      "screenshot": "artifacts/r01-baseline/creator-dashboard-mobile-light.png",
+      "reproduction": "Open /admin using the development local-auth-bypass cookie without a valid Better Auth session; wait.",
+      "observed": "Shell renders HTTP 200 and no overflow, but attention and schedule remain in loading states because the client session is absent and dashboard fetches do not start. Demo email login/bootstrap returned 401 invalid credentials; screenshots are shell/access-context evidence, not authenticated data-state proof.",
+      "expected": "Authenticated users should see loaded dashboard data or explicit error/empty states.",
+      "existing_tests": [
+        "scripts/responsive-admin-smoke.mjs",
+        "src/app/api/dashboard/attention/route.ts",
+        "src/app/api/dashboard/stats/route.ts"
+      ],
+      "next_evidence_needed": "Valid local Better Auth credentials or authorized fixture/bootstrap, then rerun dashboard screenshot/API/state checks."
+    }
+  ],
+  "issue_classifications": {
+    "reproduced": [
+      "R01-F01 test-script role selector mismatch"
+    ],
+    "already_fixed": [
+      "No historical issue was claimed fixed solely from commit messages; latest admin responsive commit was checked by the current 48-pass smoke and remains a validation result, not a defect closure."
+    ],
+    "not_applicable": [
+      "Native-only UIKit/SwiftUI interaction auditing: no native app project was found in the scanned repo/package structure; web/PWA review applies."
+    ],
+    "needs_investigation": [
+      "R01-F02 authenticated dashboard loading state",
+      "All unsampled routes, dynamic token/id routes, and component interaction states"
+    ]
+  },
+  "web_pwa_native": {
+    "web": "Next.js App Router web application; public site, auth UI, creator pages, API routes, token-protected client pages.",
+    "pwa": {
+      "manifest_present": "src/app/manifest.json (standalone display, shortcuts, icons declared)",
+      "service_worker_found": false,
+      "offline_capability": "Not evidenced; not tested.",
+      "installability": "Not validated on Safari/iOS devices. Manifest presence alone is not installability verification."
+    },
+    "native": {
+      "native_app_project_detected": false,
+      "native_platform_capabilities": "No native iOS/Android project or bridge capability established from scanned source/package files. Apple HIG is used as platform guidance, not evidence of native behavior."
+    }
+  },
+  "research_references": [
+    {
+      "title": "Apple Human Interface Guidelines",
+      "url": "https://developer.apple.com/design/human-interface-guidelines.md",
+      "use": "Adapt hierarchy, legibility, spacing, navigation, accessibility, and responsive layout principles to the web. Native system components/behaviors are not claimed."
+    },
+    {
+      "title": "Apple HIG layout",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "use": "Responsive layout across display sizes and orientations."
+    },
+    {
+      "title": "Apple HIG accessibility",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "use": "Accessibility review reference."
+    },
+    {
+      "title": "W3C WCAG overview",
+      "url": "https://www.w3.org/WAI/standards-guidelines/wcag/",
+      "use": "Accessibility standards, including mobile web content."
+    },
+    {
+      "title": "W3C Mobile Accessibility",
+      "url": "https://www.w3.org/WAI/standards-guidelines/mobile/",
+      "use": "Mobile accessibility is addressed in existing W3C standards; touch, small screens, and input modalities."
+    },
+    {
+      "title": "NN/g Reading Content on Mobile Devices",
+      "url": "https://www.nngroup.com/articles/mobile-content/",
+      "use": "Prioritize brevity; difficult information can demand more time and effort on mobile."
+    },
+    {
+      "title": "NN/g Mobile User Experience",
+      "url": "https://www.nngroup.com/articles/mobile-ux/",
+      "use": "Small-screen hierarchy, short/interrupted sessions, touch target and connectivity considerations."
+    }
+  ],
+  "audit_gaps": [
+    "No verified admin session was available; attempted demo login and local bootstrap returned 401 invalid credentials, and the configured local bypass does not provide a Better Auth session.",
+    "Full route/role matrix was mapped from source but not every route was browser-exercised in every role, theme, breakpoint, and state.",
+    "Only 9 of 53 page routes have screenshots in four viewport/theme combinations; remaining routes have no dedicated visual baseline.",
+    "Dynamic resource IDs and client tokens require authorized fixtures; none were generated or exposed for this pass.",
+    "Modal, drawer, menu, form, table, keyboard, screen-reader, and error/empty/loading states have not been exhaustively interacted with.",
+    "Representative route timings and LCP/CLS samples are attached, but are from a local development server and not production field metrics.",
+    "P0 acceptance of a complete route/role/component/state audit is therefore NOT MET. No speculative application code changes were made."
+  ],
+  "next_action": "Provide valid authorized local test credentials/fixtures (or repair the local bootstrap account). Then capture remaining route baselines and run authenticated, client-token, interaction, accessibility, and state sweeps; update the settings smoke selectors before using it as a gate."
+}

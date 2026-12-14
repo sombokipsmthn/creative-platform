@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { ReactNode } from 'react';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 
 interface PageHeaderProps {
   backLink?: string;
@@ -12,6 +12,7 @@ interface PageHeaderProps {
   secondaryActions?: ReactNode;
 }
 
+/** Compatibility adapter for legacy callers; new pages should use AdminPageHeader. */
 export default function PageHeader({
   backLink,
   backLabel = '← Back',
@@ -21,26 +22,12 @@ export default function PageHeader({
   secondaryActions,
 }: PageHeaderProps) {
   return (
-    <div className="flex flex-col gap-6 border-b ui-divider pb-6">
-      {backLink && (
-        <Link href={backLink} className="ui-meta uppercase tracking-widest hover:text-[var(--color-accent)]">
-          {backLabel}
-        </Link>
-      )}
-      
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="min-w-0">
-          <h1 className="ui-page-title">{title}</h1>
-          {description && (
-            <p className="ui-meta mt-2">{description}</p>
-          )}
-        </div>
-        
-        <div className="flex items-center gap-3 flex-wrap md:justify-end">
-          {secondaryActions && <>{secondaryActions}</>}
-          {primaryAction}
-        </div>
-      </div>
-    </div>
+    <AdminPageHeader
+      title={title}
+      description={description}
+      breadcrumb={backLink ? { label: backLabel.replace(/^←\\s*/, ''), href: backLink } : undefined}
+      primaryAction={primaryAction}
+      secondaryActions={secondaryActions ? [secondaryActions] : undefined}
+    />
   );
 }

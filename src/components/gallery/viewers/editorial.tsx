@@ -147,11 +147,13 @@ export function GalleryViewerEditorial({
                     </div>
 
                     {/* Overlay on Hover */}
-                    <div className="absolute inset-0 flex items-end justify-between bg-gradient-to-t from-black/50 to-transparent p-3 opacity-0 transition group-hover:opacity-100">
+                    <div className="gallery-photo-actions absolute inset-0 flex items-end justify-between bg-gradient-to-t from-black/50 to-transparent p-3 transition" data-video={photo.mimeType?.startsWith('video/') || undefined}>
                       <p className="text-xs font-light text-white">{photo.filename}</p>
                       <div className="flex gap-2">
                         {allowFavorites && (
                           <Button
+                            aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+                            aria-pressed={isFavorite}
                             onClick={() => handleFavorite(photo.id)}
                             className="rounded-full bg-white/20 p-1.5 backdrop-blur transition hover:bg-white/30"
                           >
@@ -164,6 +166,7 @@ export function GalleryViewerEditorial({
                         )}
                         {allowDownloads && (
                           <Button
+                            aria-label="Download media"
                             onClick={() => onPhotoDownload?.(photo.id)}
                             className="rounded-full bg-white/20 p-1.5 backdrop-blur transition hover:bg-white/30"
                           >

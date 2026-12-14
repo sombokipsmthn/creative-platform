@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import Sharp from "sharp";
 
@@ -6,7 +7,8 @@ import { db } from "@/db";
 import { galleries, galleryPhotos } from "@/db/schema";
 import { getCurrentUserFromRequest } from "@/lib/auth/get-current-user";
 import { getGalleryStorage } from "@/lib/gallery/storage";
-import { IMAGE_MIME_TYPES, validateGalleryMedia } from "../security";
+import { R2BudgetError } from "@/lib/gallery/r2-budget";
+import { IMAGE_MIME_TYPES, sanitizeFilename, validateGalleryMedia } from "../security";
 
 const sharp = Sharp as any;
 const EXTENSIONS: Record<string, string> = {
@@ -50,11 +52,12 @@ export async function POST(request: Request) {
     const [photo] = await db.select({
       id: galleryPhotos.id,
       originalPath: galleryPhotos.originalPath,
+      mimeType: galleryPhotos.mimeType,
     })
       .from(galleryPhotos)
       .where(and(eq(galleryPhotos.id, photoId), eq(galleryPhotos.galleryId, galleryId)))
       .limit(1);
-    if (!photo) return NextResponse.json({ error: "Gallery image not found." }, { status: 404 });
+    if (!photo || !photo.mimeType?.startsWith("image/")) return NextResponse.json({ error: "Gallery image not found." }, { status: 404 });
 
     const input = Buffer.from(await file.arrayBuffer());
     const metadata = await sharp(input, { failOn: "none" }).metadata();
@@ -63,7 +66,7 @@ export async function POST(request: Request) {
     }
 
     const extension = EXTENSIONS[mimeType];
-    const objectPath = `galleries/${galleryId}/${photoId}/original.${extension}`;
+    const objectPath = `galleries/${galleryId}/${photoId}/source-${crypto.randomUUID()}.${extension}`;
     const storage = getGalleryStorage();
     const stored = await storage.putObject({ path: objectPath, body: input, contentType: mimeType });
     storedPath = stored.path;
@@ -75,12 +78,14 @@ export async function POST(request: Request) {
         original_url = ${stored.url},
         storage_path = ${stored.path},
         mime_type = ${mimeType},
+        filename = ${sanitizeFilename(file.name).replaceAll("/", "-")},
         file_size = ${file.size},
         width = ${metadata.width},
         height = ${metadata.height},
         updated_at = now()
       WHERE id = ${photoId}
         AND gallery_id = ${galleryId}
+        AND original_path IS NOT DISTINCT FROM ${photo.originalPath}
       RETURNING id
     `);
 
@@ -101,6 +106,6 @@ export async function POST(request: Request) {
     console.error("POST /api/galleries/upload/original", error);
     return NextResponse.json({
       error: error instanceof Error ? error.message : "Original upload failed.",
-    }, { status: 500 });
+    }, { status: error instanceof R2BudgetError ? 429 : 500 });
   }
 }

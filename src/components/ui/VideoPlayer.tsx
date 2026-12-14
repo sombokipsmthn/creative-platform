@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import type { FC } from 'react';
 
 interface VideoPlayerProps {
   src: string;
@@ -6,29 +6,14 @@ interface VideoPlayerProps {
   className?: string;
 }
 
-const VideoPlayer: React.FC<VideoPlayerProps> = ({ src, poster, className }) => {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-
-  const togglePlay = () => {
-    if (videoRef.current) {
-      if (isPlaying) {
-        videoRef.current.pause();
-      } else {
-        videoRef.current.play();
-      }
-      setIsPlaying(!isPlaying);
-    }
-  };
-
+const VideoPlayer: FC<VideoPlayerProps> = ({ src, poster, className }) => {
   return (
     <div className={className}>
       <video
-        ref={videoRef}
         src={src}
         poster={poster}
-        onClick={togglePlay}
         controls
+        playsInline
         preload="none"
         className="w-full h-auto rounded-lg shadow-lg cursor-pointer"
       >

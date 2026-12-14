@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { makeAvatarDataUrl } from "@/lib/auth/prepare-profile-photo";
 import { authClient } from "@/lib/auth-client";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, Briefcase as BriefcaseBusiness, Check, ImageSquare as ImagePlus, CircleNotch as Loader2, Plus, Trash as Trash2, UserCircle as UserRound, X } from "@phosphor-icons/react";
@@ -70,25 +71,6 @@ const emptyService: ServiceForm = { name: "", description: "", category: "", def
 
 function normaliseHandle(value: string) {
   return value.toLowerCase().replace(/^@/, "").replace(/[^a-z0-9_-]/g, "").slice(0, 40);
-}
-
-async function makeAvatarDataUrl(file: File): Promise<string> {
-  if (!file.type.startsWith("image/")) throw new Error("Please choose an image file.");
-  if (file.size > 8 * 1024 * 1024) throw new Error("Please choose an image smaller than 8MB.");
-
-  const source = await createImageBitmap(file);
-  const size = Math.min(source.width, source.height);
-  const sx = (source.width - size) / 2;
-  const sy = (source.height - size) / 2;
-  const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 640;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Unable to edit the selected image.");
-  context.drawImage(source, sx, sy, size, size, 0, 0, 640, 640);
-  source.close();
-
-  return canvas.toDataURL("image/jpeg", 0.82);
 }
 
 export default function CreatorOnboardingPage() {

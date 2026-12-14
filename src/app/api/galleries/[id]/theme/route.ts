@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { getCurrentSession } from "@/lib/auth";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { getLocalUser } from "@/lib/auth/get-local-user";
+import { getCurrentUserFromRequest } from "@/lib/auth/get-current-user";
 import { getGalleryTheme, isValidThemeId } from "@/lib/gallery/themes";
 import { creatorBranding } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -15,17 +14,8 @@ type Context = {
 
 type ThemeRow = Record<string, unknown>;
 
-async function getCreator() {
-  const session = await getCurrentSession();
-    const userId = session?.user?.id ?? null;
-  if (!userId) return null;
-
-  try {
-    return await getLocalUser(userId);
-  } catch (error) {
-    console.error("Creator not found for gallery theme route:", error);
-    return null;
-  }
+async function getCreator(request: Request) {
+  return getCurrentUserFromRequest(request);
 }
 
 async function normalizeTheme(row: ThemeRow | undefined, creatorId: string) {
@@ -73,6 +63,7 @@ async function normalizeTheme(row: ThemeRow | undefined, creatorId: string) {
     imageSizing: String(row.image_sizing || "medium"),
     galleryWidth: String(row.gallery_width || "focused"),
     coverImageId: row.cover_image_id ? String(row.cover_image_id) : null,
+    companionCoverImageId: row.companion_cover_image_id ? String(row.companion_cover_image_id) : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     // Branding fields
@@ -102,15 +93,16 @@ async function verifyGalleryOwnership(galleryId: string, creatorId: string) {
   return result.rows[0] as ThemeRow | undefined;
 }
 
-async function ensureTheme(galleryId: string) {
-  const existing = await db.execute(sql`
-    SELECT *
-    FROM gallery_themes
-    WHERE gallery_id = ${galleryId}
-    LIMIT 1
+async function findTheme(galleryId: string) {
+  const result = await db.execute(sql`
+    SELECT * FROM gallery_themes WHERE gallery_id = ${galleryId} LIMIT 1
   `);
+  return result.rows[0] as ThemeRow | undefined;
+}
 
-  if (existing.rows[0]) return existing.rows[0] as ThemeRow;
+async function ensureTheme(galleryId: string) {
+  const existing = await findTheme(galleryId);
+  if (existing) return existing;
 
   const preset = getGalleryTheme("minimal").preset;
   const created = await db.execute(sql`
@@ -163,15 +155,18 @@ async function ensureTheme(galleryId: string) {
       ${preset.gridSpacing},
       ${preset.navigationStyle}
     )
+    ON CONFLICT (gallery_id) DO NOTHING
     RETURNING *
   `);
 
-  return created.rows[0] as ThemeRow;
+  const theme = (created.rows[0] as ThemeRow | undefined) ?? await findTheme(galleryId);
+  if (!theme) throw new Error("Unable to initialize gallery theme.");
+  return theme;
 }
 
-export async function GET(_request: Request, context: Context) {
+export async function GET(request: Request, context: Context) {
   try {
-    const creator = await getCreator();
+    const creator = await getCreator(request);
     if (!creator) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -208,7 +203,7 @@ export async function GET(_request: Request, context: Context) {
 
 export async function PATCH(request: Request, context: Context) {
   try {
-    const creator = await getCreator();
+    const creator = await getCreator(request);
     if (!creator) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -226,6 +221,9 @@ export async function PATCH(request: Request, context: Context) {
     const body = (await request.json()) as Record<string, unknown>;
     const current = await ensureTheme(galleryId);
     const requestedPresetId = typeof body.presetId === "string" ? body.presetId : null;
+    const stableThemeId = requestedPresetId && isValidThemeId(requestedPresetId)
+      ? requestedPresetId
+      : typeof body.type === "string" && isValidThemeId(body.type) ? body.type : null;
     const preset = requestedPresetId && isValidThemeId(requestedPresetId)
       ? getGalleryTheme(requestedPresetId).preset
       : null;
@@ -237,7 +235,7 @@ export async function PATCH(request: Request, context: Context) {
 
     const next = {
       name: value("name", preset ? getGalleryTheme(requestedPresetId!).label : String(current.name || "Custom")),
-      type: preset ? "preset" : value("type", "custom"),
+      type: stableThemeId ?? value("type", String(current.type || "custom")),
       layout: value("layout", preset?.layout ?? String(current.layout || "small_columns")),
       accentColor: value("accentColor", preset?.accentColor ?? String(current.accent_color || "#111111")),
       backgroundColor: value("backgroundColor", preset?.backgroundColor ?? String(current.background_color || "#ffffff")),
@@ -265,7 +263,24 @@ export async function PATCH(request: Request, context: Context) {
       imageSizing: value("imageSizing", preset?.imageSizing ?? String(current.image_sizing || "medium")),
       galleryWidth: value("galleryWidth", preset?.galleryWidth ?? String(current.gallery_width || "focused")),
       coverImageId: value("coverImageId", current.cover_image_id ? String(current.cover_image_id) : null),
+      companionCoverImageId: value("companionCoverImageId", current.companion_cover_image_id ? String(current.companion_cover_image_id) : null),
     };
+
+    const coverIds = [...new Set([body.coverImageId, body.companionCoverImageId].filter((id) => id != null))];
+    if (coverIds.length) {
+      const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+      if (!coverIds.every((id) => typeof id === "string" && uuid.test(id))) {
+        return NextResponse.json({ error: "Choose a valid cover image." }, { status: 400 });
+      }
+      const covers = await db.execute(sql`
+        SELECT id FROM gallery_photos
+        WHERE gallery_id = ${galleryId} AND mime_type NOT LIKE 'video/%'
+          AND id IN (${sql.join(coverIds.map((id) => sql`${id}`), sql`, `)})
+      `);
+      if (covers.rows.length !== coverIds.length) {
+        return NextResponse.json({ error: "Cover images must belong to this gallery." }, { status: 400 });
+      }
+    }
 
     const result = await db.execute(sql`
       UPDATE gallery_themes
@@ -298,6 +313,7 @@ export async function PATCH(request: Request, context: Context) {
         image_sizing = ${next.imageSizing},
         gallery_width = ${next.galleryWidth},
         cover_image_id = ${next.coverImageId ?? null},
+        companion_cover_image_id = ${next.companionCoverImageId ?? null},
         show_logo = ${Boolean(next.showLogo)},
         updated_at = now()
       WHERE gallery_id = ${galleryId}

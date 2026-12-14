@@ -110,6 +110,22 @@ Client galleries should support private access and a clear delivery/proofing wor
 
 Storage is behind the existing application abstraction where present. Preserve original assets and generated display/preview/thumbnail variants according to the active implementation. Do not invent storage URLs or claim that local development and production use the same provider. Verify the current adapter and environment configuration before changing uploads or deletes.
 
+### Gallery presentation and access
+
+Gallery designers can choose stable Monograph, Contact Sheet, Diptych, and Screening Room layouts alongside earlier themes. The second Diptych cover is optional and stored by migration `0012_gallery_theme_companion_cover`. Apply it to the intended environment before releasing the gallery theme changes. Gallery video processing uses `ffmpeg-static` as a server external and includes its executable in upload-route output tracing. Metadata probing runs the packaged FFmpeg binary because `ffmpeg-static` does not include `ffprobe`. Shared studio branding persists through `/api/creator/branding`, separately from per-gallery theme settings, and keeps the server-side `custom_branding` entitlement check. Local synthetic MP4 processing, output tracing, upload, and server download permissions have been tested; client-player playback and actual iPhone Safari still need direct verification.
+
+Preview as client uses an authenticated owner-only endpoint. Public portfolio galleries use the same curated media rules as the portfolio listing. A gallery must be eligible for the portfolio, and each set and item must meet its selection and visibility rules.
+
+### Cloudflare R2 for gallery media
+
+Production can opt in to R2 for new gallery images, videos, originals, generated variants, watermark preset uploads, and creator profile photos. Gallery delivery, downloads, and cleanup use the provider recorded in each storage key. Profile photo delivery uses the current profile record and permits public access when the creator has a published portfolio. Existing inline profile photos and externally hosted image URLs remain supported. Keep `BLOB_READ_WRITE_TOKEN` available for pre-existing Blob assets.
+
+Use the private Standard bucket `creative-platfom-media` and one production database for its quota counters. Apply the `0009_r2_storage_budget` migration before enabling R2. Set `R2_ACCOUNT_ID`, `R2_BUCKET=creative-platfom-media`, and a bucket-scoped Object Read & Write credential in `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` on the server. Then set `STORAGE_PROVIDER=r2` and verify a small creator upload, authorized read, and delete. Use dedicated credentials, bucket, and database for any separate test environment. Keep bucket public access disabled and route production media access through the app.
+
+The app reserves capacity in PostgreSQL before sending R2 requests. It caps storage at 8 GB, uploads at 20,000 per UTC day, and reads at 200,000 per UTC day. Confirmed deletes release storage capacity. Ambiguous uploads retain their reservation until reconciled against the bucket. For rollback, set `STORAGE_PROVIDER=vercel-blob` to switch new writes while keeping the R2 credentials and quota tables for existing R2 media.
+
+The free allowances are shared across the Cloudflare account. Direct bucket access, additional buckets, lifecycle transitions, and other integrations can consume that allowance outside the app's counters. If the database is restored or replaced, reconcile the quota tables against the bucket before resuming R2 access. See [R2 pricing](https://developers.cloudflare.com/r2/pricing/) and [Cloudflare spending limits](https://developers.cloudflare.com/billing/manage/spend-management/).
+
 ## 9. Business workflows and domain rules
 
 - Multiple projects may belong to one client; project-specific quotes, invoices, contracts, payments, calendar events, and galleries should retain correct associations.

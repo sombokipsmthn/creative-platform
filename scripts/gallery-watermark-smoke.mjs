@@ -32,8 +32,22 @@ try {
   check(Boolean(galleryId), "fixture gallery has an ID");
   if (!galleryId) throw new Error("Fixture gallery did not return an ID.");
 
+  const themeResponse = await context.request.get(`${baseURL}/api/galleries/${galleryId}/theme`);
+  check(themeResponse.ok(), `owner theme endpoint status=${themeResponse.status()}`);
+  if (!themeResponse.ok()) throw new Error(`Gallery theme load failed: ${await themeResponse.text()}`);
+
   const page = await context.newPage();
-  await page.goto(`${baseURL}/admin/galleries/${galleryId}`, { waitUntil: "networkidle", timeout: 30_000 });
+  await page.goto(`${baseURL}/admin/galleries/${galleryId}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  await page.getByTestId("gallery-tab-photos").waitFor({ state: "visible", timeout: 30_000 });
+  await page.getByTestId("gallery-tab-design").click();
+  await page.getByRole("button", { name: "Collapse design inspector" }).waitFor({ state: "visible", timeout: 30_000 });
+  check(await page.getByText("Live Preview", { exact: true }).isVisible(), "gallery Design tab renders the live preview");
+  await page.getByRole("button", { name: "Collapse design inspector" }).click();
+  const expandInspector = page.getByRole("button", { name: "Expand design inspector" });
+  check((await expandInspector.getAttribute("aria-expanded")) === "false", "gallery Design inspector collapses");
+  await expandInspector.click();
+  check(await page.getByRole("button", { name: "Collapse design inspector" }).isVisible(), "gallery Design inspector reopens");
+
   await page.getByTestId("gallery-tab-settings").click();
   await page.getByRole("heading", { name: "General" }).waitFor({ state: "visible", timeout: 30_000 });
   check(true, "actual gallery Settings tab and watermark editor render");
@@ -55,7 +69,7 @@ try {
   check(publish.ok(), `fixture publish status=${publish.status()}`);
   const gallerySlug = created.gallery?.slug;
   const clientPage = await context.newPage();
-  await clientPage.goto(`${baseURL}/portal/g/${galleryId}/${gallerySlug}`, { waitUntil: "networkidle", timeout: 30_000 });
+  await clientPage.goto(`${baseURL}/Portal/g/${gallerySlug}`, { waitUntil: "networkidle", timeout: 30_000 });
   await clientPage.getByPlaceholder("PIN").fill("2468");
   await clientPage.getByRole("button", { name: /unlock gallery/i }).click();
   check(await clientPage.getByText(originalTitle, { exact: false }).isVisible(), "client portal unlocks published fixture gallery");
